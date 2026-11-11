@@ -1,6 +1,6 @@
 # banking-mvp
 
-Plataforma bancária brasileira construída com **Spring Boot**, com pagamentos **PIX** instantâneos e **boletos bancários** integrados à API da **Efí Bank**. O projeto foi desenhado em torno de consistência transacional, idempotência e entrega confiável de eventos, requisitos centrais para sistemas financeiros integrados à infraestrutura de pagamentos do Banco Central.
+Plataforma bancária brasileira construída com **Spring Boot 4 (Java 21)**, com pagamentos **PIX** instantâneos e **boletos bancários** integrados à API da **Efí Bank**. O projeto foi desenhado em torno de consistência transacional, idempotência e entrega confiável de eventos, requisitos centrais para sistemas financeiros integrados à infraestrutura de pagamentos do Banco Central — e inclui um módulo de **identidade e segurança** completo (JWT RS256 com rotação de chaves, MFA TOTP, API Keys, RBAC e auditoria).
 
 ---
 
@@ -21,16 +21,24 @@ Plataforma bancária brasileira construída com **Spring Boot**, com pagamentos 
 
 ## Visão Geral da Arquitetura
 
-O sistema segue uma arquitetura em camadas (**API → Service → Domain → Infrastructure**), com separação clara entre orquestração, regras de negócio e integração com sistemas externos.
+O sistema segue uma arquitetura em camadas (**API → Service → Domain → Infrastructure**), com separação clara entre orquestração, regras de negócio e integração com sistemas externos. Os módulos de negócio (`account`, `transaction`, `pix`, `boleto`) são apoiados por módulos transversais: **auth** (identidade e segurança), **compliance** (validação de CPF/CNPJ) e **shared** (idempotência, outbox, observabilidade e resiliência).
 
 ```mermaid
 flowchart TD
     subgraph "Camada de API (Spring MVC)"
         A[AccountController]
-        B[TransactionController]
-        C[PixController]
-        D[BoletoController]
-        E[PixWebhookController]
+        B[TransactionController / TransactionHistoryController]
+        C[PixController / PixWebhookController]
+        D[BoletoController / BoletoWebhookController]
+        AU[AuthController / ApiKeyController / JwksController]
+    end
+
+    subgraph "Segurança (auth)"
+        SECFILTER[JwtAuthenticationFilter + ApiKeyAuthenticationFilter]
+        JWT[JwtService — RS256 com rotação de chaves]
+        MFA[MfaService — TOTP RFC 6238 + AES-256-GCM]
+        RT[RefreshTokenService — rotation + token theft detection]
+        LOCK[LockoutService / RedisRateLimiter]
     end
 
     subgraph "Camada de Serviço"
@@ -40,6 +48,7 @@ flowchart TD
         BS[BoletoService]
         IS[IdempotentOperationExecutor]
         OP[OutboxProcessor]
+        CP[Cpf/CnpjComplianceService]
     end
 
     subgraph "Domínio"
@@ -52,14 +61,20 @@ flowchart TD
     end
 
     subgraph "Infraestrutura"
-        GW_EFI[EfiPixGateway]
-        GW_EFI_AUTH[EfiPixAuthGateway]
+        GW_EFI[EfiPixGateway mTLS]
+        GW_EFI_AUTH[EfiPixAuthGateway — OAuth2 + Caffeine]
         GW_EVP[EfiEvpGateway]
-        GW_BLT[EfiBoletoGateway]
+        GW_BLT[EfiBoletoGateway mTLS]
+        GW_BR[BrasilApiComplianceGateway]
         JPA[(PostgreSQL 17)]
         CACHE[(Caffeine Cache)]
+        REDIS[(Redis 7)]
+        SCHED[Schedulers + ShedLock]
+        OBS[OpenTelemetry → Jaeger / Prometheus → Grafana]
     end
 
+    AU --> SECFILTER --> JWT & MFA & RT
+    LOCK --> REDIS
     A --> AS --> ACCT
     B --> TS --> TXN
     C --> PS --> PX
@@ -69,16 +84,15 @@ flowchart TD
     PS --> GW_EFI_AUTH
     PS --> GW_EVP
     BS --> GW_BLT
+    CP --> GW_BR
     IS --> JPA
     PS --> OP --> OX
     GW_EFI_AUTH --> CACHE
-    ACCT --> JPA
-    TXN --> JPA
-    PX --> JPA
-    BLT --> JPA
-    OX --> JPA
-    IX --> JPA
-    E --> PS
+    SCHED --> JPA
+    TS & PS & BS & IS & OP --> OBS
+    ACCT & TXN & PX & BLT & OX & IX --> JPA
+    C --> PS
+    D --> BS
 ```
 
 ### Stack Técnica
@@ -86,14 +100,17 @@ flowchart TD
 | Camada | Tecnologia | Justificativa |
 |---|---|---|
 | Runtime | Java 21 | LTS com suporte estendido e virtual threads disponíveis |
-| Framework | Spring Boot + Spring MVC | Ecossistema maduro; integração nativa com JPA, Resilience4j e Actuator |
-| Cliente HTTP | WebClient (Spring WebFlux) | Gerenciamento de conexões e timeouts superior ao `RestTemplate` |
+| Framework | Spring Boot 4 + Spring MVC | Ecossistema maduro; integração nativa com JPA, Resilience4j e Actuator |
+| Cliente HTTP | WebClient (Spring WebFlux) | Gerenciamento de conexões e timeouts superior ao `RestTemplate`; suporte a **mTLS via PKCS#12** |
 | Persistência | Spring Data JPA + Hibernate | Mapeamento ORM dos aggregates de domínio |
 | Migrations | Flyway | Versionamento determinístico e rastreável do schema |
-| Banco de dados | PostgreSQL 17 | Garantias ACID e JSONB para payloads de eventos |
-| Cache | Caffeine | Cache in-process de baixa latência para tokens OAuth |
-| Resiliência | Resilience4j (Retry + Circuit Breaker) | Backoff exponencial e proteção contra falhas em cascata no PSP |
-| Observabilidade | Spring Boot Actuator + Prometheus | Health checks e métricas nativos |
+| Banco de dados | PostgreSQL 17 | Garantias ACID, JSONB, índices parciais e CHECK constraints para invariantes financeiras |
+| Cache | Caffeine | Cache in-process de baixa latência para tokens OAuth e consultas de CNPJ |
+| Estado distribuído | Redis 7 | Rate limiting atômico (script Lua), blacklist de JWT, lockout e replay protection de TOTP |
+| Segurança | Spring Security + JJWT | JWT RS256 assimétrico com rotação de chaves, JWKS, MFA TOTP (RFC 6238), API Keys, RBAC |
+| Resiliência | Resilience4j (Retry) + Spring Retry | Backoff exponencial + jitter no PSP; circuit breaker configurado (pendente de ativação) |
+| Scheduling | ShedLock (JDBC LockProvider) | Distributed locking para schedulers em deploys multi-instância |
+| Observabilidade | Actuator + Prometheus + Grafana + Jaeger + OpenTelemetry | Métricas por domínio, tracing distribuído OTLP e correlação log↔trace |
 | Documentação | Springdoc (OpenAPI 3) | Swagger UI gerado a partir do código |
 
 ---
@@ -102,15 +119,19 @@ flowchart TD
 
 | Decisão | Motivação | Trade-off |
 |---|---|---|
-| **PostgreSQL 17** | Garantias ACID para dados financeiros; JSONB para eventos | Exige dimensionamento explícito do pool de conexões |
-| **Spring MVC + WebClient** | API REST síncrona com cliente HTTP moderno para PSPs | Modelo misto exige disciplina no uso de `.block()` |
+| **PostgreSQL 17** | Garantias ACID para dados financeiros; JSONB, índices parciais e CHECK constraints | Exige dimensionamento explícito do pool de conexões |
+| **Spring MVC + WebClient** | API REST síncrona com cliente HTTP moderno e mTLS para PSPs | Modelo misto exige disciplina no uso de `.block()` |
 | **Caffeine (cache local)** | Tokens OAuth em latência sub-milissegundo, sem custo operacional de Redis | Cache não compartilhado entre instâncias |
-| **Transactional Outbox** | Entrega garantida de eventos sem transações distribuídas | Consistência eventual com janela de polling (5s por padrão) |
-| **Idempotência via banco** | Retries seguros em todas as operações mutantes, com janela de 24h | Write adicional por request mutante |
+| **Redis 7 (segurança)** | Estado de segurança compartilhado entre instâncias: rate limiting atômico, blacklist de JWT, lockout progressivo e replay de TOTP | Adiciona componente de infraestrutura com fail-open/fail-closed configurável |
+| **JWT RS256 com rotação de chaves** | Assinatura assimétrica verificável via JWKS; parser duplo (atual + anterior) na rotação | Chaves RSA em disco; migração para Vault/KMS recomendada em produção |
+| **MFA TOTP in-house (RFC 6238)** | Segredo AES-256-GCM, replay protection por slot no Redis, comparação em tempo constante | Código criptográfico próprio exige testes rigorosos (cobertos) |
+| **Transactional Outbox** | Entrega garantida de eventos sem transações distribuídas; dispatcher registry com retry exponencial | Consistência eventual com janela de polling (5s por padrão) |
+| **Idempotência via banco** | Retries seguros em todas as operações mutantes; claim via `INSERT ... ON CONFLICT DO NOTHING` + polling winner/loser | Write adicional por request mutante |
 | **Optimistic locking** | `@Version` nos aggregate roots; baixo custo em cenários de pouca contenção | Retries sob contenção elevada |
 | **Pessimistic locking em transferências** | `SELECT FOR UPDATE` em ordem crescente de UUID elimina deadlocks | Maior tempo de retenção de lock |
 | **Flyway para todo o schema** | Histórico versionado e auditável de todas as tabelas | Mudanças de schema exigem migration explícita |
 | **Resilience4j (Retry + Circuit Breaker)** | Tolerância a falhas transitórias e isolamento de falhas do PSP | Retries aumentam a carga sobre um PSP já degradado |
+| **ShedLock para schedulers** | Jobs de expiração/limpeza seguros em multi-instância; processamento paginado com `REQUIRES_NEW` por item | Dependência da tabela `shedlock` |
 | **Sem message broker** | O Outbox substitui Kafka/RabbitMQ, reduzindo complexidade operacional | Throughput limitado ao polling do processor |
 
 ---
@@ -119,7 +140,7 @@ flowchart TD
 
 ### Depósito
 
-O depósito é idempotente por design. O `IdempotentOperationExecutor` atua como gatekeeper: se a chave já foi processada, retorna a resposta armazenada sem tocar no banco financeiro. Somente chaves novas resultam em crédito, executado sob lock pessimista.
+O depósito é idempotente por design. O `IdempotentOperationExecutor` atua como gatekeeper: se a chave já foi processada, retorna a resposta armazenada sem tocar no banco financeiro. Somente chaves novas resultam em crédito, executado sob optimistic locking (`@Version`) com retry via `RetryTemplate` dedicado (backoff exponencial + jitter).
 
 ```mermaid
 sequenceDiagram
@@ -134,14 +155,14 @@ sequenceDiagram
 
     C->>API: POST /transactions/deposit<br/>X-Idempotency-Key: uuid
     API->>IDEM: execute(key, action)
-    IDEM->>IDEM: claimKey(key)?
+    IDEM->>IDEM: claimKey(key)?<br/>INSERT ... ON CONFLICT DO NOTHING
     alt Chave já existe
         IDEM->>API: resposta armazenada (TransactionResponse)
         API->>C: 201 + Location
     else Chave nova
         IDEM->>DEPS: deposit(key, request)
-        DEPS->>REPO: findById(accountId) + PESSIMISTIC_LOCK
-        REPO->>DB: SELECT FOR UPDATE
+        DEPS->>REPO: findById(accountId) + @Version (optimistic lock)
+        REPO->>DB: SELECT account
         DB->>REPO: linha da conta
         DEPS->>ACCT: credit(amount)
         ACCT->>ACCT: balance += amount
@@ -153,6 +174,8 @@ sequenceDiagram
         API->>C: 201 + Location
     end
 ```
+
+> 🔄 **Contenção:** se dois depósitos concorrentes atingirem a mesma conta, o optimistic locking (`@Version`) rejeita um deles e o `depositLockRetryTemplate` reexecuta com backoff exponencial + jitter — sem perda de atualização.
 
 ---
 
@@ -376,6 +399,92 @@ erDiagram
     pix_charges ||--o{ outbox_events : "gera"
 ```
 
+### Modelo de Dados — Autenticação e Auditoria
+
+```mermaid
+erDiagram
+    users {
+        uuid id PK
+        varchar email UK
+        text password_hash
+        varchar status
+        boolean mfa_enabled
+        text mfa_secret_encrypted
+        timestamptz locked_until
+        int failed_login_attempts
+        timestamptz created_at
+        timestamptz deleted_at
+    }
+
+    roles {
+        uuid id PK
+        varchar name UK
+        text_array permissions
+        boolean mfa_required
+    }
+
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        uuid family_id "cadeia de rotação"
+        uuid replaced_by_token_id
+        text token_hash
+        varchar status
+        timestamptz expires_at
+    }
+
+    api_keys {
+        uuid id PK
+        uuid user_id FK
+        varchar key_prefix "5 chars para lookup"
+        text key_hash
+        text_array scopes
+        inet allowed_ips
+        uuid rotated_from_key_id
+        timestamptz expires_at
+        timestamptz last_used_at
+    }
+
+    audit_log {
+        uuid id PK
+        varchar event_type
+        uuid user_id
+        varchar ip_hash "SHA-256 truncado"
+        varchar email_hash
+        varchar trace_id
+        varchar span_id
+        jsonb details
+        timestamptz created_at
+    }
+
+    mfa_backup_codes {
+        uuid id PK
+        uuid user_id FK
+        text code_hash "SHA-256"
+        boolean used
+        timestamptz used_at
+    }
+
+    user_roles {
+        uuid user_id FK
+        uuid role_id FK
+    }
+
+    shedlock {
+        varchar name PK
+        timestamptz lock_until
+        timestamptz locked_at
+        varchar locked_by
+    }
+
+    users ||--o{ user_roles : ""
+    roles ||--o{ user_roles : ""
+    users ||--o{ refresh_tokens : ""
+    users ||--o{ api_keys : ""
+    users ||--o{ audit_log : ""
+    users ||--o{ mfa_backup_codes : ""
+```
+
 ---
 
 ## Começando
@@ -384,7 +493,7 @@ erDiagram
 
 - Java 21
 - Maven 3.9+ (wrapper incluso: `./mvnw` / `mvnw.cmd`)
-- PostgreSQL 17 (via Docker Compose ou standalone)
+- Docker Compose (PostgreSQL 17, Redis 7, Prometheus, Grafana, Jaeger)
 - Credenciais sandbox da Efí Bank: client ID, client secret e certificado PKCS#12
 
 ### Setup local
@@ -400,11 +509,13 @@ cp .env .env.local
 #   - EFI_WEBHOOK_URL (use ngrok ou similar em desenvolvimento local)
 ```
 
-**2. Subir o PostgreSQL**
+**2. Subir a infraestrutura**
 
 ```bash
-docker compose up -d postgres
+docker compose up -d
 ```
+
+Isso sobe PostgreSQL 17, Redis 7, Prometheus, Grafana e Jaeger.
 
 **3. Executar a aplicação**
 
@@ -428,9 +539,14 @@ docker compose up -d postgres
 |---|---|
 | Aplicação | `http://localhost:8085` |
 | PostgreSQL | `localhost:5434` |
+| Redis | `localhost:6379` |
 | Swagger UI | `http://localhost:8085/swagger-ui.html` |
 | Health check | `http://localhost:8085/actuator/health` |
 | Métricas Prometheus | `http://localhost:8085/actuator/prometheus` |
+| Prometheus UI | `http://localhost:9090` |
+| Grafana | `http://localhost:3000` |
+| Jaeger UI | `http://localhost:16686` |
+| Jaeger OTLP (traces) | `localhost:4318` |
 
 ---
 
@@ -448,10 +564,41 @@ docker compose up -d postgres
 | `EFI_WEBHOOK_URL` | Sim | `https://<host-publico>/v1/pix/webhook` | URL pública para callbacks PIX |
 | `EFI_PIX_KEY` | Não | `<chave-pix>` | Chave PIX padrão para criação de cobranças |
 | `EFI_BOLETO_NOTIFICATION_URL` | Não | `https://<host-publico>/v1/boleto/webhook` | URL de webhook para notificações de boleto |
+| `JWT_PRIVATE_KEY_PATH` | Não | `./keys/private.pem` | Caminho da chave privada RS256 |
+| `JWT_PUBLIC_KEY_PATH` | Não | `./keys/public.pem` | Caminho da chave pública RS256 |
+| `AUTH_ENCRYPTION_KEY` | Sim* | `<base64 de 32 bytes>` | Chave AES-256-GCM para criptografar segredos de TOTP (*obrigatória para MFA) |
+| `MANAGEMENT_USER` / `MANAGEMENT_PASSWORD` | Sim | `admin` / `********` | Basic auth do endpoint de métricas (`/actuator/prometheus`) |
 
 ---
 
 ## Referência da API
+
+Endpoints de negócio requerem `Authorization: Bearer <jwt>` ou `Authorization: Bearer bk_<api-key>` (API Keys com scopes). Endpoints públicos: registro, login, password reset, webhooks (restritos por IP) e JWKS. Acesso administrativo a `/actuator/**` exige a role `ACTUATOR_ADMIN`.
+
+### Autenticação
+
+| Método | Path | Descrição | Público |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Registrar usuário (verificação de e-mail) | Sim |
+| `POST` | `/api/v1/auth/login` | Login (access + refresh token; MFA quando habilitado) | Sim |
+| `POST` | `/api/v1/auth/refresh` | Rotacionar refresh token (reuso revoga a família) | Não |
+| `POST` | `/api/v1/auth/logout` | Revogar sessão atual (blacklist por jti no Redis) | Não |
+| `POST` | `/api/v1/auth/logout/all` | Revogar todas as sessões do usuário | Não |
+| `POST` | `/api/v1/auth/password/reset` | Solicitar reset (token hasheado, TTL 15 min) | Sim |
+| `POST` | `/api/v1/auth/password/reset/confirm` | Confirmar reset com token + nova senha | Sim |
+| `POST` | `/api/v1/auth/password/change` | Trocar senha autenticado (histórico de 10 senhas) | Não |
+| `GET` | `/api/v1/auth/me` | Perfil do usuário autenticado | Não |
+| `GET` | `/.well-known/jwks.json` | Chave pública de verificação de JWT (JWKS) | Sim |
+
+### API Keys
+
+| Método | Path | Descrição |
+|---|---|---|
+| `POST` | `/api/v1/auth/api-keys` | Criar API key (`bk_` + 32 bytes base64url; valor exibido uma única vez) |
+| `GET` | `/api/v1/auth/api-keys` | Listar API keys |
+| `GET` | `/api/v1/auth/api-keys/{id}` | Detalhar API key |
+| `POST` | `/api/v1/auth/api-keys/{id}/rotate` | Rotacionar com grace period |
+| `DELETE` | `/api/v1/auth/api-keys/{id}` | Revogar API key |
 
 ### Contas
 
@@ -547,8 +694,8 @@ Todos os endpoints de transação exigem o header `X-Idempotency-Key: <uuid>`.
 | `POST` | `/pix/accounts/{accountId}/keys` | Registrar chave PIX | n/a |
 | `GET` | `/pix/accounts/{accountId}/keys` | Listar chaves PIX | n/a |
 | `DELETE` | `/pix/accounts/{accountId}/keys/{keyId}` | Remover chave PIX | n/a |
-| `POST` | `/v1/pix/webhook` | Registro de webhook | n/a |
-| `POST` | `/v1/pix/webhook/pix` | Notificação de pagamento PIX (restrito por IP) | n/a |
+| `POST` | `/v1/pix/webhook` | Probe de registro de webhook | n/a |
+| `POST` | `/v1/pix/webhook/pix` | Notificação de pagamento PIX (restrito por IP) — credita a conta | n/a |
 
 <details>
 <summary><strong>POST /pix/accounts/{accountId}/charges: exemplo</strong></summary>
@@ -584,7 +731,8 @@ Todos os endpoints de transação exigem o header `X-Idempotency-Key: <uuid>`.
 |---|---|---|---|
 | `POST` | `/boletos` | Emitir novo boleto | Sim |
 | `GET` | `/boletos/{boletoId}` | Consultar boleto | n/a |
-| `POST` | `/v1/boleto/webhook` | Notificação de pagamento de boleto | n/a |
+| `POST` | `/v1/boleto/webhook` | Probe de registro de webhook (restrito por IP) | n/a |
+| `POST` | `/v1/boleto/webhook/payment` | Notificação de pagamento — re-confirma no provedor antes de creditar | n/a |
 
 <details>
 <summary><strong>POST /boletos: exemplo</strong></summary>
@@ -734,7 +882,8 @@ O HikariCP é configurado com `maximum-pool-size=10` e `minimum-idle=2`, adequad
 
 - **Outbox:** o processor executa em uma única thread com intervalo configurável; o throughput escala com o ajuste de `interval-ms` e do tamanho do lote.
 - **Tokens OAuth:** mantidos por instância; em deploys horizontais, cada instância obtém o próprio token.
-- **Jobs agendados:** `PixExpirationJob` e `BoletoExpirationScheduler` são idempotentes por natureza. Em múltiplas instâncias, recomenda-se coordenação via lock distribuído (ex.: ShedLock).
+- **Jobs agendados:** coordenação multi-instância já implementada via **ShedLock** (JDBC LockProvider, tabela `shedlock`) — apenas uma instância executa cada job por vez, com processamento paginado e `REQUIRES_NEW` por item.
+- **Estado de segurança no Redis:** rate limiting, blacklist de JWT e lockout compartilham estado via Redis (script Lua atômico), com comportamento fail-open/fail-closed configurável (`auth.redis.fail-open=false` por padrão).
 - **Webhooks PIX:** cada notificação é processada em transação independente, o que isola falhas entre eventos de um mesmo lote.
 
 ---
@@ -753,3 +902,12 @@ Está nos planos o desenvolvimento de uma **interface web** para consumo da plat
 - Emissão e consulta de boletos
 
 O front-end consumirá a API REST documentada acima, aproveitando o contrato OpenAPI já exposto via Swagger UI.
+
+### Limitações conhecidas
+
+| Item | Descrição |
+|---|---|
+| **Circuit breaker** | O Resilience4j circuit breaker está configurado em `application-dev.properties`, mas comentado. Requer tuning de thresholds antes da ativação em produção. |
+| **Padronização de fault codes de boleto** | `BoletoFaultCode.java` contém um TODO: fault codes de boleto usam prefixos mistos (`BANKING_BOLETO_00X`) inconsistentes com o restante da base de código. |
+| **Notificação de e-mail** | Fluxo de verificação de e-mail e cooldown de reenvio implementados no backend, mas sem integração com provedor de e-mail (SMTP/SES) — tokens são gerados e persistidos, entrega pendente. |
+| **Chaves JWT em disco** | Chaves RSA persistidas em `data/keys` com permissões restritas; migração para Vault/KMS recomendada antes de produção. |
