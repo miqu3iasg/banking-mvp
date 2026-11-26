@@ -810,6 +810,40 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			assertThat(transactionRepository.findByAccountId(accountId))
 				.hasSize(uniqueThreads + 1);
 		}
+
+		@RepeatedTest(3)
+		@DisplayName("concurrent deposits respect latency SLOs; p50 and p95 are measured and bounded")
+		void concurrentDepositsRespectLatencySlo () throws Exception {
+			BigDecimal amountEach = AMOUNT_100;
+
+			depositService.deposit(
+				"pre-fund-latency",
+				new DepositRequest(
+					accountId,
+					amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
+					BRL,
+					"pre-fund"
+				)
+			);
+
+			ConcurrentTimedResult result = runConcurrentTimed(
+				CONCURRENT_THREADS,
+				i -> depositService.deposit(
+					"latency-key-" + i,
+					new DepositRequest(accountId, amountEach, BRL, "latency-" + i)
+				)
+			);
+
+			assertThat(result.failures()).isEmpty();
+			assertThat(result.successes()).isEqualTo(CONCURRENT_THREADS);
+
+			double p50 = percentile(result.latenciesMs(), 50);
+			double p95 = percentile(result.latenciesMs(), 95);
+
+			// SLO: p50 under 500ms, p95 under 2000ms in local Testcontainers environment
+			assertThat(p50).isLessThan(500.0);
+			assertThat(p95).isLessThan(2000.0);
+		}
 	}
 
 	private TransactionResponse deposit (BigDecimal amount) {
