@@ -855,6 +855,200 @@ Todos os endpoints de transação exigem o header `X-Idempotency-Key: <uuid>`.
 
 ---
 
+### ADR-006: MFA enforcement in JWT filter
+
+**Contexto.** The `JwtAuthenticationFilter` validates JWTs but never checks the `requiresMfa` flag returned by `AuthenticationService`. Users with MFA enabled can access protected endpoints using only their password or leaked credentials, without completing the TOTP challenge. This makes MFA purely decorative and exposes financial accounts to unauthorized access.
+
+**Decisão.** After JWT validation in `JwtAuthenticationFilter`, if the user has `requiresMfa=true` and no completed MFA challenge marker exists in the security context, return HTTP 403 before establishing authentication. A new `MfaChallengeService` records a completed TOTP challenge (validated via `MfaService`) as a short-lived Redis-backed marker scoped to the user. Public routes (login, register, password reset) remain unaffected.
+
+**Benefícios**
+- MFA is enforced for all protected endpoints, closing security gap F01
+- Centralized enforcement in a single filter, not scattered across controllers
+- Public authentication routes remain accessible without MFA
+
+**Trade-offs**
+- Adds a filter-level check that must be maintained alongside security configuration
+- Users with MFA enabled but no TOTP device are blocked until grace period or admin bypass is provided
+
+---
+
+### ADR-007: JWT blacklist fail-closed
+
+**Contexto.** `TokenBlacklistService.isBlacklisted()` returns `false` when Redis is unavailable, allowing revoked tokens (logout, password change, fraud) to remain valid during Redis outages. This makes token revocation unreliable and exposes the system to unauthorized access after a token should have been revoked.
+
+**Decisão.** `TokenBlacklistService.isBlacklisted()` returns `true` (reject) when Redis is unavailable, configured by `auth.redis.fail-open=false` in production. A critical log is emitted when Redis is down. The `blacklistToken` write also logs a warning when Redis is unavailable.
+
+**Benefícios**
+- Revoked tokens are always rejected, even during Redis outages, closing security gap F03
+- Security takes precedence over availability for revoked tokens
+- Critical log alerts operators to Redis outages affecting security
+
+**Trade-offs**
+- During a Redis outage, ALL users are blocked from authentication (fail-closed), including legitimate users with valid non-revoked tokens
+- Requires Redis monitoring and failover to minimize availability impact
+
+---
+
+### ADR-008: Configurable PIX webhook IPs + trusted proxy
+
+**Contexto.** `PixWebhookController` compares `X-Forwarded-For` against the hardcoded constant `EFI_WEBHOOK_IP = "34.193.116.226"`. If Efí Bank changes their webhook delivery IP, all PIX webhook notifications are rejected with 403. Additionally, there is no webhook signature validation — only IP allowlisting, which is vulnerable to IP spoofing if `X-Forwarded-For` is trusted without a trusted-proxy check.
+
+**Decisão.** Replace the hardcoded `EFI_WEBHOOK_IP` with `WEBHOOK_EFI_IPS` environment variable (comma-separated list). Validate `X-Forwarded-For` only when `remoteAddr` is in a configured trusted-proxy list (`auth.security.trusted-proxy-ips`). Webhook signature/certificate validation is enforced at the infrastructure layer (ALB/Nginx per Efí Bank documentation); the application logs a warning if no signature header is present.
+
+**Benefícios**
+- Resilient to Efí Bank IP delivery changes (F04)
+- Prevents `X-Forwarded-For` spoofing via trusted-proxy check (O05)
+- Configuration-driven, no code change needed when IPs change
+
+**Trade-offs**
+- Webhook signature validation is deferred to the infrastructure layer; application only logs a warning if no signature is present
+- Requires infrastructure team to configure ALB/Nginx for webhook signature validation
+
+---
+
+### ADR-009: PIX webhook batch partial-failure tolerance
+
+**Contexto.** `PixWebhookController` returns HTTP 500 on the first failed payment in a batch, preventing remaining payments in the same batch from being processed. This can cause PIX payments to be left uncredited if Efí Bank does not retry the batch.
+
+**Decisão.** `PixWebhookController` iterates all payments in the batch independently, catching per-payment exceptions and continuing. It returns 200 if at least one payment was processed; failed payments are published to the Transactional Outbox for retry. Returns 500 only if the entire batch fails to parse.
+
+**Benefícios**
+- Each payment is processed or retried; no lost credits (O02)
+- Batch isolation: one failing payment does not block others
+
+**Trade-offs**
+- Returns 200 even when some payments failed (retry via outbox handles them)
+- Slightly more complex controller logic
+
+---
+
+### ADR-010: Idempotency key completion in same transaction
+
+**Contexto.** `IdempotencyService.completeKey()` and `markProcessed()` use `Propagation.REQUIRES_NEW`, committing the idempotency key independently of the business transaction. If the business transaction rolls back after the key is marked `COMPLETED`, the client receives an error but the key is already consumed — a safe retry is impossible.
+
+**Decisão.** Remove `Propagation.REQUIRES_NEW` from `completeKey` and `markProcessed`. Complete the key within the caller's transaction using `TransactionSynchronization.afterCommit`, so the key is only marked `COMPLETED` after the business transaction commits successfully.
+
+**Benefícios**
+- Atomicity between business effect and idempotency record (O01)
+- Safe retries: if business transaction rolls back, key completion is also rolled back
+
+**Trade-offs**
+- Idempotency key lock is held for the duration of the business transaction
+- Slightly longer lock contention on high-contention keys
+
+---
+
+### ADR-011: WebClient server certificate validation
+
+**Contexto.** `EfiWebClientConfig.buildMtlsHttpClient()` configures only `keyManager` (client certificate) for mTLS to Efí Bank. It does not configure `trustManager`, so the Efí Bank server certificate is not explicitly validated. This is vulnerable to MITM attacks in corporate proxy/SSL inspection networks.
+
+**Decisão.** Configure `trustManager` in `SslContextBuilder` using the Efí Bank server certificate chain. Client certificate (PKCS#12) remains via `keyManager`.
+
+**Benefícios**
+- Mutual TLS validates both client and server (O04)
+- Protects against MITM in inspected networks
+
+**Trade-offs**
+- Requires managing Efí Bank server certificate truststore
+- Certificate rotation requires truststore update
+
+---
+
+### ADR-012: Prod profile by default + ddl-auto=validate + circuit breaker active
+
+**Contexto.** `application.properties` sets `spring.profiles.active=dev`, enabling DEBUG SQL logging, `show-sql=true`, and 100% tracing sampling. `hibernate.ddl-auto=update` can cause schema drift and data loss. Resilience4j circuit breaker is commented out.
+
+**Decisão.** `application.properties` sets `spring.profiles.active=prod`. `application-prod.properties` sets `spring.jpa.hibernate.ddl-auto=validate`, WARN/ERROR logging, `generate_statistics=false`, tracing sampling 0.10. Resilience4j circuit breaker is uncommented and tuned (sliding window 100, failure rate 50%, wait duration 30s).
+
+**Benefícios**
+- Prevents accidental debug logging and schema drift in production (F02, F06)
+- Circuit breaker protects against PSP failure cascades (O03)
+
+**Trade-offs**
+- Dev profile must be explicitly enabled for local development
+- Circuit breaker thresholds require tuning in staging before production
+
+---
+
+### ADR-013: JWT keys to secrets management
+
+**Contexto.** JWT RSA keys are stored in `data/keys/` (untracked, no rotation, no KMS). If the private key leaks, all JWTs are compromised.
+
+**Decisão.** Remove `data/keys/` from version control (gitignored). In production, JWT RSA keys are supplied via KMS/Vault/HSM referenced by `JWT_PRIVATE_KEY_PATH`/`JWT_PUBLIC_KEY_PATH`. As an interim step, keys are generated at startup if absent, stored with `chmod 600`, and rotation is triggered by a scheduled job with dual-parser window.
+
+**Benefícios**
+- Limits blast radius of key compromise (F05)
+- Key rotation reduces exposure window
+
+**Trade-offs**
+- Interim step still stores keys on disk (less secure than KMS)
+- Requires operational procedures for key backup and rotation
+
+---
+
+### ADR-014: PixService TransactionTemplate standardization
+
+**Contexto.** `PixService` uses `@Transactional` instead of `TransactionTemplate` (unlike `DepositService`, `TransferService`, `BoletoService`). An annotated TODO acknowledges this debt.
+
+**Decisão.** Refactor `PixService.executeCreateCharge` and `executeWebhookPayment` to use `TransactionTemplate` for atomicity between charge persistence, gateway call outcome, and idempotency completion.
+
+**Benefícios**
+- Consistency with existing transaction pattern (D01)
+- Atomicity between charge persistence and idempotency
+
+**Trade-offs**
+- Refactoring effort; risk of introducing transaction boundary bugs
+
+---
+
+### ADR-015: Standardized boleto fault codes
+
+**Contexto.** `BoletoFaultCode` uses mixed `BANKING_BOLETO_00X` prefixes, inconsistent with the `BANKING_<DOM>_<SEQ>` pattern used by other domains.
+
+**Decisão.** Rename `BANKING_BOLETO_00X` prefixes to `BANKING_BOLETO_XXX` following the `BANKING_<DOM>_<SEQ>` pattern.
+
+**Benefícios**
+- Uniform error contract across domains (D03)
+- Consistent error handling and metrics
+
+**Trade-offs**
+- Breaking change for clients parsing boleto fault codes
+
+---
+
+### ADR-016: Application metrics and observability
+
+**Contexto.** No application-level metrics exist for payment, auth, idempotency, or outbox flows. No baseline performance measurement exists.
+
+**Decisão.** Add Micrometer custom meters (counter, timer, histogram) for auth, payments, idempotency, and outbox flows. Expose via existing `/actuator/prometheus` (Micrometer Prometheus registry already in `pom.xml`).
+
+**Benefícios**
+- Objective measurement of improvements (O09, G06)
+- SLO validation during load tests
+- Production observability
+
+**Trade-offs**
+- Additional metric cardinality to manage
+- Dashboards/alerts deferred to infrastructure change
+
+---
+
+### ADR-017: Load testing with k6
+
+**Contexto.** No load tests exist; only small concurrency tests (CountDownLatch, up to 12 threads). No defined performance SLOs or baseline.
+
+**Decisão.** Add k6 test scenarios for payment endpoints under high concurrency with defined SLOs (login p95 < 200ms, PIX charge p95 < 500ms, webhook p95 < 100ms, etc.). Run against Testcontainers + WireMock Efí sandbox.
+
+**Benefícios**
+- Validates system under high concurrency before production (G06)
+- Baseline and before/after metrics tracked in `docs/metrics.md`
+
+**Trade-offs**
+- k6 execution time added to CI
+- SLO thresholds require calibration in staging
+
+---
+
 ## Performance e Operação
 
 ### Cache
