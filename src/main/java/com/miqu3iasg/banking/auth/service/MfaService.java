@@ -5,10 +5,9 @@ import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
 import com.miqu3iasg.banking.auth.domain.User;
 import com.miqu3iasg.banking.auth.exception.AuthFaultCode;
 import com.miqu3iasg.banking.auth.exception.MfaException;
+import com.miqu3iasg.banking.auth.metrics.AuthMetrics;
 import com.miqu3iasg.banking.auth.repository.MfaBackupCodeRepository;
 import com.miqu3iasg.banking.auth.repository.UserRepository;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Base32;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,8 +58,7 @@ public class MfaService {
 	private final StringRedisTemplate redisTemplate;
 	private final EncryptionService encryptionService;
 	private final HashingService hashingService;
-	private final Counter mfaValidationSuccessCounter;
-	private final Counter mfaValidationFailureCounter;
+	private final AuthMetrics authMetrics;
 	private final SecureRandom secureRandom = new SecureRandom();
 	private final Base32 base32 = new Base32();
 
@@ -72,7 +70,8 @@ public class MfaService {
 		StringRedisTemplate redisTemplate,
 		EncryptionService encryptionService,
 		HashingService hashingService,
-		MeterRegistry meterRegistry) {
+		AuthMetrics authMetrics
+	) {
 
 		this.userRepository = userRepository;
 		this.backupCodeRepository = backupCodeRepository;
@@ -80,18 +79,7 @@ public class MfaService {
 		this.redisTemplate = redisTemplate;
 		this.encryptionService = encryptionService;
 		this.hashingService = hashingService;
-
-		// Counters registered eagerly so Prometheus sees them from startup.
-		// TODO: move to metrics class
-		this.mfaValidationSuccessCounter = Counter.builder("auth.mfa.validation")
-			.description("MFA validation outcomes")
-			.tag("outcome", "success")
-			.register(meterRegistry);
-
-		this.mfaValidationFailureCounter = Counter.builder("auth.mfa.validation")
-			.description("MFA validation outcomes")
-			.tag("outcome", "failure")
-			.register(meterRegistry);
+		this.authMetrics = authMetrics;
 	}
 
 
@@ -208,12 +196,12 @@ public class MfaService {
 				redisTemplate.opsForValue().set(
 					replayKey, "1", Duration.ofSeconds(ttlSeconds));
 
-				mfaValidationSuccessCounter.increment();
+				authMetrics.recordMfaSuccess();
 				return true;
 			}
 		}
 
-		mfaValidationFailureCounter.increment();
+		authMetrics.recordMfaFailure();
 		return false;
 	}
 

@@ -2,6 +2,10 @@ package com.miqu3iasg.banking.auth.security;
 
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.auth.domain.AccountStatus;
+import com.miqu3iasg.banking.auth.domain.RoleEntity;
+import com.miqu3iasg.banking.auth.domain.User;
+import com.miqu3iasg.banking.auth.repository.UserRepository;
+import com.miqu3iasg.banking.auth.service.MfaChallengeService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,20 +25,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Component
+@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private final JwtService jwtService;
 	private final AuthProperties authProperties;
+	private final UserRepository userRepository;
+	private final MfaChallengeService mfaChallengeService;
 	private final AntPathMatcher pathMatcher = new AntPathMatcher();
-	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-
-	public JwtAuthenticationFilter (JwtService jwtService, AuthProperties authProperties) {
-		this.jwtService = jwtService;
-		this.authProperties = authProperties;
-	}
 
 	@Override
 	protected void doFilterInternal (
@@ -50,6 +53,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 				Set<String> roles = jwtService.getRolesFromToken(jwt);
 				AccountStatus status = jwtService.getStatusFromToken(jwt);
 				String userId = jwtService.getUserIdFromToken(jwt).toString();
+				UUID userUuid = UUID.fromString(userId);
+
+				// Enforce MFA: users with requiresMfa=true must complete a TOTP challenge
+				// before accessing protected endpoints.
+				boolean requiresMfa = false;
+				var userOpt = userRepository.findByIdWithRoles(userUuid);
+				if (userOpt.isPresent()) {
+					User user = userOpt.get();
+					if (user.isMfaEnabled()) {
+						for (RoleEntity role : user.getRoles()) {
+							if (role.isMfaRequired()) {
+								requiresMfa = true;
+								break;
+							}
+						}
+					}
+				}
+
+				if (requiresMfa && !mfaChallengeService.hasCompletedChallenge(userUuid)) {
+					log.warn("MFA challenge not completed for user: {}", userId);
+					response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+					return;
+				}
+
+				// Single-use MFA challenge: clear after successful validation
+				if (requiresMfa) {
+					mfaChallengeService.clearChallenge(userUuid);
+				}
 
 				List<SimpleGrantedAuthority> authorities = roles.stream()
 					.map(SimpleGrantedAuthority::new)
