@@ -10,6 +10,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -53,11 +55,16 @@ public class IdempotencyService {
         }));
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void markProcessed(String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
-        metrics.timeStore(operationType, () -> persistKey(key, operationType, responseBody));
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                metrics.timeStore(operationType, () -> persistKey(key, operationType, responseBody));
+            }
+        });
     }
 
     private void persistKey(String key, String operationType, String responseBody) {
@@ -95,16 +102,21 @@ public class IdempotencyService {
         return winner;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void completeKey(String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
-        metrics.timeStore(operationType, () -> {
-            repository.findByKey(key).ifPresent(ik -> {
-                ik.complete(responseBody);
-                repository.save(ik);
-                log.debug("Idempotency key completed: key=[{}] operation=[{}]", key, operationType);
-            });
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                metrics.timeStore(operationType, () -> {
+                    repository.findByKey(key).ifPresent(ik -> {
+                        ik.complete(responseBody);
+                        repository.save(ik);
+                        log.debug("Idempotency key completed: key=[{}] operation=[{}]", key, operationType);
+                    });
+                });
+            }
         });
     }
 
