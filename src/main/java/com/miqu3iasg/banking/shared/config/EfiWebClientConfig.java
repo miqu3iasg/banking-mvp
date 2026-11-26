@@ -4,6 +4,8 @@ import com.miqu3iasg.banking.boleto.config.EfiBoletoProperties;
 import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import io.netty.handler.ssl.SslContextBuilder;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClient.Builder;
 import reactor.netty.http.client.HttpClient;
 
 import javax.net.ssl.KeyManagerFactory;
@@ -30,10 +33,16 @@ import java.time.Duration;
 @EnableConfigurationProperties({EfiPixProperties.class, EfiBoletoProperties.class})
 public class EfiWebClientConfig {
 
-    private final WebClient.Builder webClientBuilder;
+    private final ObjectProvider<Builder> webClientBuilderProvider;
 
-    public EfiWebClientConfig(WebClient.Builder webClientBuilder) {
-        this.webClientBuilder = webClientBuilder;
+    public EfiWebClientConfig(ObjectProvider<Builder> webClientBuilderProvider) {
+        this.webClientBuilderProvider = webClientBuilderProvider;
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public Builder webClientBuilder() {
+        return WebClient.builder();
     }
 
     @Bean
@@ -63,7 +72,8 @@ public class EfiWebClientConfig {
                 .secure(sslSpec -> sslSpec.sslContext(nettySslContext))
                 .responseTimeout(Duration.ofSeconds(props.responseTimeoutInSeconds()));
 
-        return webClientBuilder.clone()
+        return webClientBuilderProvider.getIfAvailable(WebClient::builder)
+                .clone()
                 .baseUrl(props.baseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
