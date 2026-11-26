@@ -24,10 +24,14 @@ import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking.transaction.service.TransactionEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.annotation.Observed;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -35,8 +39,6 @@ import java.util.UUID;
 @Slf4j
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
 @Service
-@RequiredArgsConstructor
-// Fix this using transaction template
 public class PixService {
 	private static final String OPERATION_CREATE_CHARGE = "PIX_CREATE_CHARGE";
 	private static final String OPERATION_WEBHOOK_PAYMENT = "PIX_WEBHOOK_PAYMENT";
@@ -50,6 +52,40 @@ public class PixService {
 	private final TransactionEventPublisher transactionEventPublisher;
 	private final PixMetrics metrics;
 	private final EfiPixProperties efiPixProperties;
+	private final TransactionTemplate transactionTemplate;
+	private final Timer pixChargeTimer;
+	private final Timer pixWebhookTimer;
+
+	public PixService (
+		PixChargeRepository chargeRepository,
+		PixKeyRepository keyRepository,
+		AccountRepository accountRepository,
+		TransactionRepository transactionRepository,
+		PixGateway pixGateway,
+		IdempotentOperationExecutor idempotentOperationExecutor,
+		TransactionEventPublisher transactionEventPublisher,
+		PixMetrics metrics,
+		EfiPixProperties efiPixProperties,
+		PlatformTransactionManager transactionManager,
+		MeterRegistry meterRegistry
+	) {
+		this.chargeRepository = chargeRepository;
+		this.keyRepository = keyRepository;
+		this.accountRepository = accountRepository;
+		this.transactionRepository = transactionRepository;
+		this.pixGateway = pixGateway;
+		this.idempotentOperationExecutor = idempotentOperationExecutor;
+		this.transactionEventPublisher = transactionEventPublisher;
+		this.metrics = metrics;
+		this.efiPixProperties = efiPixProperties;
+		this.transactionTemplate = new TransactionTemplate(transactionManager);
+		this.pixChargeTimer = Timer.builder("pix.charge.timer")
+			.description("PIX charge creation processing time")
+			.register(meterRegistry);
+		this.pixWebhookTimer = Timer.builder("pix.webhook.timer")
+			.description("PIX webhook payment processing time")
+			.register(meterRegistry);
+	}
 
 	@Observed(name = "pix.create-charge", contextualName = "PixService.createCharge")
 	public PixChargeResponse createCharge (
@@ -65,52 +101,56 @@ public class PixService {
 		);
 	}
 
-	@Transactional
 	PixChargeResponse executeCreateCharge (
 		UUID accountId,
 		CreatePixChargeRequest request,
 		String idempotencyKey
 	) {
-		String activeKey = keyRepository
-			.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE)
-			.stream()
-			.findFirst()
-			.map(PixKey::getValue)
-			.orElseThrow(() -> new PixKeyNotFoundException(
-				"No active PIX key found for accountId=[%s]".formatted(accountId)
-			));
+		Timer.Sample sample = Timer.start();
+		PixChargeResponse result = transactionTemplate.execute(status -> {
+			String activeKey = keyRepository
+				.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE)
+				.stream()
+				.findFirst()
+				.map(PixKey::getValue)
+				.orElseThrow(() -> new PixKeyNotFoundException(
+					"No active PIX key found for accountId=[%s]".formatted(accountId)
+				));
 
-		String txid = generateTxid();
+			String txid = generateTxid();
 
-		PixCharge charge = PixCharge.create(
-			accountId,
-			request.amount(),
-			request.payerName(),
-			request.payerCpfCnpj(),
-			txid,
-			efiPixProperties.chargeExpiresInSeconds()
-		);
+			PixCharge charge = PixCharge.create(
+				accountId,
+				request.amount(),
+				request.payerName(),
+				request.payerCpfCnpj(),
+				txid,
+				efiPixProperties.chargeExpiresInSeconds()
+			);
 
-		PixChargeRequest gatewayRequest = PixChargeRequest
-			.from(charge, activeKey, efiPixProperties.chargeExpiresInSeconds());
+			PixChargeRequest gatewayRequest = PixChargeRequest
+				.from(charge, activeKey, efiPixProperties.chargeExpiresInSeconds());
 
-		PixChargeCreationResponse gatewayResponse = metrics
-			.timeChargeCreation(() -> pixGateway.createCharge(gatewayRequest));
+			PixChargeCreationResponse gatewayResponse = metrics
+				.timeChargeCreation(() -> pixGateway.createCharge(gatewayRequest));
 
-		charge.enrichWithProviderData(
-			gatewayResponse.txid(),
-			gatewayResponse.location(),
-			gatewayResponse.copyPaste()
-		);
+			charge.enrichWithProviderData(
+				gatewayResponse.txid(),
+				gatewayResponse.location(),
+				gatewayResponse.copyPaste()
+			);
 
-		chargeRepository.save(charge);
+			chargeRepository.save(charge);
 
-		log.info("PIX charge created: txid=[{}] account=[{}] amount=[{}]",
-			txid,
-			accountId,
-			request.amount());
+			log.info("PIX charge created: txid=[{}] account=[{}] amount=[{}]",
+				txid,
+				accountId,
+				request.amount());
 
-		return PixChargeResponse.from(charge);
+			return PixChargeResponse.from(charge);
+		});
+		sample.stop(pixChargeTimer);
+		return result;
 	}
 
 	@Transactional(readOnly = true)
@@ -150,39 +190,43 @@ public class PixService {
 		);
 	}
 
-	@Transactional
 	PixChargeResponse executeWebhookPayment (String txid, Instant paidAt) {
-		PixCharge charge = chargeRepository.findByTxid(txid)
-			.orElseThrow(() -> new PixChargeNotFoundException(txid));
+		Timer.Sample sample = Timer.start();
+		PixChargeResponse result = transactionTemplate.execute(status -> {
+			PixCharge charge = chargeRepository.findByTxid(txid)
+				.orElseThrow(() -> new PixChargeNotFoundException(txid));
 
-		Account account = accountRepository.findById(charge.getAccountId())
-			.orElseThrow(() -> new AccountNotFoundException(charge.getAccountId()));
+			Account account = accountRepository.findById(charge.getAccountId())
+				.orElseThrow(() -> new AccountNotFoundException(charge.getAccountId()));
 
-		charge.markAsPaid(paidAt);
-		chargeRepository.save(charge);
+			charge.markAsPaid(paidAt);
+			chargeRepository.save(charge);
 
-		account.credit(Money.of(charge.getAmount()));
-		accountRepository.save(account);
+			account.credit(Money.of(charge.getAmount()));
+			accountRepository.save(account);
 
-		Transaction transaction = Transaction.credit(
-			account.getId(),
-			Money.brl(charge.getAmount()),
-			"PIX received; txid: " + txid,
-			txid
-		);
+			Transaction transaction = Transaction.credit(
+				account.getId(),
+				Money.brl(charge.getAmount()),
+				"PIX received; txid: " + txid,
+				txid
+			);
 
-		transactionRepository.save(transaction);
+			transactionRepository.save(transaction);
 
-		transactionEventPublisher.schedulePostCommitEvent(transaction);
+			transactionEventPublisher.schedulePostCommitEvent(transaction);
 
-		metrics.recordPaymentReceived();
+			metrics.recordPaymentReceived();
 
-		log.info("PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
-			txid,
-			account.getId(),
-			charge.getAmount());
+			log.info("PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
+				txid,
+				account.getId(),
+				charge.getAmount());
 
-		return PixChargeResponse.from(charge);
+			return PixChargeResponse.from(charge);
+		});
+		sample.stop(pixWebhookTimer);
+		return result;
 	}
 
 	private String generateTxid () {
