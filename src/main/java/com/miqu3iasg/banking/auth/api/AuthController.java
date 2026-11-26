@@ -5,6 +5,7 @@ import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.auth.domain.User;
 import com.miqu3iasg.banking.auth.service.AuthenticationService;
 import com.miqu3iasg.banking.auth.service.AuditLogService;
+import com.miqu3iasg.banking.auth.service.EmailService;
 import com.miqu3iasg.banking.auth.service.HashingService;
 import com.miqu3iasg.banking.auth.service.UserService;
 import com.miqu3iasg.banking.auth.security.RefreshTokenService;
@@ -19,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @RestController
@@ -33,6 +35,7 @@ public class AuthController {
     private final HashingService hashingService;
     private final RefreshTokenService refreshTokenService;
     private final AuthProperties authProperties;
+    private final EmailService emailService;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user account")
@@ -41,6 +44,9 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         User user = userService.createUser(request.getEmail(), request.getPassword(), request.isConsentEmail());
+
+        String verificationToken = userService.generateEmailVerificationToken(user);
+        emailService.sendVerificationEmail(user.getEmail(), verificationToken, user.getId());
 
         String ipAddress = getClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
@@ -145,7 +151,11 @@ public class AuthController {
         String ipAddress = getClientIp(httpRequest);
         String ipHash = hashingService.ipHash(ipAddress);
 
-        userService.requestPasswordReset(request.getEmail(), ipHash);
+        String resetToken = userService.requestPasswordResetAndReturnToken(request.getEmail(), ipHash);
+        if (!resetToken.isEmpty()) {
+            var userOpt = userService.findByEmail(request.getEmail());
+            userOpt.ifPresent(user -> emailService.sendPasswordResetEmail(user.getEmail(), resetToken, user.getId()));
+        }
 
         return ResponseEntity.ok(Map.of("message", "If an account with that email exists, a password reset link has been sent"));
     }

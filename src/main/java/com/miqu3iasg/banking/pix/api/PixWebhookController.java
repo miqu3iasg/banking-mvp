@@ -72,6 +72,9 @@ public class PixWebhookController {
 
 		log.debug("Webhook received: {} payment event(s)", payload.payments().size());
 
+		int processed = 0;
+		int failed = 0;
+
 		for (var pixEvent : payload.payments()) {
 			try {
 				String idempotencyKey = "webhook:" + pixEvent.endToEndId();
@@ -82,18 +85,24 @@ public class PixWebhookController {
 					idempotencyKey
 				);
 
+				processed++;
 			} catch (Exception e) {
+				failed++;
 				log.error("Webhook processing failed for txid={} endToEndId={}",
 					pixEvent.txid(),
 					pixEvent.endToEndId(),
 					e);
 
 				pixMetrics.recordWebhookRejected("processing_failed");
-
-				return ResponseEntity.internalServerError().build();
 			}
 		}
 
-		return ResponseEntity.ok().build();
+		if (processed > 0) {
+			log.debug("Webhook batch processed: {} success, {} failed", processed, failed);
+			return ResponseEntity.ok().build();
+		}
+
+		log.warn("Webhook batch: all {} payment(s) failed", failed);
+		return ResponseEntity.internalServerError().build();
 	}
 }

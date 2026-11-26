@@ -63,13 +63,40 @@ public class UserService {
 		return user;
 	}
 
+	/**
+	 * Generates and persists an email verification token for the user, returning the raw token.
+	 */
 	@Transactional
-	public void requestPasswordReset (String email, String ipHash) {
+	public String generateEmailVerificationToken (User user) {
+		emailVerificationTokenRepository.consumeAllTokensForUser(user.getId(), Instant.now());
+
+		String rawToken = hashingService.generateSecureToken();
+		String tokenHash = hashingService.hashToken(rawToken);
+		Instant expiresAt = Instant.now().plusSeconds(900);
+
+		EmailVerificationToken verificationToken = EmailVerificationToken.builder()
+			.tokenHash(tokenHash)
+			.userId(user.getId())
+			.expiresAt(expiresAt)
+			.build();
+
+		emailVerificationTokenRepository.save(verificationToken);
+
+		log.info("Email verification token generated for user: {}", user.getId());
+		return rawToken;
+	}
+
+	/**
+	 * Requests a password reset and returns the raw reset token (for email delivery).
+	 * Returns an empty string if the user does not exist (to avoid email enumeration).
+	 */
+	@Transactional
+	public String requestPasswordResetAndReturnToken (String email, String ipHash) {
 		Optional<User> userOpt = userRepository.findByEmailWithRoles(email);
 
 		if (userOpt.isEmpty()) {
 			passwordService.encode("dummy-password-for-timing");
-			return;
+			return "";
 		}
 
 		User user = userOpt.get();
@@ -90,6 +117,12 @@ public class UserService {
 		passwordResetTokenRepository.save(resetToken);
 
 		log.info("Password reset requested for user: {}", user.getId());
+		return rawToken;
+	}
+
+	@Transactional
+	public void requestPasswordReset (String email, String ipHash) {
+		requestPasswordResetAndReturnToken(email, ipHash);
 	}
 
 	@Transactional

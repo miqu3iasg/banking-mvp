@@ -1,0 +1,15 @@
+DELETE FROM role_permissions;
+DELETE FROM roles;
+DELETE FROM users;
+DELETE FROM transactions;
+DELETE FROM accounts;
+DELETE FROM outbox_events;
+DELETE FROM idempotency_keys;
+DELETE FROM refresh_tokens;
+DELETE FROM api_keys;
+DELETE FROM audit_log;
+DELETE FROM mfa_backup_codes;
+DELETE FROM password_reset_tokens;
+DELETE FROM email_verification_tokens;
+DELETE FROM password_history;
+DELETE FROM login_attempts;

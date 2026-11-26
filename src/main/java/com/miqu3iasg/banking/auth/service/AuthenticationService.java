@@ -6,6 +6,7 @@ import com.miqu3iasg.banking.auth.domain.RoleEntity;
 import com.miqu3iasg.banking.auth.domain.User;
 import com.miqu3iasg.banking.auth.exception.AuthFaultCode;
 import com.miqu3iasg.banking.auth.exception.AuthenticationException;
+import com.miqu3iasg.banking.auth.metrics.AuthMetrics;
 import com.miqu3iasg.banking.auth.repository.UserRepository;
 import com.miqu3iasg.banking.auth.security.JwtService;
 import com.miqu3iasg.banking.auth.security.RefreshTokenService;
@@ -32,6 +33,7 @@ public class AuthenticationService {
 	private final LockoutService lockoutService;
 	private final HashingService hashingService;
 	private final AuditLogService auditLogService;
+	private final AuthMetrics authMetrics;
 
 	@Transactional(noRollbackFor = AuthenticationException.class)
 	public AuthenticationResult authenticate (String email, String password, String ipAddress, String userAgent, String deviceFingerprint) {
@@ -40,6 +42,7 @@ public class AuthenticationService {
 
 		if (lockoutService.isRateLimited(ipHash)) {
 			auditLogService.logLoginAttempt(null, null, ipHash, userAgentHash, "FAILURE", "RATE_LIMITED");
+			authMetrics.recordLoginFailure("RATE_LIMITED");
 			throw new AuthenticationException(AuthFaultCode.RATE_002);
 		}
 
@@ -47,6 +50,7 @@ public class AuthenticationService {
 
 		if (userOpt.isEmpty()) {
 			auditLogService.logLoginAttempt(null, hashingService.emailHash(email), ipHash, userAgentHash, "FAILURE", "USER_NOT_FOUND");
+			authMetrics.recordLoginFailure("USER_NOT_FOUND");
 			throw new AuthenticationException(AuthFaultCode.AUTH_002);
 		}
 
@@ -54,22 +58,26 @@ public class AuthenticationService {
 
 		if (lockoutService.isLocked(user)) {
 			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "ACCOUNT_LOCKED");
+			authMetrics.recordLoginFailure("ACCOUNT_LOCKED");
 			throw new AuthenticationException(AuthFaultCode.AUTH_003); // ACCOUNT_LOCKED
 		}
 
 		if (user.getStatus() == AccountStatus.SUSPENDED) {
 			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "ACCOUNT_SUSPENDED");
+			authMetrics.recordLoginFailure("ACCOUNT_SUSPENDED");
 			throw new AuthenticationException(AuthFaultCode.AUTH_004); // ACCOUNT_SUSPENDED
 		}
 
 		if (!passwordService.matches(password, user.getPasswordHash())) {
 			lockoutService.recordFailedLogin(user, ipHash, userAgentHash, "INVALID_CREDENTIALS");
 			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "INVALID_CREDENTIALS");
+			authMetrics.recordLoginFailure("INVALID_CREDENTIALS");
 			throw new AuthenticationException(AuthFaultCode.AUTH_002);
 		}
 
 		if (!user.isEmailVerified()) {
 			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "EMAIL_NOT_VERIFIED");
+			authMetrics.recordLoginFailure("EMAIL_NOT_VERIFIED");
 			throw new AuthenticationException(AuthFaultCode.AUTH_002);
 		}
 
@@ -89,6 +97,7 @@ public class AuthenticationService {
 		userRepository.updateLastLoginAt(user.getId(), Instant.now());
 
 		auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "SUCCESS", null);
+		authMetrics.recordLoginSuccess();
 
 		boolean requiresMfa = requiresMfa(user);
 
