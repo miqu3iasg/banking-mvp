@@ -35,3 +35,13 @@ build/
 
 ### .env ###
 .env
+
+### Local data (JWT keys etc.) - never version secrets ###
+data/
+
+### Documentation reports (not part of the codebase) ###
+docs/
+
+### OpenSpec artifacts (change/spec management) ###
+openspec/
+specs/
