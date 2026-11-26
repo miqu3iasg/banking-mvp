@@ -24,17 +24,25 @@ public class RedisConfig {
     }
 
     @Bean
-    public TokenBlacklistService tokenBlacklistService(RedisTemplate<String, String> redisTemplate) {
-        return new TokenBlacklistService(redisTemplate);
+    public TokenBlacklistService tokenBlacklistService(
+            RedisTemplate<String, String> redisTemplate,
+            AuthProperties authProperties
+    ) {
+        return new TokenBlacklistService(redisTemplate, authProperties);
     }
 
     public static class TokenBlacklistService {
 
         private static final String BLACKLIST_PREFIX = "auth:token:blacklist:";
         private final RedisTemplate<String, String> redisTemplate;
+        private final boolean failOpen;
 
-        public TokenBlacklistService(RedisTemplate<String, String> redisTemplate) {
+        public TokenBlacklistService (
+                RedisTemplate<String, String> redisTemplate,
+                AuthProperties authProperties
+        ) {
             this.redisTemplate = redisTemplate;
+            this.failOpen = authProperties.getRedis().isFailOpen();
         }
 
         public void blacklistToken(String jti, Duration ttl) {
@@ -51,8 +59,9 @@ public class RedisConfig {
                 return Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + jti));
             } catch (Exception e) {
                 org.slf4j.LoggerFactory.getLogger(TokenBlacklistService.class)
-                        .warn("Redis unavailable during token blacklist check, allowing request: {}", e.getMessage());
-                return false;
+                        .warn("Redis unavailable during token blacklist check: {}", e.getMessage());
+                // Fail-closed: reject token when Redis is unavailable
+                return !failOpen;
             }
         }
     }
