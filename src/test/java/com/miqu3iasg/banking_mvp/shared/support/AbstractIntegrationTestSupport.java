@@ -277,4 +277,68 @@ public abstract class AbstractIntegrationTestSupport {
 	}
 
 	protected record ConcurrentTestResult(int successes, List<Throwable> failures) { }
+
+	/**
+	 * Like {@link #runConcurrent(int, ConcurrentTask)}, but also collects per-thread
+	 * latency (in ms), allowing p50/p95 calculation and performance SLO assertions
+	 * in concurrency tests.
+	 */
+	protected ConcurrentTimedResult runConcurrentTimed (int threadCount, ConcurrentTask task)
+		throws InterruptedException, ExecutionException, TimeoutException {
+
+		CountDownLatch ready = new CountDownLatch(threadCount);
+		CountDownLatch start = new CountDownLatch(1);
+		AtomicInteger successes = new AtomicInteger();
+		CopyOnWriteArrayList<Throwable> failures = new CopyOnWriteArrayList<>();
+		CopyOnWriteArrayList<Long> latencies = new CopyOnWriteArrayList<>();
+
+		try (ExecutorService pool = Executors.newFixedThreadPool(threadCount)) {
+			List<Future<Void>> futures = IntStream.range(0, threadCount)
+				.mapToObj(i -> pool.submit((Callable<Void>) () -> {
+					ready.countDown();
+					start.await(); // wait until all threads are ready to fire together
+
+					long startNs = System.nanoTime();
+					try {
+						task.execute(i);
+						successes.incrementAndGet();
+					} catch (Exception e) {
+						failures.add(e);
+					}
+					long endNs = System.nanoTime();
+					latencies.add(TimeUnit.NANOSECONDS.toMillis(endNs - startNs));
+
+					return null;
+				}))
+				.toList();
+
+			ready.await();
+			start.countDown();
+
+			for (Future<Void> f : futures) {
+				f.get(FUTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+			}
+		}
+
+		return new ConcurrentTimedResult(successes.get(), List.copyOf(failures), List.copyOf(latencies));
+	}
+
+	/**
+	 * Calculates the closest percentile of a list of values, sorted internally.
+	 * p=50 returns the median; p=95 returns the value below which 95% of samples fall.
+	 */
+	protected static double percentile (List<Long> values, double p) {
+		if (values.isEmpty()) {
+			return 0;
+		}
+		var sorted = values.stream().sorted(Long::compareTo).toList();
+		int rank = (int) Math.ceil(p / 100.0 * sorted.size()) - 1;
+		rank = Math.max(0, Math.min(rank, sorted.size() - 1));
+		return sorted.get(rank);
+	}
+
+	/**
+	 * Concurrent test result with per-thread latencies in ms.
+	 */
+	protected record ConcurrentTimedResult(int successes, List<Throwable> failures, List<Long> latenciesMs) { }
 }
