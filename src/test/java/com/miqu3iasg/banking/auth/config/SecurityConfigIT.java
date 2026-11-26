@@ -1,7 +1,10 @@
 package com.miqu3iasg.banking.auth.config;
 
 import com.miqu3iasg.banking.auth.domain.AccountStatus;
+import com.miqu3iasg.banking.auth.domain.User;
+import com.miqu3iasg.banking.auth.repository.UserRepository;
 import com.miqu3iasg.banking.auth.security.JwtService;
+import com.miqu3iasg.banking.auth.service.MfaChallengeService;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,8 +19,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -38,11 +41,22 @@ class SecurityConfigIT {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private MfaChallengeService mfaChallengeService;
+
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
             .withDatabaseName("banking_auth_test")
             .withUsername("test")
             .withPassword("test")
+            .withReuse(true);
+
+    @Container
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
+            .withExposedPorts(6379)
             .withReuse(true);
 
     @DynamicPropertySource
@@ -52,6 +66,8 @@ class SecurityConfigIT {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
