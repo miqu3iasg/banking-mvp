@@ -7,6 +7,7 @@ import com.miqu3iasg.banking.transaction.api.dto.WithdrawalRequest;
 import com.miqu3iasg.banking.transaction.service.DepositService;
 import com.miqu3iasg.banking.transaction.service.TransferService;
 import com.miqu3iasg.banking.transaction.service.WithdrawalService;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -24,7 +25,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/transactions")
@@ -253,9 +257,11 @@ public class TransactionController {
 		@NotBlank @Size(max = 100)
 		String idempotencyKey,
 
-		@Valid @RequestBody DepositRequest request
+		@Valid @RequestBody DepositRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		TransactionResponse response = depositService.deposit(idempotencyKey, request);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		TransactionResponse response = depositService.deposit(idempotencyKey, userId, request);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
@@ -380,9 +386,11 @@ public class TransactionController {
 		@NotBlank @Size(max = 100)
 		String idempotencyKey,
 
-		@Valid @RequestBody WithdrawalRequest request
+		@Valid @RequestBody WithdrawalRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		TransactionResponse response = withdrawalService.withdraw(idempotencyKey, request);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		TransactionResponse response = withdrawalService.withdraw(idempotencyKey, userId, request);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
@@ -522,9 +530,11 @@ public class TransactionController {
 		@NotBlank @Size(max = 100)
 		String idempotencyKey,
 
-		@Valid @RequestBody TransferRequest request
+		@Valid @RequestBody TransferRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		TransactionResponse response = transferService.transfer(idempotencyKey, request);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		TransactionResponse response = transferService.transfer(idempotencyKey, userId, request);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
