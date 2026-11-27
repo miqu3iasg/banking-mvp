@@ -17,6 +17,8 @@ import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.UUID;
+
 @Slf4j
 @Service
 public class WithdrawalService {
@@ -49,23 +51,28 @@ public class WithdrawalService {
 	}
 
 	@Observed(name = "transaction.withdraw", contextualName = "WithdrawalService.withdraw")
-	public TransactionResponse withdraw (String idempotencyKey, WithdrawalRequest request) {
+	public TransactionResponse withdraw (String idempotencyKey, UUID userId, WithdrawalRequest request) {
 		return metrics.timeWithdrawal(request.currency(), () ->
 			idempotentOperationExecutor.execute(
 				idempotencyKey,
 				OPERATION_TYPE,
 				TransactionResponse.class,
-				() -> executeWithdrawal(idempotencyKey, request)
+				() -> executeWithdrawal(idempotencyKey, userId, request)
 			));
 	}
 
-	private TransactionResponse executeWithdrawal (String idempotencyKey, WithdrawalRequest request) {
+	private TransactionResponse executeWithdrawal (String idempotencyKey, UUID userId, WithdrawalRequest request) {
 		return retryTemplate.execute(context -> {
 			context.setAttribute("accountId", request.accountId().toString());
 
 			return transactionTemplate.execute(status -> {
 				Account account = accountRepository.findById(request.accountId())
 					.orElseThrow(() -> new AccountNotFoundException(request.accountId()));
+
+				if (!account.getCreatedBy().equals(userId)) {
+					metrics.recordError("account_not_found");
+					throw new AccountNotFoundException(request.accountId());
+				}
 
 				Money amount = Money.of(request.amount(), request.currency());
 
