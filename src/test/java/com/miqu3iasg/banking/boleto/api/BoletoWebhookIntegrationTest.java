@@ -1,6 +1,7 @@
 package com.miqu3iasg.banking.boleto.api;
 
 import com.miqu3iasg.banking.account.domain.Account;
+import com.miqu3iasg.banking.boleto.domain.Address;
 import com.miqu3iasg.banking.boleto.domain.Boleto;
 import com.miqu3iasg.banking.boleto.domain.BoletoStatus;
 import com.miqu3iasg.banking.boleto.gateway.BoletoGateway;
@@ -8,6 +9,7 @@ import com.miqu3iasg.banking.boleto.repository.BoletoRepository;
 import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
+import com.miqu3iasg.banking.shared.idempotency.IdempotencyKeyRepository;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -38,6 +40,9 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 	@Autowired
 	private TransactionRepository transactionRepository;
 
+	@Autowired
+	private IdempotencyKeyRepository idempotencyKeyRepository;
+
 	@MockitoBean
 	private BoletoGateway boletoGateway;
 
@@ -54,6 +59,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 		transactionRepository.deleteAll();
 		boletoRepository.deleteAll();
 		accountRepository.deleteAll();
+		idempotencyKeyRepository.deleteAll();
 
 		var accountResponse = openChecking(CPF_1);
 		this.accountId = accountResponse.id();
@@ -62,7 +68,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 			accountId,
 			"John Doe",
 			"12345678900",
-			null,
+			Address.of("Rua das Flores", "123", "Centro", "01234567", "São Paulo", "SP"),
 			new BigDecimal("100.00"),
 			java.time.LocalDate.now().plusDays(1),
 			"Test Boleto"
@@ -77,7 +83,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 		long chargeId = boleto.getProviderChargeId();
 		BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
 
-		when(boletoGateway.getChargeStatus(chargeId)).thenReturn("paid");
+		when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
 		String payload = String.format("{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
 			chargeId, Instant.now().toString());
@@ -131,7 +137,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 		long chargeId = boleto.getProviderChargeId();
 		BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
 
-		when(boletoGateway.getChargeStatus(chargeId)).thenReturn("paid");
+		when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
 		String payload = String.format("{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
 			chargeId, Instant.now().toString());

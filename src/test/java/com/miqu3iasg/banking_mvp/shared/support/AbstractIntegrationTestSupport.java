@@ -43,7 +43,7 @@ import java.util.stream.IntStream;
 @Testcontainers
 @SpringBootTest(
 	classes = BankingMvpApplication.class,
-	webEnvironment = SpringBootTest.WebEnvironment.NONE
+	webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
 )
 @ActiveProfiles("integration-test")
 public abstract class AbstractIntegrationTestSupport {

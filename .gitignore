@@ -39,6 +39,10 @@ build/
 ### Local data (JWT keys etc.) - never version secrets ###
 data/
 
+### Build artifacts ###
+target/
+target_test-classes/
+
 ### Documentation reports (not part of the codebase) ###
 docs/
 

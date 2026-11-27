@@ -41,6 +41,12 @@ public class PixWebhookController {
 
 	@PostMapping("/v1/pix/webhook/pix")
 	public ResponseEntity<Void> receiveWebhook (@RequestBody byte[] rawBody, HttpServletRequest request) {
+		log.debug("Webhook received: remoteAddr={}, X-Forwarded-For={}, bodyLength={}, pixService={}",
+			request.getRemoteAddr(),
+			request.getHeader("X-Forwarded-For"),
+			rawBody.length,
+			pixService != null ? "not null" : "null");
+
 		String remoteIp = request.getHeader("X-Forwarded-For");
 
 		if (remoteIp == null) remoteIp = request.getRemoteAddr();
@@ -88,10 +94,10 @@ public class PixWebhookController {
 				processed++;
 			} catch (Exception e) {
 				failed++;
-				log.error("Webhook processing failed for txid={} endToEndId={}",
-					pixEvent.txid(),
-					pixEvent.endToEndId(),
-					e);
+				log.error("Webhook processing failed for txid={} endToEndId={}", 
+					pixEvent.txid(), pixEvent.endToEndId(), e);
+				e.printStackTrace();
+				pixMetrics.recordWebhookRejected("processing_failed");
 
 				pixMetrics.recordWebhookRejected("processing_failed");
 			}
