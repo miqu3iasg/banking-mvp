@@ -3,6 +3,7 @@ package com.miqu3iasg.banking.transaction.api;
 import com.miqu3iasg.banking.transaction.api.dto.TransactionResponse;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 import com.miqu3iasg.banking.transaction.service.TransactionHistoryService;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -82,9 +84,11 @@ public class TransactionHistoryController {
             @RequestParam(required = false) Instant to,
             @Parameter(description = "Filter by transaction type")
             @RequestParam(required = false) TransactionType type,
-            @PageableDefault(size = 20) Pageable pageable
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        Page<TransactionResponse> page = transactionHistoryService.findTransactions(accountId, from, to, type, pageable);
+        UUID userId = authenticatedUser.getUserIdAsUUID();
+        Page<TransactionResponse> page = transactionHistoryService.findTransactions(accountId, userId, from, to, type, pageable);
         return ResponseEntity.ok(page);
     }
 }
