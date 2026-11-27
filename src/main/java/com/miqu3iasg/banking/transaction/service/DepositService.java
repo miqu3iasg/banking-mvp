@@ -17,6 +17,8 @@ import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.UUID;
+
 @Slf4j
 @Service
 public class DepositService {
@@ -49,24 +51,29 @@ public class DepositService {
 	}
 
 	@Observed(name = "transaction.deposit", contextualName = "DepositService.deposit")
-	public TransactionResponse deposit (String idempotencyKey, DepositRequest request) {
+	public TransactionResponse deposit (String idempotencyKey, UUID userId, DepositRequest request) {
 		return metrics.timeDeposit(request.currency(), () ->
 			idempotentOperationExecutor.execute(
 				idempotencyKey,
 				OPERATION_DEPOSIT,
 				TransactionResponse.class,
-				() -> executeDeposit(idempotencyKey, request)
+				() -> executeDeposit(idempotencyKey, userId, request)
 			)
 		);
 	}
 
-	private TransactionResponse executeDeposit (String idempotencyKey, DepositRequest request) {
+	private TransactionResponse executeDeposit (String idempotencyKey, UUID userId, DepositRequest request) {
 		return retryTemplate.execute(context -> {
 			context.setAttribute("accountId", request.accountId().toString());
 
 			return transactionTemplate.execute(status -> {
 				Account account = accountRepository.findById(request.accountId())
 					.orElseThrow(() -> new AccountNotFoundException(request.accountId()));
+
+				if (!account.getCreatedBy().equals(userId)) {
+					metrics.recordError("account_not_found");
+					throw new AccountNotFoundException(request.accountId());
+				}
 
 				Money amount = Money.of(request.amount(), request.currency());
 
