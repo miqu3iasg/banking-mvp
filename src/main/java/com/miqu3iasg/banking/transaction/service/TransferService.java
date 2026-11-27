@@ -52,18 +52,18 @@ public class TransferService {
 	}
 
 	@Observed(name = "transaction.transfer", contextualName = "TransferService.transfer")
-	public TransactionResponse transfer (String idempotencyKey, TransferRequest request) {
+	public TransactionResponse transfer (String idempotencyKey, UUID userId, TransferRequest request) {
 		return metrics.timeTransfer(request.currency(), () ->
 			idempotentOperationExecutor.execute(
 				idempotencyKey,
 				OPERATION_TRANSFER,
 				TransactionResponse.class,
-				() -> executeTransfer(idempotencyKey, request)
+				() -> executeTransfer(idempotencyKey, userId, request)
 			)
 		);
 	}
 
-	private TransactionResponse executeTransfer (String idempotencyKey, TransferRequest request) {
+	private TransactionResponse executeTransfer (String idempotencyKey, UUID userId, TransferRequest request) {
 		return retryTemplate.execute(context -> {
 			context.setAttribute("originAccountId", request.originAccountId().toString());
 			context.setAttribute("destinationAccountId", request.destinationAccountId().toString());
@@ -71,6 +71,11 @@ public class TransferService {
 			return transactionTemplate.execute(status -> {
 				TransactionEventPublisher.AccountPair accounts =
 					loadAndLockAccounts(request.originAccountId(), request.destinationAccountId());
+
+				if (!accounts.origin().getCreatedBy().equals(userId)) {
+					metrics.recordError("account_not_found");
+					throw new AccountNotFoundException(request.originAccountId());
+				}
 
 				Money amount = Money.of(request.amount(), request.currency());
 
