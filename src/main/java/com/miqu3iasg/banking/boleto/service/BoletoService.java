@@ -54,12 +54,12 @@ public class BoletoService {
 		log.debug("BoletoService boletoGateway class: {}", boletoGateway.getClass().getName());
 	}
 
-	public IssueBoletoResponse issue (UUID accountId, IssueBoletoRequest request, String idempotencyKey) {
+	public IssueBoletoResponse issue (UUID accountId, UUID userId, IssueBoletoRequest request, String idempotencyKey) {
 		return idempotentOperationExecutor.execute(
 			idempotencyKey,
 			OPERATION_TYPE_ISSUE,
 			IssueBoletoResponse.class,
-			() -> issueWithin(accountId, request)
+			() -> issueWithin(accountId, userId, request)
 		);
 	}
 
@@ -75,9 +75,10 @@ public class BoletoService {
 		);
 	}
 
-	private IssueBoletoResponse issueWithin (UUID accountId, IssueBoletoRequest request) {
+	private IssueBoletoResponse issueWithin (UUID accountId, UUID userId, IssueBoletoRequest request) {
 		return transactionTemplate.execute(status -> {
-			accountRepository.findById(accountId)
+			Account account = accountRepository.findById(accountId)
+				.filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
 				.orElseThrow(() -> new AccountNotFoundException(accountId));
 
 			String normalizedDocument = normalizeDocument(request.payerDocument());
@@ -148,14 +149,6 @@ public class BoletoService {
 
 			log.debug("Provider status is PAID for providerChargeId={}; applying payment", providerChargeId);
 
-			if (!PROVIDER_STATUS_PAID.equalsIgnoreCase(providerStatus)) {
-				log.debug("Webhook for providerChargeId=[{}] ignored; provider status is '{}'",
-					providerChargeId,
-					providerStatus);
-
-				return null;
-			}
-
 			Account account = accountRepository.findById(boleto.getAccountId())
 				.orElseThrow(() -> new AccountNotFoundException(boleto.getAccountId()));
 
@@ -207,8 +200,13 @@ public class BoletoService {
 		return document.replaceAll("[^0-9]", "");
 	}
 
-	public Boleto findById (UUID boletoId) {
+	public Boleto findById (UUID boletoId, UUID userId) {
 		return boletoRepository.findById(boletoId)
+			.filter(boleto -> {
+				Account account = accountRepository.findById(boleto.getAccountId())
+					.orElseThrow(() -> new BoletoNotFoundException(boletoId));
+				return account.getCreatedBy() != null && account.getCreatedBy().equals(userId);
+			})
 			.orElseThrow(() -> new BoletoNotFoundException(boletoId));
 	}
 }
