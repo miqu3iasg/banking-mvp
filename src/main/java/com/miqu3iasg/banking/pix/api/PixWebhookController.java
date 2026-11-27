@@ -1,9 +1,11 @@
 package com.miqu3iasg.banking.pix.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiWebhookPayload;
 import com.miqu3iasg.banking.pix.metrics.PixMetrics;
 import com.miqu3iasg.banking.pix.service.PixService;
+import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,8 @@ public class PixWebhookController {
 	private final PixService pixService;
 	private final PixMetrics pixMetrics;
 	private final ObjectMapper objectMapper;
+	private final AuthProperties authProperties;
+	private final WebhookIpAllowlist webhookIpAllowlist;
 
 	/**
 	 * Registration probe endpoint.
@@ -47,16 +51,26 @@ public class PixWebhookController {
 			rawBody.length,
 			pixService != null ? "not null" : "null");
 
-		String remoteIp = request.getHeader("X-Forwarded-For");
+		String clientIp = resolveClientIp(request);
 
-		if (remoteIp == null) remoteIp = request.getRemoteAddr();
-
-		if (!WebhookMtlsConfig.EFI_WEBHOOK_IP.equals(remoteIp)) {
-			log.warn("Webhook rejected: unexpected source IP={}", remoteIp);
+		if (!webhookIpAllowlist.isAllowed(clientIp)) {
+			log.warn("Webhook rejected: unexpected source IP={}", clientIp);
 
 			pixMetrics.recordWebhookRejected("ip_not_allowed");
 
 			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		}
+
+		if (authProperties.getSecurity().isWebhookSignatureRequired()) {
+			String signatureHeader = authProperties.getSecurity().getWebhookSignatureHeader();
+			String signature = request.getHeader(signatureHeader);
+			if (signature == null || signature.isEmpty()) {
+				log.warn("Webhook rejected: missing signature header={}", signatureHeader);
+
+				pixMetrics.recordWebhookRejected("signature_missing");
+
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+			}
 		}
 
 		EfiWebhookPayload payload;
@@ -110,5 +124,23 @@ public class PixWebhookController {
 
 		log.warn("Webhook batch: all {} payment(s) failed", failed);
 		return ResponseEntity.internalServerError().build();
+	}
+
+	private String resolveClientIp (HttpServletRequest request) {
+		String remoteAddr = request.getRemoteAddr();
+		if (isTrustedProxy(remoteAddr)) {
+			String xForwardedFor = request.getHeader("X-Forwarded-For");
+			if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
+				return xForwardedFor.split(",")[0].trim();
+			}
+		}
+		return remoteAddr;
+	}
+
+	private boolean isTrustedProxy (String ip) {
+		if (ip == null) {
+			return false;
+		}
+		return authProperties.getSecurity().getTrustedProxyIps().contains(ip);
 	}
 }
