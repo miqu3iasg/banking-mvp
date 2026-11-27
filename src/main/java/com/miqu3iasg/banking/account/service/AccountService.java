@@ -55,7 +55,7 @@ public class AccountService {
 
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public AccountResponse openAccount (CreateAccountRequest request) {
+	public AccountResponse openAccount (CreateAccountRequest request, UUID userId) {
 		return metrics.timeAccountOpening(request.type(), () -> {
 			documentValidator.validate(request.documentNumber());
 
@@ -66,7 +66,7 @@ public class AccountService {
 				throw new AccountAlreadyExistsException(request.documentNumber());
 			}
 
-			Account saved = provisionAccount(request);
+			Account saved = provisionAccount(request, userId);
 
 			log.info("Account opened [accountNumber={}, type={}, document=...{}]",
 				saved.getAccountNumber(),
@@ -78,7 +78,7 @@ public class AccountService {
 	}
 
 
-	private Account provisionAccount (CreateAccountRequest request) {
+	private Account provisionAccount (CreateAccountRequest request, UUID userId) {
 		Account account = Account.open(
 			accountNumberGenerator.generate(),
 			request.type(),
@@ -86,6 +86,7 @@ public class AccountService {
 			request.documentNumber(),
 			request.email()
 		);
+		account.setCreatedBy(userId);
 
 		try {
 			return accountRepository.save(account);
@@ -97,9 +98,10 @@ public class AccountService {
 	}
 
 	@Transactional(readOnly = true)
-	public AccountResponse findById (UUID accountId) {
+	public AccountResponse findById (UUID accountId, UUID userId) {
 		return metrics.timeLookup(() ->
 			accountRepository.findById(accountId)
+				.filter(account -> account.getCreatedBy() != null && account.getCreatedBy().equals(userId))
 				.map(AccountResponse::from)
 				.orElseThrow(() -> {
 					metrics.recordError(AccountFaultCode.ACCOUNT_NOT_FOUND.getCode());
@@ -108,11 +110,15 @@ public class AccountService {
 		);
 	}
 
-	public AccountResponse applyStatusAction (UUID id, AccountAction action) {
+	public AccountResponse applyStatusAction (UUID id, UUID userId, AccountAction action) {
 		return metrics.timeStatusTransition(action.name(), () -> {
-			log.info("Applying action {} to account {}", action, id);
+			log.info("Applying action {} to account {} by user {}", action, id, userId);
 
-			Account account = retryTemplate.execute(
+			Account account = accountRepository.findById(id)
+				.filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
+				.orElseThrow(() -> new AccountNotFoundException(id));
+
+			Account saved = retryTemplate.execute(
 				context -> {
 					context.setAttribute("action", action.name());
 					context.setAttribute("accountId", id.toString());
@@ -143,7 +149,7 @@ public class AccountService {
 				new AccountIdRetryState(id)
 			);
 
-			return AccountResponse.from(account);
+			return AccountResponse.from(saved);
 		});
 	}
 }
