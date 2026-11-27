@@ -2,8 +2,10 @@ package com.miqu3iasg.banking.shared.config;
 
 import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 // The mTLS enforcement happens at the infrastructure layer (ALB or Nginx)
@@ -25,4 +27,16 @@ public class WebhookMtlsConfig {
 	 * Used for IP allowlisting when skip-mTLS mode is active.
 	 */
 	public static final String EFI_WEBHOOK_IP = "34.193.116.226";
+
+	/**
+	 * Configurable allowlist of IPs permitted to deliver PIX/Boleto webhooks.
+	 * Configured via WEBHOOK_EFI_IPS environment variable (comma-separated IPs or CIDR prefixes).
+	 * Falls back to Efí Bank's documented IP if not set.
+	 */
+	@Bean
+	public WebhookIpAllowlist webhookIpAllowlist (
+		@Value("${webhook.efi.ips:34.193.116.226}") String allowedIps
+	) {
+		return new WebhookIpAllowlist(allowedIps);
+	}
 }
