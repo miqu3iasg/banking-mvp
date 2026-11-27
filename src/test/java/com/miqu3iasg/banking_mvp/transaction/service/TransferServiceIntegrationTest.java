@@ -3,6 +3,7 @@ package com.miqu3iasg.banking_mvp.transaction.service;
 import com.miqu3iasg.banking.account.api.dto.AccountResponse;
 import com.miqu3iasg.banking.account.domain.Account;
 import com.miqu3iasg.banking.account.domain.AccountAction;
+import com.miqu3iasg.banking.account.domain.AccountType;
 import com.miqu3iasg.banking.shared.exception.AccountNotFoundException;
 import com.miqu3iasg.banking.shared.idempotency.IdempotencyKey;
 import com.miqu3iasg.banking.shared.idempotency.IdempotencyKeyStatus;
@@ -196,7 +197,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void descriptionIsStoredVerbatimOnBothLegs () {
 			String description = "Rent split; March 2025";
 
-			transferService.transfer(idempotencyKey,
+			transferService.transfer(idempotencyKey, TEST_USER_ID,
 				new TransferRequest(originId, destinationId, STANDARD, BRL, description));
 
 			Transaction debit = transactionRepository.findByAccountId(originId).stream()
@@ -216,7 +217,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("null description is tolerated and stored as null on both legs")
 		void nullDescriptionIsStoredAsNullOnBothLegs () {
-			transferService.transfer(idempotencyKey,
+			transferService.transfer(idempotencyKey, TEST_USER_ID,
 				new TransferRequest(originId, destinationId, STANDARD, BRL, null));
 
 			Transaction debit = transactionRepository.findByAccountId(originId).stream()
@@ -275,7 +276,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			BigDecimal destinationBefore = balanceOf(destinationId);
 
 			TransactionResponse response = transferService.transfer(
-				key, new TransferRequest(originId, destinationId, amount, BRL, "precision probe"));
+				key, TEST_USER_ID, new TransferRequest(originId, destinationId, amount, BRL, "precision probe"));
 
 			Transaction debit = requireTransaction(response.transactionId(), "transfer");
 
@@ -469,6 +470,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
 			TransactionResponse response = transferService.transfer(
 				idempotencyKey,
+				TEST_USER_ID,
 				new TransferRequest(originId, destinationId, correctAmount, BRL, "corrected retry")
 			);
 
@@ -497,6 +499,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			assertThatThrownBy(() ->
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, originId, STANDARD, BRL, "self-transfer")
 				)
 			).isInstanceOf(RuntimeException.class);
@@ -508,6 +511,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, originId, STANDARD, BRL, "self-transfer")
 				);
 			} catch (RuntimeException ignored) { }
@@ -535,6 +539,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, originId, STANDARD, BRL, "self-transfer")
 				);
 			} catch (RuntimeException ignored) { }
@@ -604,6 +609,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
 			TransactionResponse replayed = transferService.transfer(
 				idempotencyKey,
+				TEST_USER_ID,
 				new TransferRequest(originId, destinationId, new BigDecimal("999.99"), BRL, "replay-tamper")
 			);
 
@@ -727,6 +733,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			assertThatThrownBy(() ->
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(phantom, destinationId, STANDARD, BRL, "ghost-origin")
 				)
 			).isInstanceOf(AccountNotFoundException.class);
@@ -740,6 +747,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			assertThatThrownBy(() ->
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, phantom, STANDARD, BRL, "ghost-dest")
 				)
 			).isInstanceOf(AccountNotFoundException.class);
@@ -755,6 +763,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(phantom, destinationId, STANDARD, BRL, "ghost-origin")
 				);
 			} catch (AccountNotFoundException ignored) { }
@@ -778,6 +787,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, phantom, STANDARD, BRL, "ghost-dest")
 				);
 			} catch (AccountNotFoundException ignored) { }
@@ -800,6 +810,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(UUID.randomUUID(), destinationId, STANDARD, BRL, "ghost")
 				);
 			} catch (AccountNotFoundException ignored) { }
@@ -809,6 +820,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
 			TransactionResponse response = transferService.transfer(
 				idempotencyKey,
+				TEST_USER_ID,
 				new TransferRequest(originId, destinationId, STANDARD, BRL, "corrected retry")
 			);
 
@@ -829,7 +841,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("transfer from a BLOCKED origin account is rejected; no rows written, no idempotency record, both balances unchanged")
 		void blockedOriginAccountRejectsTransferWithNoSideEffects () {
-			accountService.applyStatusAction(originId, AccountAction.BLOCK_ACCOUNT_USAGE);
+			accountService.applyStatusAction(originId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 			BigDecimal originBefore = balanceOf(originId);
 			BigDecimal destinationBefore = balanceOf(destinationId);
 
@@ -849,7 +861,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("transfer to a BLOCKED destination account is rejected; no rows written on either leg, no idempotency record, both balances unchanged")
 		void blockedDestinationAccountRejectsTransferWithNoSideEffects () {
-			accountService.applyStatusAction(destinationId, AccountAction.BLOCK_ACCOUNT_USAGE);
+			accountService.applyStatusAction(destinationId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 			BigDecimal originBefore = balanceOf(originId);
 			BigDecimal destinationBefore = balanceOf(destinationId);
 
@@ -874,10 +886,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void closedOriginAccountRejectsTransferWithNoSideEffects () {
 			transferService.transfer(
 				"drain-before-close",
+				TEST_USER_ID,
 				new TransferRequest(originId, destinationId, balanceOf(originId), BRL, "drain")
 			);
 
-			accountService.applyStatusAction(originId, AccountAction.CLOSE_ACCOUNT);
+			accountService.applyStatusAction(originId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 
 			BigDecimal originBefore = balanceOf(originId);
 			BigDecimal destinationBefore = balanceOf(destinationId);
@@ -971,6 +984,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			try {
 				transferService.transfer(
 					"rollback-key",
+					TEST_USER_ID,
 					new TransferRequest(originId, UUID.randomUUID(), STANDARD, BRL, "phantom-dest")
 				);
 			} catch (AccountNotFoundException ignored) { }
@@ -1206,6 +1220,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				CONCURRENT_THREADS,
 				i -> transferService.transfer(
 					"concurrent-distinct-" + i,
+					TEST_USER_ID,
 					new TransferRequest(originId, destinationId, amountEach, BRL, "load-" + i)
 				)
 			);
@@ -1245,6 +1260,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				RACING_THREADS,
 				i -> transferService.transfer(
 					idempotencyKey,
+					TEST_USER_ID,
 					new TransferRequest(originId, destinationId, AMOUNT_100, BRL, "race")
 				)
 			);
@@ -1292,11 +1308,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				if (i == 0) {
 					transferService.transfer(
 						"pair-A-key",
+						TEST_USER_ID,
 						new TransferRequest(originId, destinationId, amountA, BRL, "pair-A")
 					);
 				} else {
 					transferService.transfer(
 						"pair-B-key",
+						TEST_USER_ID,
 						new TransferRequest(originBId, destinationBId, amountB, BRL, "pair-B")
 					);
 				}
@@ -1345,11 +1363,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				if (i < uniqueThreads) {
 					transferService.transfer(
 						"mixed-unique-" + i,
+						TEST_USER_ID,
 						new TransferRequest(originId, destinationId, uniqueAmount, BRL, "unique-" + i)
 					);
 				} else {
 					transferService.transfer(
 						idempotencyKey,
+						TEST_USER_ID,
 						new TransferRequest(originId, destinationId, racingAmount, BRL, "racing")
 					);
 				}
@@ -1387,13 +1407,54 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	private TransactionResponse transfer (BigDecimal amount) {
 		return transferService.transfer(
 			idempotencyKey,
+			TEST_USER_ID,
 			new TransferRequest(originId, destinationId, amount, BRL, "test transfer")
 		);
+	}
+
+	@Test
+	@DisplayName("rejects transfer when origin account userId does not match authenticated user (IDOR)")
+	void transferRejectsDifferentUserId () {
+		UUID otherUserId = UUID.randomUUID();
+
+		assertThatThrownBy(() ->
+			transferService.transfer(
+				UUID.randomUUID().toString(),
+				otherUserId,
+				new TransferRequest(originId, destinationId, STANDARD, BRL, "cross-user transfer")
+			)
+		).isInstanceOf(AccountNotFoundException.class);
+	}
+
+	@Test
+	@DisplayName("transfer to account owned by different user is allowed (destination ownership not checked)")
+	void transferToDifferentUserDestinationSucceeds () {
+		// Create account owned by a different user
+		Account otherUserAccount = Account.open(
+			"00010003",
+			AccountType.CHECKING,
+			"Other User",
+			"999.999.999-99",
+			"other@example.com"
+		);
+		otherUserAccount.setCreatedBy(UUID.randomUUID());
+		Account saved = accountRepository.save(otherUserAccount);
+
+		// Transfer from our origin account to the other user's account - should succeed
+		TransactionResponse response = transferService.transfer(
+			UUID.randomUUID().toString(),
+			TEST_USER_ID,
+			new TransferRequest(originId, saved.getId(), STANDARD, BRL, "cross-user transfer")
+		);
+
+		assertThat(response).isNotNull();
+		assertThat(response.status()).isEqualTo(TransactionStatus.COMPLETED);
 	}
 
 	private TransactionResponse transfer (BigDecimal amount, String key) {
 		return transferService.transfer(
 			key,
+			TEST_USER_ID,
 			new TransferRequest(originId, destinationId, amount, BRL, "test transfer")
 		);
 	}
@@ -1401,6 +1462,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	private void fund (BigDecimal amount, UUID targetId) {
 		depositService.deposit(
 			"fund:" + UUID.randomUUID(),
+			TEST_USER_ID,
 			new DepositRequest(targetId, amount, BRL, "fund")
 		);
 	}
