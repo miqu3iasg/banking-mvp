@@ -6,6 +6,7 @@ import com.miqu3iasg.banking.pix.api.dto.RegisterPixKeyRequest;
 import com.miqu3iasg.banking.pix.gateway.PixChargeResponse;
 import com.miqu3iasg.banking.pix.service.PixKeyService;
 import com.miqu3iasg.banking.pix.service.PixService;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -23,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -256,9 +258,11 @@ public class PixController {
 		@NotBlank @Size(max = 100)
 		String idempotencyKey,
 
-		@Valid @RequestBody CreatePixChargeRequest request
+		@Valid @RequestBody CreatePixChargeRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		PixChargeResponse response = pixService.createCharge(accountId, request, idempotencyKey);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		PixChargeResponse response = pixService.createCharge(accountId, userId, request, idempotencyKey);
 
 		return ResponseEntity
 			.created(URI.create("/pix/accounts/" + accountId + "/charges/" + response.txid()))
@@ -307,9 +311,11 @@ public class PixController {
 		@PathVariable UUID accountId,
 
 		@Parameter(description = "PIX transaction ID (txid) — 26 to 35 alphanumeric characters", required = true)
-		@PathVariable String txid
+		@PathVariable String txid,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		return ResponseEntity.ok(pixService.getCharge(txid, accountId));
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		return ResponseEntity.ok(pixService.getCharge(txid, accountId, userId));
 	}
 
 	@DeleteMapping("/accounts/{accountId}/charges/{txid}")
@@ -359,9 +365,11 @@ public class PixController {
 		@PathVariable UUID accountId,
 
 		@Parameter(description = "PIX transaction ID (txid) to cancel", required = true)
-		@PathVariable String txid
+		@PathVariable String txid,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		pixService.cancelCharge(txid, accountId);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		pixService.cancelCharge(txid, accountId, userId);
 
 		return ResponseEntity.noContent().build();
 	}
