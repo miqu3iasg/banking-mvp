@@ -1,5 +1,6 @@
 package com.miqu3iasg.banking.transaction.service;
 
+import com.miqu3iasg.banking.account.domain.Account;
 import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.shared.exception.AccountNotFoundException;
 import com.miqu3iasg.banking.transaction.api.dto.TransactionResponse;
@@ -19,21 +20,23 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class TransactionHistoryService {
+public class TransactionHistoryService
+{
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
 
     @Transactional(readOnly = true)
     public Page<TransactionResponse> findTransactions(
-            UUID accountId, Instant from, Instant to, TransactionType type, Pageable pageable) {
+        UUID accountId, UUID userId, Instant from, Instant to, TransactionType type, Pageable pageable)
+    {
 
-        if (!accountRepository.existsById(accountId)) {
-            throw new AccountNotFoundException(accountId);
-        }
+        Account account = accountRepository.findById(accountId)
+                          .filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
+                          .orElseThrow(() -> new AccountNotFoundException(accountId));
 
         log.debug("Fetching transaction history for accountId={} from={} to={} type={}",
-                accountId, from, to, type);
+                  accountId, from, to, type);
 
         Page<Transaction> page = transactionRepository.findStatement(accountId, from, to, type, pageable);
 
