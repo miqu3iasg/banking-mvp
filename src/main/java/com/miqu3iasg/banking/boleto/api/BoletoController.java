@@ -3,6 +3,7 @@ package com.miqu3iasg.banking.boleto.api;
 import com.miqu3iasg.banking.boleto.api.dto.IssueBoletoRequest;
 import com.miqu3iasg.banking.boleto.api.dto.IssueBoletoResponse;
 import com.miqu3iasg.banking.boleto.service.BoletoService;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -219,10 +221,13 @@ public class BoletoController {
 		@NotBlank @Size(max = 100)
 		String idempotencyKey,
 
-		@Valid @RequestBody IssueBoletoRequest request
+		@Valid @RequestBody IssueBoletoRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
+		UUID userId = authenticatedUser.getUserIdAsUUID();
 		IssueBoletoResponse response = boletoService.issue(
 			request.accountId(),
+			userId,
 			request,
 			idempotencyKey
 		);
@@ -278,10 +283,12 @@ public class BoletoController {
 	})
 	public ResponseEntity<IssueBoletoResponse> findById (
 		@Parameter(description = "UUID of the boleto to retrieve.", required = true, example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
-		@PathVariable UUID boletoId
+		@PathVariable UUID boletoId,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
+		UUID userId = authenticatedUser.getUserIdAsUUID();
 		IssueBoletoResponse response = IssueBoletoResponse.from(
-			boletoService.findById(boletoId)
+			boletoService.findById(boletoId, userId)
 		);
 
 		return ResponseEntity.ok(response);
