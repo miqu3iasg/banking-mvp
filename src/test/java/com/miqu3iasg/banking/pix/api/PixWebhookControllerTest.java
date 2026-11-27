@@ -1,0 +1,151 @@
+package com.miqu3iasg.banking.pix.api;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miqu3iasg.banking.auth.config.AuthProperties;
+import com.miqu3iasg.banking.pix.gateway.dto.EfiWebhookPayload;
+import com.miqu3iasg.banking.pix.metrics.PixMetrics;
+import com.miqu3iasg.banking.pix.service.PixService;
+import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
+import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
+import jakarta.servlet.http.HttpServletRequest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class PixWebhookControllerTest {
+
+	@Mock
+	private PixService pixService;
+
+	@Mock
+	private PixMetrics pixMetrics;
+
+	@Mock
+	private ObjectMapper objectMapper;
+
+	@Mock
+	private HttpServletRequest request;
+
+	@Mock
+	private AuthProperties authProperties;
+
+	@Mock
+	private AuthProperties.Security security;
+
+	@Mock
+	private WebhookIpAllowlist webhookIpAllowlist;
+
+	@InjectMocks
+	private PixWebhookController controller;
+
+	private final String TRUSTED_PROXY_IP = "10.0.0.1";
+	private final String UNTRUSTED_IP = "1.2.3.4";
+	private final String EFI_WEBHOOK_IP = WebhookMtlsConfig.EFI_WEBHOOK_IP;
+
+	@Test
+	void probe_returnsOk () {
+		ResponseEntity<Void> response = controller.webhookProbe();
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void payment_fromUntrustedClient_withSpoofedXForwardedFor_isRejected () {
+		// Client connects directly (not through trusted proxy) and spoofs X-Forwarded-For
+		when(request.getRemoteAddr()).thenReturn(UNTRUSTED_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(UNTRUSTED_IP)).thenReturn(false);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		verify(pixMetrics).recordWebhookRejected("ip_not_allowed");
+		verifyNoInteractions(pixService);
+	}
+
+	@Test
+	void payment_fromTrustedProxy_withValidXForwardedFor_isAccepted () throws Exception {
+		// Client connects through trusted proxy, X-Forwarded-For carries real Efí IP
+		when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);
+
+		var pixEvent = new EfiWebhookPayload.PixEvent(
+			"E1234567820260419100000ABCD",
+			"txid123",
+			"key1",
+			"100.00",
+			Instant.parse("2026-04-19T10:00:00Z").toString(),
+			"payer info",
+			null
+		);
+		var payload = new EfiWebhookPayload(java.util.List.of(pixEvent));
+		when(objectMapper.readValue(any(byte[].class), eq(EfiWebhookPayload.class))).thenReturn(payload);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		verifyNoInteractions(pixMetrics);
+		verify(pixService).processWebhookPayment(eq("txid123"), eq(Instant.parse("2026-04-19T10:00:00Z")), any());
+	}
+
+	@Test
+	void payment_fromDirectClient_withDirectIp_isAllowedWhenInAllowlist () throws Exception {
+		// Client connects directly (no proxy), remoteAddr is the client IP
+		when(request.getRemoteAddr()).thenReturn(EFI_WEBHOOK_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);
+
+		var pixEvent = new EfiWebhookPayload.PixEvent(
+			"E1234567820260419100000ABCD",
+			"txid123",
+			"key1",
+			"100.00",
+			Instant.parse("2026-04-19T10:00:00Z").toString(),
+			"payer info",
+			null
+		);
+		var payload = new EfiWebhookPayload(java.util.List.of(pixEvent));
+		when(objectMapper.readValue(any(byte[].class), eq(EfiWebhookPayload.class))).thenReturn(payload);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void payment_withSignatureRequired_butMissingHeader_isRejected () throws Exception {
+		// Signature required but header missing
+		when(request.getRemoteAddr()).thenReturn(EFI_WEBHOOK_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(security.isWebhookSignatureRequired()).thenReturn(true);
+		when(security.getWebhookSignatureHeader()).thenReturn("X-Efi-Signature");
+		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		verify(pixMetrics).recordWebhookRejected("signature_missing");
+		verifyNoInteractions(pixService);
+		verifyNoInteractions(objectMapper);
+	}
+}
