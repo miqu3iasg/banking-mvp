@@ -228,5 +228,7 @@ public class AuthProperties {
 			"/swagger-ui/**",
 			"/v3/api-docs/**"
 		);
+		private boolean webhookSignatureRequired = false;
+		private String webhookSignatureHeader = "X-Efi-Signature";
 	}
 }
