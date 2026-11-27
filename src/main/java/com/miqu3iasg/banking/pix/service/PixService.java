@@ -91,6 +91,7 @@ public class PixService {
 	@Observed(name = "pix.create-charge", contextualName = "PixService.createCharge")
 	public PixChargeResponse createCharge (
 		UUID accountId,
+		UUID userId,
 		CreatePixChargeRequest request,
 		String idempotencyKey
 	) {
@@ -98,17 +99,22 @@ public class PixService {
 			idempotencyKey,
 			OPERATION_CREATE_CHARGE,
 			PixChargeResponse.class,
-			() -> executeCreateCharge(accountId, request, idempotencyKey)
+			() -> executeCreateCharge(accountId, userId, request, idempotencyKey)
 		);
 	}
 
 	PixChargeResponse executeCreateCharge (
 		UUID accountId,
+		UUID userId,
 		CreatePixChargeRequest request,
 		String idempotencyKey
 	) {
 		Timer.Sample sample = Timer.start();
 		PixChargeResponse result = transactionTemplate.execute(status -> {
+			Account account = accountRepository.findById(accountId)
+				.filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
+				.orElseThrow(() -> new AccountNotFoundException(accountId));
+
 			String activeKey = keyRepository
 				.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE)
 				.stream()
@@ -156,21 +162,34 @@ public class PixService {
 
 	@Transactional(readOnly = true)
 	@Observed(name = "pix.get-charge", contextualName = "PixService.getCharge")
-	public PixChargeResponse getCharge (String txid, UUID accountId) {
+	public PixChargeResponse getCharge (String txid, UUID accountId, UUID userId) {
 		return chargeRepository.findByTxid(txid)
 			.filter(c -> c.getAccountId().equals(accountId))
-			.map(PixChargeResponse::from)
+			.map(charge -> {
+				Account account = accountRepository.findById(charge.getAccountId())
+					.orElseThrow(() -> new PixChargeNotFoundException(txid));
+				if (!account.getCreatedBy().equals(userId)) {
+					throw new PixChargeNotFoundException(txid);
+				}
+				return PixChargeResponse.from(charge);
+			})
 			.orElseThrow(() -> new PixChargeNotFoundException(txid));
 	}
 
 	@Transactional
 	@Observed(name = "pix.cancel-charge", contextualName = "PixService.cancelCharge")
-	public void cancelCharge (String txid, UUID accountId) {
+	public void cancelCharge (String txid, UUID accountId, UUID userId) {
 		var charge = chargeRepository.findByTxid(txid)
 			.filter(c -> c.getAccountId().equals(accountId))
 			.orElseThrow(() -> new PixChargeNotFoundException(txid));
 
 		if (charge.isCancelled()) return;
+
+		Account account = accountRepository.findById(charge.getAccountId())
+			.orElseThrow(() -> new PixChargeNotFoundException(txid));
+		if (!account.getCreatedBy().equals(userId)) {
+			throw new PixChargeNotFoundException(txid);
+		}
 
 		pixGateway.cancelCharge(txid);
 
