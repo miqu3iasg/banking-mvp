@@ -71,6 +71,12 @@ public abstract class AbstractIntegrationTestSupport {
 
 	protected static final String BRL = "BRL";
 
+	/**
+	 * Test user ID used as {@code createdBy} for accounts created in tests.
+	 * Allows IDOR ownership checks to pass for the same test user.
+	 */
+	protected static final UUID TEST_USER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+
 	protected static final BigDecimal AMOUNT_SUB_CENT = new BigDecimal("0.0001");
 	protected static final BigDecimal AMOUNT_MIN = new BigDecimal("0.01");
 	protected static final BigDecimal AMOUNT_1_00 = new BigDecimal("1.00");
@@ -153,17 +159,22 @@ public abstract class AbstractIntegrationTestSupport {
 	}
 
 	protected AccountResponse openChecking (String document) {
-		return accountService.openAccount(checkingRequest(document));
+		AccountResponse response = accountService.openAccount(checkingRequest(document), TEST_USER_ID);
+		// Set createdBy for IDOR ownership checks in tests
+		Account raw = accountRepository.findById(response.id()).orElseThrow();
+		raw.setCreatedBy(TEST_USER_ID);
+		accountRepository.save(raw);
+		return response;
 	}
 
 	protected AccountResponse openThenBlock (String document) {
 		AccountResponse account = openChecking(document);
-		return accountService.applyStatusAction(account.id(), AccountAction.BLOCK_ACCOUNT_USAGE);
+		return accountService.applyStatusAction(account.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 	}
 
 	protected AccountResponse openThenClose (String document) {
 		AccountResponse account = openChecking(document);
-		return accountService.applyStatusAction(account.id(), AccountAction.CLOSE_ACCOUNT);
+		return accountService.applyStatusAction(account.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 	}
 
 	protected String generateCpf (int seed) {
