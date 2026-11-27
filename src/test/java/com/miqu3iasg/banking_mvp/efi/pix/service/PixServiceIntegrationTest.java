@@ -237,7 +237,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 					.withHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
 					.withBody(CREATE_CHARGE_RESPONSE_WITH_DIFFERENT_TXID)));
 
-			pixService.createCharge(accountId, chargeRequest(new BigDecimal("50.00")), "key-2");
+			pixService.createCharge(accountId, TEST_USER_ID, chargeRequest(new BigDecimal("50.00")), "key-2");
 
 			verify(0, postRequestedFor(urlEqualTo("/oauth/token")));
 		}
@@ -289,7 +289,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@DisplayName("replaying the same idempotency key returns the cached response without re-calling the Efí Bank API")
 		void createChargeReplayWithSameKeyReturnsCachedResponseAndSkipsGateway () {
 			PixChargeResponse first = createCharge(new BigDecimal("150.00"));
-			PixChargeResponse second = pixService.createCharge(accountId, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
+			PixChargeResponse second = pixService.createCharge(accountId, TEST_USER_ID, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
 
 			assertThat(second.txid()).isEqualTo(first.txid());
 			assertThat(second.copyPaste()).isEqualTo(first.copyPaste());
@@ -300,7 +300,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@DisplayName("replaying an idempotent request does not insert a second row in the database")
 		void createChargeIdempotentReplayDoesNotDuplicatePersistedCharge () {
 			createCharge(new BigDecimal("150.00"));
-			pixService.createCharge(accountId, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
+			pixService.createCharge(accountId, TEST_USER_ID, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
 
 			assertThat(chargeRepository.findByAccountIdOrderByCreatedAtDesc(accountId)).hasSize(1);
 		}
@@ -331,7 +331,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 						ready.countDown();
 						start.await();
 						try {
-							pixService.createCharge(accountId, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
+							pixService.createCharge(accountId, TEST_USER_ID, chargeRequest(new BigDecimal("150.00")), idempotencyKey);
 							successes.incrementAndGet();
 						} catch (Exception e) {
 							failures.add(e);
@@ -361,7 +361,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void getChargeReturnsCorrectDtoForExistingTxid () {
 			PixChargeResponse created = createCharge(new BigDecimal("150.00"));
 
-			PixChargeResponse fetched = pixService.getCharge(created.txid(), accountId);
+			PixChargeResponse fetched = pixService.getCharge(created.txid(), accountId, TEST_USER_ID);
 
 			assertThat(fetched.txid()).isEqualTo(created.txid());
 			assertThat(fetched.status()).isEqualTo(PixChargeStatus.PENDING.name());
@@ -370,7 +370,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("throws PixChargeNotFoundException when the txid does not exist in the database")
 		void getChargeThrowsForUnknownTxid () {
-			assertThatThrownBy(() -> pixService.getCharge("UNKNOWNTXID0000000000000001", accountId))
+			assertThatThrownBy(() -> pixService.getCharge("UNKNOWNTXID0000000000000001", accountId, TEST_USER_ID))
 				.isInstanceOf(PixChargeNotFoundException.class);
 		}
 
@@ -379,7 +379,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void getChargeThrowsWhenOwnershipMismatch () {
 			PixChargeResponse created = createCharge(new BigDecimal("150.00"));
 
-			assertThatThrownBy(() -> pixService.getCharge(created.txid(), UUID.randomUUID()))
+			assertThatThrownBy(() -> pixService.getCharge(created.txid(), UUID.randomUUID(), TEST_USER_ID))
 				.isInstanceOf(PixChargeNotFoundException.class);
 		}
 	}
@@ -393,7 +393,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void cancelChargePersistsCancelledStatusAndCallsGateway () {
 			PixChargeResponse created = createCharge(new BigDecimal("150.00"));
 
-			pixService.cancelCharge(created.txid(), accountId);
+			pixService.cancelCharge(created.txid(), accountId, TEST_USER_ID);
 
 			assertThat(chargeRepository.findByTxid(created.txid()).orElseThrow().getStatus())
 				.isEqualTo(PixChargeStatus.CANCELLED);
@@ -406,19 +406,19 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@DisplayName("cancelling an already CANCELLED charge is a no-op and does not throw")
 		void cancelAlreadyCancelledChargeIsNoOp () {
 			PixChargeResponse created = createCharge(new BigDecimal("150.00"));
-			pixService.cancelCharge(created.txid(), accountId);
+			pixService.cancelCharge(created.txid(), accountId, TEST_USER_ID);
 
 			assertThatNoException()
-				.isThrownBy(() -> pixService.cancelCharge(created.txid(), accountId));
+				.isThrownBy(() -> pixService.cancelCharge(created.txid(), accountId, UUID.randomUUID()));
 
-			assertThat(pixService.getCharge(created.txid(), accountId).status())
+			assertThat(pixService.getCharge(created.txid(), accountId, TEST_USER_ID).status())
 				.isEqualTo(PixChargeStatus.CANCELLED.name());
 		}
 
 		@Test
 		@DisplayName("throws PixChargeNotFoundException when the txid to cancel does not exist in the database")
 		void cancelChargeThrowsForUnknownTxid () {
-			assertThatThrownBy(() -> pixService.cancelCharge("UNKNOWNTXID0000000000000001", accountId))
+			assertThatThrownBy(() -> pixService.cancelCharge("UNKNOWNTXID0000000000000001", accountId, TEST_USER_ID))
 				.isInstanceOf(PixChargeNotFoundException.class);
 		}
 
@@ -427,7 +427,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void cancelChargeThrowsOnOwnershipMismatchAndLeavesChargePending () {
 			PixChargeResponse created = createCharge(new BigDecimal("150.00"));
 
-			assertThatThrownBy(() -> pixService.cancelCharge(created.txid(), UUID.randomUUID()))
+			assertThatThrownBy(() -> pixService.cancelCharge(created.txid(), UUID.randomUUID(), TEST_USER_ID))
 				.isInstanceOf(PixChargeNotFoundException.class);
 
 			assertThat(chargeRepository.findByTxid(created.txid()).orElseThrow().getStatus())
@@ -545,7 +545,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	}
 
 	private PixChargeResponse createCharge (BigDecimal amount) {
-		return pixService.createCharge(accountId, chargeRequest(amount), idempotencyKey);
+		return pixService.createCharge(accountId, TEST_USER_ID, chargeRequest(amount), idempotencyKey);
 	}
 
 	private CreatePixChargeRequest chargeRequest (BigDecimal amount) {
