@@ -19,6 +19,7 @@ import com.miqu3iasg.banking.shared.idempotency.IdempotentOperationExecutor;
 import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking.transaction.service.TransactionEventPublisher;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -47,6 +48,11 @@ public class BoletoService {
 	private final TransactionTemplate transactionTemplate;
 	private final EfiBoletoProperties props;
 	private final BoletoMetrics metrics;
+
+	@PostConstruct
+	public void init() {
+		log.debug("BoletoService boletoGateway class: {}", boletoGateway.getClass().getName());
+	}
 
 	public IssueBoletoResponse issue (UUID accountId, IssueBoletoRequest request, String idempotencyKey) {
 		return idempotentOperationExecutor.execute(
@@ -126,7 +132,21 @@ public class BoletoService {
 				return null;
 			}
 
-			String providerStatus = boletoGateway.getChargeStatus(providerChargeId);
+			String providerStatus;
+			try {
+				providerStatus = boletoGateway.getChargeStatus(providerChargeId);
+				log.debug("Boleto gateway getChargeStatus for providerChargeId={}: {}", providerChargeId, providerStatus);
+			} catch (Exception e) {
+				log.error("Boleto gateway getChargeStatus failed for providerChargeId={}: {}", providerChargeId, e.getMessage(), e);
+				return null;
+			}
+
+			if (!PROVIDER_STATUS_PAID.equalsIgnoreCase(providerStatus)) {
+				log.debug("Webhook for providerChargeId=[{}] ignored; provider status is '{}'", providerChargeId, providerStatus);
+				return null;
+			}
+
+			log.debug("Provider status is PAID for providerChargeId={}; applying payment", providerChargeId);
 
 			if (!PROVIDER_STATUS_PAID.equalsIgnoreCase(providerStatus)) {
 				log.debug("Webhook for providerChargeId=[{}] ignored; provider status is '{}'",
@@ -146,12 +166,15 @@ public class BoletoService {
 	}
 
 	private void applyPayment (Boleto boleto, Account account, Instant receivedAt, long providerChargeId) {
+		log.debug("applyPayment: marking boleto as paid for providerChargeId={}", providerChargeId);
 		boleto.markAsPaid(receivedAt);
 		boletoRepository.save(boleto);
+		log.debug("applyPayment: boleto saved for providerChargeId={}", providerChargeId);
 
 		Money amount = Money.of(boleto.getAmount());
 		account.credit(amount);
 		accountRepository.save(account);
+		log.debug("applyPayment: account saved for providerChargeId={}", providerChargeId);
 
 		Transaction transaction = Transaction.credit(
 			account.getId(),

@@ -47,6 +47,7 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void setUp() {
+        System.out.println("DEBUG PORT: " + port);
         webTestClient = WebTestClient.bindToServer()
                 .baseUrl("http://localhost:" + port)
                 .build();
@@ -78,11 +79,13 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     @DisplayName("processPayment_creditsAccount_whenPixChargeIsPaid")
     void processPaymentCreditsAccountWhenPixChargeIsPaid() {
         String txid = pixCharge.getTxid();
+        String endToEndId = "E12345678901234567890123456789-" + UUID.randomUUID();
         BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
 
         String payload = String.format(
-                "{\"payments\": [{\"txid\": \"%s\", \"endToEndId\": \"E12345678901234567890123456789\", \"timestamp\": \"%s\"}]}",
+                "{\"pix\": [{\"txid\": \"%s\", \"endToEndId\": \"%s\", \"horario\": \"%s\"}]}",
                 txid,
+                endToEndId,
                 Instant.now().toString()
         );
 
@@ -116,10 +119,12 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 
         BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
         String txid = pixCharge.getTxid();
+        String endToEndId = "E12345678901234567890123456789-" + UUID.randomUUID();
 
         String payload = String.format(
-                "{\"payments\": [{\"txid\": \"%s\", \"endToEndId\": \"E12345678901234567890123456789\", \"timestamp\": \"%s\"}]}",
+                "{\"pix\": [{\"txid\": \"%s\", \"endToEndId\": \"%s\", \"horario\": \"%s\"}]}",
                 txid,
+                endToEndId,
                 Instant.now().toString()
         );
 
@@ -139,11 +144,13 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     @DisplayName("processPayment_isIdempotent_whenSameWebhookReceivedTwice")
     void processPaymentIsIdempotentWhenSameWebhookReceivedTwice() {
         String txid = pixCharge.getTxid();
+        String endToEndId = "E12345678901234567890123456789-IDEM";
         BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
 
         String payload = String.format(
-                "{\"payments\": [{\"txid\": \"%s\", \"endToEndId\": \"E12345678901234567890123456789\", \"timestamp\": \"%s\"}]}",
+                "{\"pix\": [{\"txid\": \"%s\", \"endToEndId\": \"%s\", \"horario\": \"%s\"}]}",
                 txid,
+                endToEndId,
                 Instant.now().toString()
         );
 

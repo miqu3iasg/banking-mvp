@@ -5,6 +5,7 @@ import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.pix.api.dto.CreatePixChargeRequest;
 import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import com.miqu3iasg.banking.pix.domain.PixCharge;
+import com.miqu3iasg.banking.pix.domain.PixChargeStatus;
 import com.miqu3iasg.banking.pix.domain.PixKey;
 import com.miqu3iasg.banking.pix.domain.PixKeyStatus;
 import com.miqu3iasg.banking.pix.exception.PixChargeNotFoundException;
@@ -192,39 +193,53 @@ public class PixService {
 
 	PixChargeResponse executeWebhookPayment (String txid, Instant paidAt) {
 		Timer.Sample sample = Timer.start();
-		PixChargeResponse result = transactionTemplate.execute(status -> {
-			PixCharge charge = chargeRepository.findByTxid(txid)
-				.orElseThrow(() -> new PixChargeNotFoundException(txid));
+		log.debug("executeWebhookPayment called: txid={}", txid);
+		PixChargeResponse result;
+		try {
+			result = transactionTemplate.execute(status -> {
+				PixCharge charge = chargeRepository.findByTxid(txid)
+					.orElseThrow(() -> new PixChargeNotFoundException(txid));
+				log.debug("Charge found: txid={}, status={}", charge.getTxid(), charge.getStatus());
 
-			Account account = accountRepository.findById(charge.getAccountId())
-				.orElseThrow(() -> new AccountNotFoundException(charge.getAccountId()));
+				// Idempotency: if charge is already PAID, skip processing
+				if (charge.getStatus() == PixChargeStatus.PAID) {
+					log.debug("Charge already PAID: txid={}", txid);
+					return PixChargeResponse.from(charge);
+				}
 
-			charge.markAsPaid(paidAt);
-			chargeRepository.save(charge);
+				Account account = accountRepository.findById(charge.getAccountId())
+					.orElseThrow(() -> new AccountNotFoundException(charge.getAccountId()));
 
-			account.credit(Money.of(charge.getAmount()));
-			accountRepository.save(account);
+				charge.markAsPaid(paidAt);
+				chargeRepository.save(charge);
 
-			Transaction transaction = Transaction.credit(
-				account.getId(),
-				Money.brl(charge.getAmount()),
-				"PIX received; txid: " + txid,
-				txid
-			);
+				account.credit(Money.of(charge.getAmount()));
+				accountRepository.save(account);
 
-			transactionRepository.save(transaction);
+				Transaction transaction = Transaction.credit(
+					account.getId(),
+					Money.brl(charge.getAmount()),
+					"PIX received; txid: " + txid,
+					txid
+				);
 
-			transactionEventPublisher.schedulePostCommitEvent(transaction);
+				transactionRepository.save(transaction);
 
-			metrics.recordPaymentReceived();
+				transactionEventPublisher.schedulePostCommitEvent(transaction);
 
-			log.info("PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
-				txid,
-				account.getId(),
-				charge.getAmount());
+				metrics.recordPaymentReceived();
 
-			return PixChargeResponse.from(charge);
-		});
+				log.info("PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
+					txid,
+					account.getId(),
+					charge.getAmount());
+
+				return PixChargeResponse.from(charge);
+			});
+		} catch (Exception e) {
+			log.error("Webhook payment processing failed for txid={}: {}", txid, e.getMessage(), e);
+			throw e;
+		}
 		sample.stop(pixWebhookTimer);
 		return result;
 	}
