@@ -4,6 +4,7 @@ import com.miqu3iasg.banking.account.api.dto.AccountResponse;
 import com.miqu3iasg.banking.account.api.dto.CreateAccountRequest;
 import com.miqu3iasg.banking.account.domain.AccountAction;
 import com.miqu3iasg.banking.account.service.AccountService;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -190,9 +192,11 @@ public class AccountController {
 		)
 	})
 	public ResponseEntity<AccountResponse> openAccount (
-		@Valid @RequestBody CreateAccountRequest request
+		@Valid @RequestBody CreateAccountRequest request,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		AccountResponse response = accountService.openAccount(request);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		AccountResponse response = accountService.openAccount(request, userId);
 
 		URI location = URI.create("/accounts/" + response.id());
 
@@ -245,9 +249,11 @@ public class AccountController {
 	})
 	public ResponseEntity<AccountResponse> findById (
 		@Parameter(description = "UUID of the account to retrieve.", required = true, example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
-		@PathVariable UUID accountId
+		@PathVariable UUID accountId,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		AccountResponse response = accountService.findById(accountId);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		AccountResponse response = accountService.findById(accountId, userId);
 
 		return ResponseEntity.ok(response);
 	}
@@ -336,9 +342,11 @@ public class AccountController {
 	})
 	public ResponseEntity<AccountResponse> blockAccount (
 		@Parameter(description = "UUID of the account to block.", required = true, example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
-		@PathVariable UUID accountId
+		@PathVariable UUID accountId,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		AccountResponse response = accountService.applyStatusAction(accountId, AccountAction.BLOCK_ACCOUNT_USAGE);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		AccountResponse response = accountService.applyStatusAction(accountId, userId, AccountAction.BLOCK_ACCOUNT_USAGE);
 
 		return ResponseEntity.ok(response);
 	}
@@ -410,9 +418,11 @@ public class AccountController {
 	})
 	public ResponseEntity<AccountResponse> unblockAccount (
 		@Parameter(description = "UUID of the account to unblock.", required = true, example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
-		@PathVariable UUID accountId
+		@PathVariable UUID accountId,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		AccountResponse response = accountService.applyStatusAction(accountId, AccountAction.UNBLOCK_ACCOUNT_USAGE);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		AccountResponse response = accountService.applyStatusAction(accountId, userId, AccountAction.UNBLOCK_ACCOUNT_USAGE);
 
 		return ResponseEntity.ok(response);
 	}
@@ -496,9 +506,11 @@ public class AccountController {
 	})
 	public ResponseEntity<AccountResponse> closeAccount (
 		@Parameter(description = "UUID of the account to close.", required = true, example = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")
-		@PathVariable UUID accountId
+		@PathVariable UUID accountId,
+		@AuthenticationPrincipal AuthenticatedUser authenticatedUser
 	) {
-		AccountResponse response = accountService.applyStatusAction(accountId, AccountAction.CLOSE_ACCOUNT);
+		UUID userId = authenticatedUser.getUserIdAsUUID();
+		AccountResponse response = accountService.applyStatusAction(accountId, userId, AccountAction.CLOSE_ACCOUNT);
 
 		return ResponseEntity.ok(response);
 	}
