@@ -1,9 +1,11 @@
 package com.miqu3iasg.banking.boleto.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.boleto.gateway.dto.EfiBoletoWebhookPayload;
 import com.miqu3iasg.banking.boleto.metrics.BoletoMetrics;
 import com.miqu3iasg.banking.boleto.service.BoletoService;
+import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -22,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class BoletoWebhookControllerTest {
 
 	@Mock
@@ -36,11 +41,21 @@ class BoletoWebhookControllerTest {
 	@Mock
 	private HttpServletRequest request;
 
+	@Mock
+	private AuthProperties authProperties;
+
+	@Mock
+	private AuthProperties.Security security;
+
+	@Mock
+	private WebhookIpAllowlist webhookIpAllowlist;
+
 	@InjectMocks
 	private BoletoWebhookController controller;
 
 	private final String VALID_IP = WebhookMtlsConfig.EFI_WEBHOOK_IP;
 	private final String INVALID_IP = "1.2.3.4";
+	private final String TRUSTED_PROXY_IP = "10.0.0.1";
 
 	@Test
 	void probe_returnsOk () {
@@ -50,7 +65,11 @@ class BoletoWebhookControllerTest {
 
 	@Test
 	void payment_rejectsInvalidIp_returnsForbidden () {
-		when(request.getHeader("X-Forwarded-For")).thenReturn(INVALID_IP);
+		when(request.getRemoteAddr()).thenReturn(INVALID_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(INVALID_IP)).thenReturn(false);
 
 		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
 
@@ -60,8 +79,80 @@ class BoletoWebhookControllerTest {
 	}
 
 	@Test
-	void payment_rejectsMalformedJson_returnsBadRequest () throws Exception {
+	void payment_fromTrustedProxy_withSpoofedXForwardedFor_isRejected () {
+		// Client connects through trusted proxy but spoofs X-Forwarded-For with invalid IP
+		when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(INVALID_IP);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(INVALID_IP)).thenReturn(false);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		verify(boletoMetrics).recordWebhookRejected("ip_not_allowed");
+		verifyNoInteractions(boletoService);
+	}
+
+	@Test
+	void payment_fromTrustedProxy_withValidXForwardedFor_isAccepted () throws Exception {
+		when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
 		when(request.getHeader("X-Forwarded-For")).thenReturn(VALID_IP);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(VALID_IP)).thenReturn(true);
+
+		var payload = new EfiBoletoWebhookPayload(123L, Instant.parse("2026-04-19T10:00:00Z"));
+		when(objectMapper.readValue(any(byte[].class), eq(EfiBoletoWebhookPayload.class))).thenReturn(payload);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		verify(boletoService).processWebhookPayment(eq(123L), eq(Instant.parse("2026-04-19T10:00:00Z")), any());
+	}
+
+	@Test
+	void payment_fromDirectClient_withDirectIp_isAllowedWhenInAllowlist () throws Exception {
+		// Client connects directly (not through proxy), remoteAddr is the client IP
+		when(request.getRemoteAddr()).thenReturn(VALID_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(VALID_IP)).thenReturn(true);
+
+		var payload = new EfiBoletoWebhookPayload(123L, Instant.parse("2026-04-19T10:00:00Z"));
+		when(objectMapper.readValue(any(byte[].class), eq(EfiBoletoWebhookPayload.class))).thenReturn(payload);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+	}
+
+	@Test
+	void payment_withSignatureRequired_butMissingHeader_isRejected () throws Exception {
+		when(request.getRemoteAddr()).thenReturn(VALID_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(security.isWebhookSignatureRequired()).thenReturn(true);
+		when(security.getWebhookSignatureHeader()).thenReturn("X-Efi-Signature");
+		when(webhookIpAllowlist.isAllowed(VALID_IP)).thenReturn(true);
+
+		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+		verify(boletoMetrics).recordWebhookRejected("signature_missing");
+		verifyNoInteractions(boletoService);
+		verifyNoInteractions(objectMapper);
+	}
+
+	@Test
+	void payment_rejectsMalformedJson_returnsBadRequest () throws Exception {
+		when(request.getRemoteAddr()).thenReturn(VALID_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(VALID_IP)).thenReturn(true);
 		byte[] rawBody = "invalid json".getBytes();
 		when(objectMapper.readValue(rawBody, EfiBoletoWebhookPayload.class)).thenThrow(new RuntimeException("Parsing failed"));
 
@@ -74,7 +165,11 @@ class BoletoWebhookControllerTest {
 
 	@Test
 	void payment_callsService_whenRequestIsValid () throws Exception {
-		when(request.getHeader("X-Forwarded-For")).thenReturn(VALID_IP);
+		when(request.getRemoteAddr()).thenReturn(VALID_IP);
+		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
+		when(authProperties.getSecurity()).thenReturn(security);
+		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookIpAllowlist.isAllowed(VALID_IP)).thenReturn(true);
 		byte[] rawBody = "{\"providerChargeId\": 123, \"receivedAt\": \"2026-04-19T10:00:00Z\"}".getBytes();
 		EfiBoletoWebhookPayload payload = new EfiBoletoWebhookPayload(123L, Instant.parse("2026-04-19T10:00:00Z"));
 
