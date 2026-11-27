@@ -39,8 +39,15 @@ public abstract class AuditableEntity implements Serializable {
 	 * May be {@code null} for records created by scheduled jobs or system processes.
 	 */
 	@CreatedBy
-	@Column(name = "created_by", updatable = false)
+	@Column(name = "created_by")
 	private UUID createdBy;
+
+	/**
+	 * Sets the createdBy principal. Used for test setup and backfilling.
+	 */
+	public void setCreatedBy (UUID createdBy) {
+		this.createdBy = createdBy;
+	}
 
 	/**
 	 * The authenticated principal (UUID) who last modified this record.
