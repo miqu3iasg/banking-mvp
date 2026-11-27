@@ -65,7 +65,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("persists SAVINGS account and assigns correct default currency")
 		void savingsAccountIsPersistedWithCorrectCurrency () {
-			AccountResponse response = accountService.openAccount(savingsRequest(CPF_2));
+			AccountResponse response = accountService.openAccount(savingsRequest(CPF_2), TEST_USER_ID);
 
 			assertThat(response.type()).isEqualTo(AccountType.SAVINGS);
 			assertThat(response.status()).isEqualTo(AccountStatus.ACTIVE);
@@ -99,7 +99,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void duplicateDocumentIsCaseInsensitive () {
 			openChecking(CPF_1);
 
-			assertThatThrownBy(() -> accountService.openAccount(checkingRequest(CPF_1.toLowerCase())))
+			assertThatThrownBy(() -> accountService.openAccount(checkingRequest(CPF_1.toLowerCase()), TEST_USER_ID))
 				.isInstanceOf(AccountAlreadyExistsException.class);
 		}
 
@@ -154,7 +154,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 							start.await();
 
 							AccountResponse response = accountService
-								.openAccount(new CreateAccountRequest("User", doc, AccountType.CHECKING, "u@x.com"));
+								.openAccount(new CreateAccountRequest("User", doc, AccountType.CHECKING, "u@x.com"), TEST_USER_ID);
 
 							numbers.add(response.accountNumber());
 						} catch (InvalidDocumentException ignored) {
@@ -190,7 +190,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void existingAccountReturnsDtoWithMatchingFields () {
 			AccountResponse created = openChecking(CPF_1);
 
-			AccountResponse found = accountService.findById(created.id());
+			AccountResponse found = accountService.findById(created.id(), TEST_USER_ID);
 
 			assertThat(found.id()).isEqualTo(created.id());
 			assertThat(found.accountNumber()).isEqualTo(created.accountNumber());
@@ -202,7 +202,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("throws AccountNotFoundException for a random UUID")
 		void unknownIdThrowsAccountNotFoundException () {
-			assertThatThrownBy(() -> accountService.findById(UUID.randomUUID()))
+			assertThatThrownBy(() -> accountService.findById(UUID.randomUUID(), TEST_USER_ID))
 				.isInstanceOf(AccountNotFoundException.class);
 		}
 
@@ -212,7 +212,47 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			AccountResponse created = openChecking(CPF_1);
 			accountRepository.deleteById(created.id());
 
-			assertThatThrownBy(() -> accountService.findById(created.id()))
+			assertThatThrownBy(() -> accountService.findById(created.id(), TEST_USER_ID))
+				.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		@DisplayName("rejects findById when userId does not match account createdBy (IDOR)")
+		void findByIdRejectsDifferentUserId () {
+			AccountResponse created = openChecking(CPF_1);
+			UUID otherUserId = UUID.randomUUID();
+
+			assertThatThrownBy(() -> accountService.findById(created.id(), otherUserId))
+				.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		@DisplayName("rejects block when userId does not match account createdBy (IDOR)")
+		void blockRejectsDifferentUserId () {
+			AccountResponse created = openChecking(CPF_1);
+			UUID otherUserId = UUID.randomUUID();
+
+			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), otherUserId, AccountAction.BLOCK_ACCOUNT_USAGE))
+				.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		@DisplayName("rejects unblock when userId does not match account createdBy (IDOR)")
+		void unblockRejectsDifferentUserId () {
+			AccountResponse created = openChecking(CPF_1);
+			UUID otherUserId = UUID.randomUUID();
+
+			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), otherUserId, AccountAction.UNBLOCK_ACCOUNT_USAGE))
+				.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		@DisplayName("rejects close when userId does not match account createdBy (IDOR)")
+		void closeRejectsDifferentUserId () {
+			AccountResponse created = openChecking(CPF_1);
+			UUID otherUserId = UUID.randomUUID();
+
+			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), otherUserId, AccountAction.CLOSE_ACCOUNT))
 				.isInstanceOf(AccountNotFoundException.class);
 		}
 	}
@@ -226,7 +266,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void activeAccountTransitionsToBlocked () {
 			AccountResponse created = openChecking(CPF_1);
 
-			AccountResponse result = accountService.applyStatusAction(created.id(), AccountAction.BLOCK_ACCOUNT_USAGE);
+			AccountResponse result = accountService.applyStatusAction(created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 
 			assertThat(result.status()).isEqualTo(AccountStatus.BLOCKED);
 
@@ -240,7 +280,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void blockedAccountRejectsDoubleBlock () {
 			AccountResponse blocked = openThenBlock(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(blocked.id(), AccountAction.BLOCK_ACCOUNT_USAGE))
+			assertThatThrownBy(() -> accountService.applyStatusAction(blocked.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE))
 				.isInstanceOf(AccountBlockedException.class);
 		}
 
@@ -249,14 +289,24 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void closedAccountRejectsBlock () {
 			AccountResponse closed = openThenClose(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), AccountAction.BLOCK_ACCOUNT_USAGE))
+			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE))
 				.isInstanceOf(AccountClosedException.class);
 		}
 
 		@Test
 		@DisplayName("throws AccountNotFoundException for unknown ID")
 		void unknownIdThrowsAccountNotFoundException () {
-			assertThatThrownBy(() -> accountService.applyStatusAction(UUID.randomUUID(), AccountAction.BLOCK_ACCOUNT_USAGE))
+			assertThatThrownBy(() -> accountService.applyStatusAction(UUID.randomUUID(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE))
+				.isInstanceOf(AccountNotFoundException.class);
+		}
+
+		@Test
+		@DisplayName("rejects block when userId does not match account createdBy (IDOR)")
+		void blockRejectsDifferentUserId () {
+			AccountResponse created = openChecking(CPF_1);
+			UUID otherUserId = UUID.randomUUID();
+
+			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), otherUserId, AccountAction.BLOCK_ACCOUNT_USAGE))
 				.isInstanceOf(AccountNotFoundException.class);
 		}
 	}
@@ -270,7 +320,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void blockedAccountTransitionsToActive () {
 			AccountResponse blocked = openThenBlock(CPF_1);
 
-			AccountResponse result = accountService.applyStatusAction(blocked.id(), AccountAction.UNBLOCK_ACCOUNT_USAGE);
+			AccountResponse result = accountService.applyStatusAction(blocked.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE);
 
 			assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
 
@@ -283,7 +333,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void activeAccountRejectsUnblock () {
 			AccountResponse created = openChecking(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), AccountAction.UNBLOCK_ACCOUNT_USAGE))
+			assertThatThrownBy(() -> accountService.applyStatusAction(created.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE))
 				.isInstanceOf(BusinessException.class);
 		}
 
@@ -292,7 +342,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void closedAccountRejectsUnblock () {
 			AccountResponse closed = openThenClose(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), AccountAction.UNBLOCK_ACCOUNT_USAGE))
+			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE))
 				.isInstanceOf(BusinessException.class);
 		}
 	}
@@ -306,7 +356,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void activeZeroBalanceAccountClosesSuccessfully () {
 			AccountResponse created = openChecking(CPF_1);
 
-			AccountResponse result = accountService.applyStatusAction(created.id(), AccountAction.CLOSE_ACCOUNT);
+			AccountResponse result = accountService.applyStatusAction(created.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 
 			assertThat(result.status()).isEqualTo(AccountStatus.CLOSED);
 
@@ -319,7 +369,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void blockedAccountRejectsClose () {
 			AccountResponse blocked = openThenBlock(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(blocked.id(), AccountAction.CLOSE_ACCOUNT))
+			assertThatThrownBy(() -> accountService.applyStatusAction(blocked.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT))
 				.isInstanceOf(AccountBlockedException.class);
 		}
 
@@ -328,14 +378,14 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void closedAccountRejectsDoubleClose () {
 			AccountResponse closed = openThenClose(CPF_1);
 
-			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), AccountAction.CLOSE_ACCOUNT))
+			assertThatThrownBy(() -> accountService.applyStatusAction(closed.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT))
 				.isInstanceOf(BusinessException.class);
 		}
 
 		@Test
 		@DisplayName("throws AccountNotFoundException for unknown ID")
 		void unknownIdThrowsAccountNotFoundException () {
-			assertThatThrownBy(() -> accountService.applyStatusAction(UUID.randomUUID(), AccountAction.CLOSE_ACCOUNT))
+			assertThatThrownBy(() -> accountService.applyStatusAction(UUID.randomUUID(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT))
 				.isInstanceOf(AccountNotFoundException.class);
 		}
 	}
@@ -366,7 +416,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				default -> throw new IllegalArgumentException("unknown setup: " + setup);
 			};
 
-			Throwable thrown = catchThrowable(() -> accountService.applyStatusAction(id, action));
+			Throwable thrown = catchThrowable(() -> accountService.applyStatusAction(id, TEST_USER_ID, action));
 
 			assertThat(thrown)
 				.as("Transition '%s' must be rejected by the domain", description)
@@ -391,13 +441,13 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void fullLegalPathCompletesWithoutError () {
 			UUID id = openChecking(CPF_1).id();
 
-			assertThat(accountService.applyStatusAction(id, AccountAction.BLOCK_ACCOUNT_USAGE).status())
+			assertThat(accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE).status())
 				.isEqualTo(AccountStatus.BLOCKED);
 
-			assertThat(accountService.applyStatusAction(id, AccountAction.UNBLOCK_ACCOUNT_USAGE).status())
+			assertThat(accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE).status())
 				.isEqualTo(AccountStatus.ACTIVE);
 
-			assertThat(accountService.applyStatusAction(id, AccountAction.CLOSE_ACCOUNT).status())
+			assertThat(accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT).status())
 				.isEqualTo(AccountStatus.CLOSED);
 		}
 
@@ -406,7 +456,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void directClosePathCompletesWithoutError () {
 			UUID id = openChecking(CPF_1).id();
 
-			assertThat(accountService.applyStatusAction(id, AccountAction.CLOSE_ACCOUNT).status())
+			assertThat(accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT).status())
 				.isEqualTo(AccountStatus.CLOSED);
 		}
 	}
@@ -420,8 +470,8 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void findByIdIsIdempotent () {
 			AccountResponse created = openChecking(CPF_1);
 
-			AccountResponse first = accountService.findById(created.id());
-			AccountResponse second = accountService.findById(created.id());
+			AccountResponse first = accountService.findById(created.id(), TEST_USER_ID);
+			AccountResponse second = accountService.findById(created.id(), TEST_USER_ID);
 
 			assertThat(first).isEqualTo(second);
 		}
@@ -459,7 +509,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 						ready.countDown();
 						start.await();
 						try {
-							accountService.applyStatusAction(id, AccountAction.BLOCK_ACCOUNT_USAGE);
+							accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 							successes.incrementAndGet();
 						} catch (RuntimeException e) {
 							caught.add(e);
@@ -492,11 +542,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		void interleavedBlockUnblockDbStateIsConsistent () throws Exception {
 			UUID id = openChecking(CPF_1).id();
 
-			Thread t1 = new Thread(() -> accountService.applyStatusAction(id, AccountAction.BLOCK_ACCOUNT_USAGE));
+			Thread t1 = new Thread(() -> accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE));
 			t1.start();
 			t1.join(5_000);
 
-			Thread t2 = new Thread(() -> accountService.applyStatusAction(id, AccountAction.UNBLOCK_ACCOUNT_USAGE));
+			Thread t2 = new Thread(() -> accountService.applyStatusAction(id, TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE));
 			t2.start();
 			t2.join(5_000);
 
@@ -533,12 +583,12 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			Account v0 = accountRepository.findById(created.id()).orElseThrow();
 			long initialVersion = v0.getVersion();
 
-			accountService.applyStatusAction(created.id(), AccountAction.BLOCK_ACCOUNT_USAGE);
+			accountService.applyStatusAction(created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 			Account v1 = accountRepository.findById(created.id()).orElseThrow();
 
 			assertThat(v1.getVersion()).isGreaterThan(initialVersion);
 
-			accountService.applyStatusAction(created.id(), AccountAction.UNBLOCK_ACCOUNT_USAGE);
+			accountService.applyStatusAction(created.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE);
 			Account v2 = accountRepository.findById(created.id()).orElseThrow();
 
 			assertThat(v2.getVersion()).isGreaterThan(v1.getVersion());
