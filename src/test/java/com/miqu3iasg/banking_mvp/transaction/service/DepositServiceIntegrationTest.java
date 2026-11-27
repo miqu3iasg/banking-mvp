@@ -99,7 +99,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@DisplayName("description provided in the request is preserved verbatim on the transaction row")
 		void descriptionIsStoredVerbatim () {
 			String description = "Salary credit; March 2025";
-			depositService.deposit(idempotencyKey, new DepositRequest(accountId, STANDARD, BRL, description));
+			depositService.deposit(idempotencyKey, TEST_USER_ID, new DepositRequest(accountId, STANDARD, BRL, description));
 
 			Transaction tx = requireTransactionByKey(idempotencyKey);
 			assertThat(tx.getDescription()).isEqualTo(description);
@@ -108,7 +108,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("null description is tolerated and stored as null; it is not a mandatory audit field for a deposit")
 		void nullDescriptionIsStoredAsNull () {
-			depositService.deposit(idempotencyKey, new DepositRequest(accountId, STANDARD, BRL, null));
+			depositService.deposit(idempotencyKey, TEST_USER_ID, new DepositRequest(accountId, STANDARD, BRL, null));
 
 			Transaction tx = requireTransactionByKey(idempotencyKey);
 			assertThat(tx.getDescription()).isNull();
@@ -117,7 +117,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("empty-string description is stored verbatim; empty string is a valid, distinct value from null")
 		void emptyDescriptionIsStoredVerbatim () {
-			depositService.deposit(idempotencyKey, new DepositRequest(accountId, STANDARD, BRL, ""));
+			depositService.deposit(idempotencyKey, TEST_USER_ID, new DepositRequest(accountId, STANDARD, BRL, ""));
 
 			Transaction tx = requireTransactionByKey(idempotencyKey);
 			assertThat(tx.getDescription()).isEmpty();
@@ -141,7 +141,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			String key = "precision-key:" + raw;
 
 			TransactionResponse response = depositService.deposit(
-				key, new DepositRequest(accountId, amount, BRL, "precision probe"));
+				key, TEST_USER_ID, new DepositRequest(accountId, amount, BRL, "precision probe"));
 
 			Transaction tx = requireTransaction(response.transactionId());
 
@@ -368,6 +368,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			assertThatThrownBy(() ->
 				depositService.deposit(
 					idempotencyKey,
+					TEST_USER_ID,
 					new DepositRequest(phantom, STANDARD, BRL, "ghost")
 				)
 			).isInstanceOf(AccountNotFoundException.class);
@@ -395,7 +396,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			tryDeposit(UUID.randomUUID());
 
 			TransactionResponse response = depositService
-				.deposit(idempotencyKey, new DepositRequest(accountId, STANDARD, BRL, "corrected retry"));
+				.deposit(idempotencyKey, TEST_USER_ID, new DepositRequest(accountId, STANDARD, BRL, "corrected retry"));
 
 			assertThat(response.transactionId()).isNotNull();
 			assertThat(loadBalance()).isEqualByComparingTo(STANDARD);
@@ -413,7 +414,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("deposit to a BLOCKED account is rejected; balance, transaction table and idempotency table must remain untouched")
 		void blockedAccountRejectsDepositAndLeavesNoSideEffects () {
-			accountService.applyStatusAction(accountId, AccountAction.BLOCK_ACCOUNT_USAGE);
+			accountService.applyStatusAction(accountId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 			BigDecimal balanceBefore = loadBalance();
 
 			assertThatThrownBy(() -> deposit(STANDARD))
@@ -427,7 +428,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@Test
 		@DisplayName("deposit to a CLOSED account is rejected; balance, transaction table and idempotency table must remain untouched")
 		void closedAccountRejectsDepositAndLeavesNoSideEffects () {
-			accountService.applyStatusAction(accountId, AccountAction.CLOSE_ACCOUNT);
+			accountService.applyStatusAction(accountId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 			BigDecimal balanceBefore = loadBalance();
 
 			assertThatThrownBy(() -> deposit(STANDARD))
@@ -481,7 +482,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 			BigDecimal balanceBefore = loadBalance();
 
 			try {
-				depositService.deposit("rollback-key",
+				depositService.deposit("rollback-key", TEST_USER_ID,
 					new DepositRequest(UUID.randomUUID(), STANDARD, BRL, "phantom"));
 			} catch (AccountNotFoundException ignored) { }
 
@@ -574,7 +575,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		@DisplayName("statement query scoped by accountId does not return transactions belonging to other accounts")
 		void statementQueryDoesNotLeakTransactionsFromOtherAccounts () {
 			AccountResponse other = openChecking(CPF_2);
-			depositService.deposit("other-key",
+			depositService.deposit("other-key", TEST_USER_ID,
 				new DepositRequest(other.id(), STANDARD, BRL, "other account"));
 
 			deposit(new BigDecimal("50.00"));
@@ -655,6 +656,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				CONCURRENT_THREADS,
 				i -> depositService.deposit(
 					"distinct-key-" + i,
+					TEST_USER_ID,
 					new DepositRequest(accountId, amountEach, BRL, "load-" + i)
 				)
 			);
@@ -684,6 +686,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				RACING_THREADS,
 				i -> depositService.deposit(
 					idempotencyKey,
+					TEST_USER_ID,
 					new DepositRequest(accountId, AMOUNT_500, BRL, "race")
 				)
 			);
@@ -721,7 +724,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 					try {
 						start.await();
 
-						depositService.deposit("key-A", new DepositRequest(accountId, amountA, BRL, "A"));
+						depositService.deposit("key-A", TEST_USER_ID, new DepositRequest(accountId, amountA, BRL, "A"));
 
 					} catch (Exception e) { errors.add(e); }
 				});
@@ -732,7 +735,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 					try {
 						start.await();
 
-						depositService.deposit("key-B", new DepositRequest(idB, amountB, BRL, "B"));
+						depositService.deposit("key-B", TEST_USER_ID, new DepositRequest(idB, amountB, BRL, "B"));
 
 					} catch (Exception e) { errors.add(e); }
 				});
@@ -775,11 +778,13 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 							if (i < uniqueThreads) {
 								depositService.deposit(
 									"mixed-unique-" + i,
+									TEST_USER_ID,
 									new DepositRequest(accountId, uniqueAmount, BRL, "unique-" + i)
 								);
 							} else {
 								depositService.deposit(
 									idempotencyKey,
+									TEST_USER_ID,
 									new DepositRequest(accountId, racingAmount, BRL, "racing")
 								);
 							}
@@ -818,6 +823,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
 			depositService.deposit(
 				"pre-fund-latency",
+				TEST_USER_ID,
 				new DepositRequest(
 					accountId,
 					amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
@@ -830,6 +836,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 				CONCURRENT_THREADS,
 				i -> depositService.deposit(
 					"latency-key-" + i,
+					TEST_USER_ID,
 					new DepositRequest(accountId, amountEach, BRL, "latency-" + i)
 				)
 			);
@@ -849,6 +856,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	private TransactionResponse deposit (BigDecimal amount) {
 		return depositService.deposit(
 			idempotencyKey,
+			TEST_USER_ID,
 			new DepositRequest(accountId, amount, BRL, "test deposit")
 		);
 	}
@@ -856,6 +864,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	private TransactionResponse deposit (BigDecimal amount, String key) {
 		return depositService.deposit(
 			key,
+			TEST_USER_ID,
 			new DepositRequest(accountId, amount, BRL, "test deposit")
 		);
 	}
@@ -863,7 +872,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 	private void tryDeposit (UUID targetAccountId) {
 		try {
 			depositService
-				.deposit(idempotencyKey, new DepositRequest(targetAccountId, STANDARD, BRL, "ghost"));
+				.deposit(idempotencyKey, TEST_USER_ID, new DepositRequest(targetAccountId, STANDARD, BRL, "ghost"));
 		} catch (AccountNotFoundException ignored) { }
 	}
 
