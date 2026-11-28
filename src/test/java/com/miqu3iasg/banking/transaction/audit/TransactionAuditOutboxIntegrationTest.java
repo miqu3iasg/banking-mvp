@@ -14,7 +14,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.TestPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -23,9 +29,45 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+@Testcontainers
 @SpringBootTest
 @ActiveProfiles("test")
+@TestPropertySource(properties = {
+    "auth.encryption.key=MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=",
+    "efi.pix.client-id=fake-client-id",
+    "efi.pix.client-secret=fake-client-secret",
+    "efi.pix.certificate-path=classpath:test-cert.p12",
+    "efi.pix.certificate-password=changeit",
+    "efi.pix.sandbox=true",
+    "efi.pix.response-timeout-in-seconds=30",
+    "efi.pix.charge-expires-in-seconds=3600",
+    "efi.pix.webhook-url=http://localhost:9999/webhook/pix",
+    "efi.boleto.client-id=fake-client-id",
+    "efi.boleto.client-secret=fake-client-secret",
+    "efi.boleto.certificate-path=classpath:test-cert.p12",
+    "efi.boleto.certificate-password=changeit",
+    "efi.boleto.sandbox=true",
+    "efi.boleto.response-timeout-in-seconds=30",
+    "efi.boleto.notification-url=http://localhost:9999/webhook/boleto"
+})
 public class TransactionAuditOutboxIntegrationTest {
+
+	@Container
+	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
+		.withDatabaseName("banking_test")
+		.withUsername("test")
+		.withPassword("test")
+		.withReuse(true);
+
+	@DynamicPropertySource
+	static void configureDataSource (DynamicPropertyRegistry registry) {
+		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+		registry.add("spring.datasource.username", POSTGRES::getUsername);
+		registry.add("spring.datasource.password", POSTGRES::getPassword);
+		registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+		registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+		registry.add("outbox.processor.enabled", () -> "true");
+	}
 
 	@Autowired
 	private OutboxProcessor outboxProcessor;
@@ -132,8 +174,10 @@ public class TransactionAuditOutboxIntegrationTest {
 
 		outboxRepository.save(event);
 
-		// Act
-		outboxProcessor.poolAndProcess();
+		// Act - process until MAX_ATTEMPTS is exhausted
+		for (int i = 0; i < OutboxEvent.MAX_ATTEMPTS; i++) {
+			outboxProcessor.poolAndProcess();
+		}
 
 		// Assert
 		OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
