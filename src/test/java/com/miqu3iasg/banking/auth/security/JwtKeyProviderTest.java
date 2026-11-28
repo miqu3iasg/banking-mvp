@@ -1,0 +1,99 @@
+package com.miqu3iasg.banking.auth.security;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.SecureRandom;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class JwtKeyProviderTest {
+
+    private static final Path KEY_DIR = Path.of("data/keys");
+    private static final Path PRIV_KEY_PATH = KEY_DIR.resolve("jwt-private.der");
+    private static final Path PUB_KEY_PATH = KEY_DIR.resolve("jwt-public.der");
+
+    @AfterEach
+    void cleanup() throws Exception {
+        Files.deleteIfExists(PRIV_KEY_PATH);
+        Files.deleteIfExists(PUB_KEY_PATH);
+        Files.deleteIfExists(KEY_DIR);
+    }
+
+    @Test
+    void generateKeys_createsPrivateKeyWithOwnerOnlyPermissions() throws Exception {
+        JwtKeyProvider provider = new JwtKeyProvider();
+
+        java.lang.reflect.Field publicKeyPathField = JwtKeyProvider.class.getDeclaredField("publicKeyPath");
+        publicKeyPathField.setAccessible(true);
+        publicKeyPathField.set(provider, PUB_KEY_PATH.toString());
+
+        java.lang.reflect.Field privateKeyPathField = JwtKeyProvider.class.getDeclaredField("privateKeyPath");
+        privateKeyPathField.setAccessible(true);
+        privateKeyPathField.set(provider, PRIV_KEY_PATH.toString());
+
+        java.lang.reflect.Field keySizeField = JwtKeyProvider.class.getDeclaredField("keySize");
+        keySizeField.setAccessible(true);
+        keySizeField.set(provider, 2048);
+
+        provider.generateKeys();
+
+        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(PRIV_KEY_PATH);
+
+        assertThat(permissions).containsExactlyInAnyOrder(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.OWNER_WRITE
+        );
+    }
+
+    @Test
+    void init_correctsExistingPrivateKeyPermissionsToOwnerOnly() throws Exception {
+        JwtKeyProvider provider = new JwtKeyProvider();
+
+        // Generate a real RSA key pair
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
+        keyGen.initialize(2048, new SecureRandom());
+        KeyPair keyPair = keyGen.generateKeyPair();
+
+        // Write private key with 644 permissions (group/other read)
+        Files.createDirectories(KEY_DIR);
+        Files.write(PRIV_KEY_PATH, keyPair.getPrivate().getEncoded());
+        Files.setPosixFilePermissions(PRIV_KEY_PATH, Set.of(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.OWNER_WRITE,
+            PosixFilePermission.GROUP_READ,
+            PosixFilePermission.OTHERS_READ
+        ));
+
+        // Write public key with 644 permissions
+        Files.write(PUB_KEY_PATH, keyPair.getPublic().getEncoded());
+        Files.setPosixFilePermissions(PUB_KEY_PATH, Set.of(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.GROUP_READ,
+            PosixFilePermission.OTHERS_READ
+        ));
+
+        java.lang.reflect.Field publicKeyPathField = JwtKeyProvider.class.getDeclaredField("publicKeyPath");
+        publicKeyPathField.setAccessible(true);
+        publicKeyPathField.set(provider, PUB_KEY_PATH.toString());
+
+        java.lang.reflect.Field privateKeyPathField = JwtKeyProvider.class.getDeclaredField("privateKeyPath");
+        privateKeyPathField.setAccessible(true);
+        privateKeyPathField.set(provider, PRIV_KEY_PATH.toString());
+
+        provider.init();
+
+        Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(PRIV_KEY_PATH);
+
+        assertThat(permissions).containsExactlyInAnyOrder(
+            PosixFilePermission.OWNER_READ,
+            PosixFilePermission.OWNER_WRITE
+        );
+    }
+}
