@@ -6,6 +6,9 @@ import lombok.Getter;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 @Getter
 @Entity
 @Table(
@@ -31,6 +34,7 @@ public class OutboxEvent {
 	private String aggregateId;
 
 	@Column(name = "payload", nullable = false, columnDefinition = "jsonb", updatable = false)
+	@JdbcTypeCode(SqlTypes.JSON)
 	private String payload;
 
 	@Enumerated(EnumType.STRING)
