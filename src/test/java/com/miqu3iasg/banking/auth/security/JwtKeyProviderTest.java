@@ -13,6 +13,18 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * Tests for {@link JwtKeyProvider}.
+ *
+ * <h2>Test Conditions</h2>
+ * <ul>
+ *   <li><b>File system access:</b> These tests create, read, and delete files under {@code data/keys/}.
+ *       They must run with file system write permissions and POSIX-compliant permission support.</li>
+ *   <li><b>Isolation:</b> These tests create and delete files in {@code data/keys/}. They should not
+ *       run concurrently with other tests that touch the same directory.</li>
+ *   <li><b>No Redis required:</b> These tests do not require Redis or any external services.</li>
+ * </ul>
+ */
 class JwtKeyProviderTest {
 
     private static final Path KEY_DIR = Path.of("data/keys");
