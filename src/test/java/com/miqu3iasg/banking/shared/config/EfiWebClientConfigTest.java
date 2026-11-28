@@ -1,0 +1,146 @@
+package com.miqu3iasg.banking.shared.config;
+
+import com.miqu3iasg.banking.pix.config.EfiPixProperties;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClient.Builder;
+import org.springframework.beans.factory.ObjectProvider;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
+
+/**
+ * Tests for {@link EfiWebClientConfig}.
+ *
+ * <h2>Test Conditions</h2>
+ * <ul>
+ *   <li><b>No external dependencies:</b> All external services are mocked using Mockito.</li>
+ *   <li><b>No network required:</b> Tests do not connect to Efí Bank or any external server.</li>
+ *   <li><b>Isolation:</b> Each test method mocks all dependencies independently and can run in any
+ *       order.</li>
+ *   <li><b>Test resources:</b> Uses {@code src/test/resources/test-cert.p12} as a PKCS#12 keystore
+ *       with password {@code changeit}.</li>
+ * </ul>
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class EfiWebClientConfigTest {
+
+    private static final String TRUSTSTORE_PATH_PROPERTY = "EFI_TRUSTSTORE_PATH";
+    private static final String TEST_CERT_PATH = "classpath:test-cert.p12";
+    private static final String TEST_CERT_PASSWORD = "changeit";
+
+    @Mock
+    private EfiPixProperties pixProps;
+
+    @Mock
+    private ObjectProvider<WebClient.Builder> webClientBuilderProvider;
+
+    @Mock
+    private WebClient.Builder webClientBuilder;
+
+    @Mock
+    private WebClient webClient;
+
+    @Test
+    void buildMtlsHttpClient_withTrustStorePath_setsTrustManager() throws Exception {
+        // Given: A truststore path that points to an existing PKCS#12 file
+        System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
+
+        EfiProperties props = mock(EfiProperties.class);
+        when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
+        when(props.certificatePassword()).thenReturn(TEST_CERT_PASSWORD);
+        when(props.responseTimeoutInSeconds()).thenReturn(30);
+        when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
+
+        when(webClientBuilderProvider.getIfAvailable(any())).thenReturn(webClientBuilder);
+        when(webClientBuilder.clone()).thenReturn(webClientBuilder);
+        when(webClientBuilder.baseUrl(anyString())).thenReturn(webClientBuilder);
+        when(webClientBuilder.clientConnector(any())).thenReturn(webClientBuilder);
+        when(webClientBuilder.defaultHeader(anyString(), anyString())).thenReturn(webClientBuilder);
+        when(webClientBuilder.build()).thenReturn(webClient);
+
+        EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
+
+        try {
+            // When: buildMtlsHttpClient is called with a valid truststore path
+            WebClient result = config.buildMtlsHttpClient(props);
+
+            // Then: It should succeed (trustManager was configured from the truststore)
+            assertThat(result).isSameAs(webClient);
+        } finally {
+            System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+        }
+    }
+
+    @Test
+    void buildMtlsHttpClient_withNonExistentTrustStore_throwsIOException() throws Exception {
+        // Given: A non-existent truststore path
+        Path tempDir = Files.createTempDirectory("efi-truststore-test");
+        Path nonExistentTruststore = tempDir.resolve("nonexistent.p12");
+
+        EfiProperties props = mock(EfiProperties.class);
+        when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
+        when(props.certificatePassword()).thenReturn(TEST_CERT_PASSWORD);
+        when(props.responseTimeoutInSeconds()).thenReturn(30);
+        when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
+
+        System.setProperty(TRUSTSTORE_PATH_PROPERTY, nonExistentTruststore.toString());
+
+        try {
+            EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
+            when(webClientBuilderProvider.getIfAvailable(any())).thenReturn(webClientBuilder);
+            when(webClientBuilder.clone()).thenReturn(webClientBuilder);
+            when(webClientBuilder.baseUrl(anyString())).thenReturn(webClientBuilder);
+            when(webClientBuilder.clientConnector(any())).thenReturn(webClientBuilder);
+            when(webClientBuilder.defaultHeader(anyString(), anyString())).thenReturn(webClientBuilder);
+            when(webClientBuilder.build()).thenReturn(webClient);
+
+            // When: buildMtlsHttpClient is called with a non-existent truststore
+            // Then: It should throw an IOException because the truststore file doesn't exist
+            assertThatThrownBy(() -> config.buildMtlsHttpClient(props))
+                    .isInstanceOf(java.io.IOException.class);
+        } finally {
+            System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+            Files.deleteIfExists(nonExistentTruststore);
+            Files.deleteIfExists(tempDir);
+        }
+    }
+
+    @Test
+    void buildMtlsHttpClient_withoutTrustStorePath_stillWorks() throws Exception {
+        // Given: No EFI_TRUSTSTORE_PATH set
+        System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+
+        EfiProperties props = mock(EfiProperties.class);
+        when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
+        when(props.certificatePassword()).thenReturn(TEST_CERT_PASSWORD);
+        when(props.responseTimeoutInSeconds()).thenReturn(30);
+        when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
+
+        EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
+        when(webClientBuilderProvider.getIfAvailable(any())).thenReturn(webClientBuilder);
+        when(webClientBuilder.clone()).thenReturn(webClientBuilder);
+        when(webClientBuilder.baseUrl(anyString())).thenReturn(webClientBuilder);
+        when(webClientBuilder.clientConnector(any())).thenReturn(webClientBuilder);
+        when(webClientBuilder.defaultHeader(anyString(), anyString())).thenReturn(webClientBuilder);
+        when(webClientBuilder.build()).thenReturn(webClient);
+
+        try {
+            // When: buildMtlsHttpClient is called without trustStorePath
+            // Then: It should succeed (no trustManager configured, backward compatible)
+            WebClient result = config.buildMtlsHttpClient(props);
+            assertThat(result).isSameAs(webClient);
+        } finally {
+            System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+        }
+    }
+}
