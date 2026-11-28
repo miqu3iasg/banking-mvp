@@ -20,6 +20,11 @@ import org.springframework.web.reactive.function.client.WebClient.Builder;
 import reactor.netty.http.client.HttpClient;
 
 import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.TrustManagerFactory;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,6 +37,8 @@ import java.time.Duration;
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties({EfiPixProperties.class, EfiBoletoProperties.class})
 public class EfiWebClientConfig {
+
+    public static final String TRUSTSTORE_PATH_PROPERTY = "EFI_TRUSTSTORE_PATH";
 
     private final ObjectProvider<Builder> webClientBuilderProvider;
 
@@ -61,12 +68,18 @@ public class EfiWebClientConfig {
         return buildMtlsHttpClient(props);
     }
 
-    private WebClient buildMtlsHttpClient (EfiProperties props) throws Exception {
+    WebClient buildMtlsHttpClient (EfiProperties props) throws Exception {
         var keyManagerFactory = buildKeyManagerFactory(props);
 
-        var nettySslContext = SslContextBuilder.forClient()
-                .keyManager(keyManagerFactory)
-                .build();
+        var nettySslContextBuilder = SslContextBuilder.forClient()
+                .keyManager(keyManagerFactory);
+
+        var trustManagerFactory = buildTrustManagerFactory();
+        if (trustManagerFactory != null) {
+            nettySslContextBuilder.trustManager(trustManagerFactory);
+        }
+
+        var nettySslContext = nettySslContextBuilder.build();
 
         var httpClient = HttpClient.create()
                 .secure(sslSpec -> sslSpec.sslContext(nettySslContext))
@@ -106,6 +119,35 @@ public class EfiWebClientConfig {
                 props.certificatePath());
 
         return keyManagerFactory;
+    }
+
+    private TrustManagerFactory buildTrustManagerFactory() throws IOException {
+        String trustStorePath = System.getProperty(TRUSTSTORE_PATH_PROPERTY);
+        if (trustStorePath == null || trustStorePath.isBlank()) {
+            return null;
+        }
+
+        Path trustStorePathObj = Path.of(trustStorePath);
+
+        try {
+            KeyStore trustStore = KeyStore.getInstance("PKCS12");
+            try (FileInputStream fis = new FileInputStream(trustStorePathObj.toFile())) {
+                trustStore.load(fis, "changeit".toCharArray());
+            }
+
+            TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(
+                    TrustManagerFactory.getDefaultAlgorithm());
+            trustManagerFactory.init(trustStore);
+
+            log.debug("Successfully loaded trust store from path: {}", trustStorePathObj);
+
+            return trustManagerFactory;
+        } catch (Exception e) {
+            throw new IOException(
+                    "Failed to load trust store from path: %s".formatted(trustStorePathObj.toAbsolutePath()),
+                    e
+            );
+        }
     }
 
     private InputStream openCertificate (String rawPath) throws Exception {
