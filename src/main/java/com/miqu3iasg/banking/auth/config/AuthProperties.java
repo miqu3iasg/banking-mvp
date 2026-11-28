@@ -208,12 +208,29 @@ public class AuthProperties {
 	@Getter
 	@Setter
 	public static class Cors {
+		/**
+		 * Allowed CORS origins for production.
+		 *
+		 * <p><b>Production constraint:</b> {@code allowed-origins} must not combine wildcard patterns
+		 * (e.g. {@code *} or {@code *.example.com}) with {@code allowCredentials=true}.
+		 * When credentials are enabled, each origin must be explicitly listed. A wildcard origin
+		 * with credentials is rejected by browsers and is a security risk.
+		 */
 		private List<String> allowedOrigins = List.of("http://localhost:3000", "http://localhost:8080");
 	}
 
 	@Getter
 	@Setter
 	public static class Security {
+		/**
+		 * Trusted proxy IP addresses for {@code X-Forwarded-For} header validation.
+		 *
+		 * <p><b>Production requirement:</b> This list must contain the actual IP addresses of
+		 * reverse proxies/load balancers in front of the application. When empty (the default),
+		 * {@code request.getRemoteAddr()} is always used as the client IP, which is safe by default
+		 * but does not account for proxy forwarding. In production behind a proxy, list the proxy
+		 * IPs here so that {@code X-Forwarded-For} is honored only from trusted sources.
+		 */
 		private List<String> trustedProxyIps = List.of();
 		private List<String> publicPaths = List.of(
 			"/api/v1/auth/login",
