@@ -10,11 +10,13 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.*;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
+import java.util.Set;
 
 @Component
 public class JwtKeyProvider {
@@ -48,6 +50,7 @@ public class JwtKeyProvider {
 		try {
 			if (!publicKeyPath.isEmpty() && !privateKeyPath.isEmpty()) {
 				loadKeysFromFiles();
+				correctKeyFilePermissions();
 			} else {
 				if (isProductionProfile()) {
 					throw new IllegalStateException("JWT key paths must be configured in production. Use Vault or KMS.");
@@ -83,7 +86,7 @@ public class JwtKeyProvider {
 		this.currentKeyPair = new KeyPair(publicKey, privateKey);
 	}
 
-	private void generateKeys () throws NoSuchAlgorithmException, IOException {
+	void generateKeys () throws NoSuchAlgorithmException, IOException {
 		Path keyDir = Path.of("data/keys");
 		Path pubKeyPath = keyDir.resolve("jwt-public.der");
 		Path privKeyPath = keyDir.resolve("jwt-private.der");
@@ -107,14 +110,35 @@ public class JwtKeyProvider {
 		Files.createDirectories(keyDir);
 		// Restrict permissions: owner read/write only for private key, owner read for public key
 		Files.write(pubKeyPath, publicKey.getEncoded());
-		pubKeyPath.toFile().setReadable(true, true);
+		Files.setPosixFilePermissions(pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
 		Files.write(privKeyPath, privateKey.getEncoded());
-		privKeyPath.toFile().setReadable(true, true);
-		privKeyPath.toFile().setWritable(true, true);
-		privKeyPath.toFile().setExecutable(false, true);
+		Files.setPosixFilePermissions(privKeyPath, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
 
 		log.warn("Generated new RSA key pair and persisted to data/keys. "
 			+ "For production, use Vault or KMS via auth.jwt.public-key-path / auth.jwt.private-key-path.");
+	}
+
+	private void correctKeyFilePermissions() {
+		if (publicKeyPath != null && !publicKeyPath.isEmpty()) {
+			Path pubKeyPath = Path.of(publicKeyPath);
+			if (Files.exists(pubKeyPath)) {
+				try {
+					Files.setPosixFilePermissions(pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
+				} catch (IOException e) {
+					log.warn("Failed to set permissions on public key file: {}", pubKeyPath, e);
+				}
+			}
+		}
+		if (privateKeyPath != null && !privateKeyPath.isEmpty()) {
+			Path privKeyPath = Path.of(privateKeyPath);
+			if (Files.exists(privKeyPath)) {
+				try {
+					Files.setPosixFilePermissions(privKeyPath, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+				} catch (IOException e) {
+					log.warn("Failed to set permissions on private key file: {}", privKeyPath, e);
+				}
+			}
+		}
 	}
 
 	public void rotateKeys () {
