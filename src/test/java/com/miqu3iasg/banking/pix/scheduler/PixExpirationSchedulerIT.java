@@ -3,13 +3,16 @@ package com.miqu3iasg.banking.pix.scheduler;
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.domain.PixChargeStatus;
 import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
+import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -21,19 +24,27 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     private PixChargeRepository chargeRepository;
 
     @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
     private PixExpirationScheduler scheduler;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @BeforeEach
     void cleanUp() {
         chargeRepository.deleteAll();
+        accountRepository.deleteAll();
+        jdbcTemplate.execute("DELETE FROM shedlock");
     }
 
     private UUID insertExpiredCharge() {
         var accountId = openChecking(CPF_1).id();
-        var txid = "txid-expired-" + UUID.randomUUID();
+        var txid = "txid-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
         var now = Instant.now();
 
         PixCharge charge = PixCharge.create(
@@ -49,15 +60,16 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
         jdbcTemplate.update(
                 "UPDATE pix_charges SET expires_at = ? WHERE id = ?",
-                now.minusSeconds(3600), charge.getId()
+                Timestamp.from(now.minusSeconds(3600)), charge.getId()
         );
+        entityManager.clear();
 
         return charge.getId();
     }
 
     private UUID insertValidPendingCharge() {
         var accountId = openChecking(CPF_2).id();
-        var txid = "txid-valid-" + UUID.randomUUID();
+        var txid = "txid-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
 
         PixCharge charge = PixCharge.create(
                 accountId,
@@ -68,7 +80,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
                 86400
         );
         charge.enrichWithProviderData(txid, "qr-code", "copy-paste");
-        chargeRepository.save(charge);
+        charge = chargeRepository.save(charge);
 
         return charge.getId();
     }
@@ -77,7 +89,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     void expireCharges_whenChargeIsExpired_transitionsToExpiredStatus() {
         UUID expiredChargeId = insertExpiredCharge();
 
-        scheduler.expireCharges();
+        scheduler.expirePendingCharges();
 
         PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
@@ -87,7 +99,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     void expireCharges_whenChargeIsNotExpired_remainsPending() {
         UUID validChargeId = insertValidPendingCharge();
 
-        scheduler.expireCharges();
+        scheduler.expirePendingCharges();
 
         PixCharge updated = chargeRepository.findById(validChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.PENDING);
@@ -97,8 +109,8 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     void expireCharges_whenRunTwice_secondRunIsNoOp() {
         UUID expiredChargeId = insertExpiredCharge();
 
-        scheduler.expireCharges();
-        scheduler.expireCharges();
+        scheduler.expirePendingCharges();
+        scheduler.expirePendingCharges();
 
         PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
