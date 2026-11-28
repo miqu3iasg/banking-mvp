@@ -120,8 +120,8 @@ public class LockoutService {
             int attempts = Integer.parseInt(attemptsStr);
             return attempts >= authProperties.getLockout().getMaxFailedAttempts();
         } catch (Exception e) {
-            log.warn("Redis unavailable for rate limit check, falling through: {}", e.getMessage());
-            return false;
+            log.warn("Redis unavailable for rate limit check, blocking request (fail-closed): {}", e.getMessage());
+            return true;
         }
     }
 
