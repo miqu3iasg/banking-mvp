@@ -23,6 +23,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+/**
+ * Tests for {@link PixWebhookController}.
+ *
+ * <h2>Test Conditions</h2>
+ * <ul>
+ *   <li><b>No external dependencies:</b> All external services ({@link PixService}, {@link ObjectMapper})
+ *       are mocked using Mockito.</li>
+ *   <li><b>No Redis required:</b> These tests do not require Redis or any external services.</li>
+ *   <li><b>Isolation:</b> Each test method mocks all dependencies independently and can run in any
+ *       order.</li>
+ * </ul>
+ */
 @ExtendWith(MockitoExtension.class)
 class PixWebhookControllerTest {
 
