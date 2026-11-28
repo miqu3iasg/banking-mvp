@@ -39,6 +39,17 @@ public class PixExpirationScheduler {
     @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
     @SchedulerLock(name = "pixExpirationScheduler", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void expireCharges() {
+        expirePendingCharges();
+    }
+
+    /**
+     * Transitions overdue PENDING PIX charges to EXPIRED.
+     * <p>
+     * Unlike {@link #expireCharges()}, this method has no scheduling or locking
+     * annotations, so it can be invoked directly in tests without ShedLock
+     * interference.
+     */
+    public void expirePendingCharges() {
         var now = Instant.now();
         log.info("PIX charge expiration scheduler started for now={}", now);
 
