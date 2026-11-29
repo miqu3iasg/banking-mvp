@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Getter
 @Entity
@@ -122,6 +123,14 @@ public class Account extends AuditableEntity {
 
 	public boolean isBlocked () {
 		return this.status == AccountStatus.BLOCKED;
+	}
+
+	/**
+	 * True when this account was created by the given authenticated principal.
+	 * Handles {@code null} createdBy (legacy / system-created rows) without throwing NPE.
+	 */
+	public boolean isOwnedBy (UUID userId) {
+		return getCreatedBy() != null && getCreatedBy().equals(userId);
 	}
 
 	private void requireActive () {

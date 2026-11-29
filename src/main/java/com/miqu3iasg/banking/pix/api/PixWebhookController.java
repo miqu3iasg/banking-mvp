@@ -5,6 +5,7 @@ import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiWebhookPayload;
 import com.miqu3iasg.banking.pix.metrics.PixMetrics;
 import com.miqu3iasg.banking.pix.service.PixService;
+import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,7 @@ public class PixWebhookController {
 	private final ObjectMapper objectMapper;
 	private final AuthProperties authProperties;
 	private final WebhookIpAllowlist webhookIpAllowlist;
+	private final WebhookClientIpResolver webhookClientIpResolver;
 
 	/**
 	 * Registration probe endpoint.
@@ -51,7 +53,7 @@ public class PixWebhookController {
 			rawBody.length,
 			pixService != null ? "not null" : "null");
 
-		String clientIp = resolveClientIp(request);
+		String clientIp = webhookClientIpResolver.resolveClientIp(request);
 
 		if (!webhookIpAllowlist.isAllowed(clientIp)) {
 			log.warn("Webhook rejected: unexpected source IP={}", clientIp);
@@ -124,23 +126,5 @@ public class PixWebhookController {
 
 		log.warn("Webhook batch: all {} payment(s) failed", failed);
 		return ResponseEntity.internalServerError().build();
-	}
-
-	private String resolveClientIp (HttpServletRequest request) {
-		String remoteAddr = request.getRemoteAddr();
-		if (isTrustedProxy(remoteAddr)) {
-			String xForwardedFor = request.getHeader("X-Forwarded-For");
-			if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-				return xForwardedFor.split(",")[0].trim();
-			}
-		}
-		return remoteAddr;
-	}
-
-	private boolean isTrustedProxy (String ip) {
-		if (ip == null) {
-			return false;
-		}
-		return authProperties.getSecurity().getTrustedProxyIps().contains(ip);
 	}
 }

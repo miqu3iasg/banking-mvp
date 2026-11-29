@@ -35,6 +35,7 @@ import static org.mockito.Mockito.*;
 class EfiWebClientConfigTest {
 
     private static final String TRUSTSTORE_PATH_PROPERTY = "EFI_TRUSTSTORE_PATH";
+    private static final String TRUSTSTORE_PASSWORD_PROPERTY = "EFI_TRUSTSTORE_PASSWORD";
     private static final String TEST_CERT_PATH = "classpath:test-cert.p12";
     private static final String TEST_CERT_PASSWORD = "changeit";
 
@@ -54,6 +55,7 @@ class EfiWebClientConfigTest {
     void buildMtlsHttpClient_withTrustStorePath_setsTrustManager() throws Exception {
         // Given: A truststore path that points to an existing PKCS#12 file
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
+        System.setProperty(TRUSTSTORE_PASSWORD_PROPERTY, TEST_CERT_PASSWORD);
 
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
@@ -78,6 +80,7 @@ class EfiWebClientConfigTest {
             assertThat(result).isSameAs(webClient);
         } finally {
             System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+            System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
         }
     }
 
@@ -94,6 +97,7 @@ class EfiWebClientConfigTest {
         when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
 
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, nonExistentTruststore.toString());
+        System.setProperty(TRUSTSTORE_PASSWORD_PROPERTY, TEST_CERT_PASSWORD);
 
         try {
             EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
@@ -110,15 +114,17 @@ class EfiWebClientConfigTest {
                     .isInstanceOf(java.io.IOException.class);
         } finally {
             System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+            System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
             Files.deleteIfExists(nonExistentTruststore);
             Files.deleteIfExists(tempDir);
         }
     }
 
     @Test
-    void buildMtlsHttpClient_withoutTrustStorePath_stillWorks() throws Exception {
-        // Given: No EFI_TRUSTSTORE_PATH set
+    void buildMtlsHttpClient_withoutTrustStorePath_throwsIllegalStateException() throws Exception {
+        // Given: No EFI_TRUSTSTORE_PATH set (server-cert validation is mandatory)
         System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+        System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
 
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
@@ -127,20 +133,37 @@ class EfiWebClientConfigTest {
         when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
 
         EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
-        when(webClientBuilderProvider.getIfAvailable(any())).thenReturn(webClientBuilder);
-        when(webClientBuilder.clone()).thenReturn(webClientBuilder);
-        when(webClientBuilder.baseUrl(anyString())).thenReturn(webClientBuilder);
-        when(webClientBuilder.clientConnector(any())).thenReturn(webClientBuilder);
-        when(webClientBuilder.defaultHeader(anyString(), anyString())).thenReturn(webClientBuilder);
-        when(webClientBuilder.build()).thenReturn(webClient);
+
+        // When: buildMtlsHttpClient is called without trustStorePath
+        // Then: It should throw IllegalStateException (no silent JDK truststore fallback)
+        assertThatThrownBy(() -> config.buildMtlsHttpClient(props))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(TRUSTSTORE_PATH_PROPERTY);
+    }
+
+    @Test
+    void buildMtlsHttpClient_withoutTrustStorePassword_throwsIllegalStateException() throws Exception {
+        // Given: Truststore path set but no password
+        System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
+        System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+
+        EfiProperties props = mock(EfiProperties.class);
+        when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
+        when(props.certificatePassword()).thenReturn(TEST_CERT_PASSWORD);
+        when(props.responseTimeoutInSeconds()).thenReturn(30);
+        when(props.baseUrl()).thenReturn("https://pix-h.api.efipay.com.br");
+
+        EfiWebClientConfig config = new EfiWebClientConfig(webClientBuilderProvider);
 
         try {
-            // When: buildMtlsHttpClient is called without trustStorePath
-            // Then: It should succeed (no trustManager configured, backward compatible)
-            WebClient result = config.buildMtlsHttpClient(props);
-            assertThat(result).isSameAs(webClient);
+            // When: buildMtlsHttpClient is called without truststore password
+            // Then: It should throw IllegalStateException
+            assertThatThrownBy(() -> config.buildMtlsHttpClient(props))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(TRUSTSTORE_PASSWORD_PROPERTY);
         } finally {
             System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
+            System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
         }
     }
 }

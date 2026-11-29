@@ -168,7 +168,7 @@ public class PixService {
 			.map(charge -> {
 				Account account = accountRepository.findById(charge.getAccountId())
 					.orElseThrow(() -> new PixChargeNotFoundException(txid));
-				if (!account.getCreatedBy().equals(userId)) {
+				if (!account.isOwnedBy(userId)) {
 					throw new PixChargeNotFoundException(txid);
 				}
 				return PixChargeResponse.from(charge);
@@ -187,7 +187,7 @@ public class PixService {
 
 		Account account = accountRepository.findById(charge.getAccountId())
 			.orElseThrow(() -> new PixChargeNotFoundException(txid));
-		if (!account.getCreatedBy().equals(userId)) {
+		if (!account.isOwnedBy(userId)) {
 			throw new PixChargeNotFoundException(txid);
 		}
 

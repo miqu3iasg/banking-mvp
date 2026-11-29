@@ -70,7 +70,7 @@ public class DepositService {
 				Account account = accountRepository.findById(request.accountId())
 					.orElseThrow(() -> new AccountNotFoundException(request.accountId()));
 
-				if (!account.getCreatedBy().equals(userId)) {
+				if (!account.isOwnedBy(userId)) {
 					metrics.recordError("account_not_found");
 					throw new AccountNotFoundException(request.accountId());
 				}

@@ -72,7 +72,7 @@ public class TransferService {
 				TransactionEventPublisher.AccountPair accounts =
 					loadAndLockAccounts(request.originAccountId(), request.destinationAccountId());
 
-				if (!accounts.origin().getCreatedBy().equals(userId)) {
+				if (!accounts.origin().isOwnedBy(userId)) {
 					metrics.recordError("account_not_found");
 					throw new AccountNotFoundException(request.originAccountId());
 				}
