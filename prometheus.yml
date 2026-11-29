@@ -8,5 +8,5 @@ scrape_configs:
           application: 'banking-mvp-metrics'
     metrics_path: '/actuator/prometheus'
     basic_auth:
-      username: 'prometheus'
-      password: 'prometheus'
+      username: ${MANAGEMENT_USER}
+      password: ${MANAGEMENT_PASSWORD}
