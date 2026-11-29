@@ -1,192 +1,192 @@
-# Runbook Operacional — banking-mvp
+# Operational Runbook — banking-mvp
 
-**Versão:** 1.0  
+**Version:** 1.0  
 **Branch:** `fix/production-readiness-review`  
-**Aplicação:** banking-mvp (monolito modular Java 21 + Spring Boot 4)  
-**Escopo:** Procedimentos de operação e resposta a incidentes para ambiente de produção.  
-**Armazenamento:** versionado em `docs/runbook.md` (repositório banking-mvp).  
-**Revisão:** a cada trimestre ou após qualquer incidente severo (P1/P2).
+**Application:** banking-mvp (modular monolith Java 21 + Spring Boot 4)  
+**Scope:** Operational and incident response procedures for the production environment.  
+**Storage:** versioned in `docs/runbook.md` (banking-mvp repository).  
+**Review:** every quarter or after any severe incident (P1/P2).
 
 ---
 
-## 1. Contatos de escalação
+## 1. Escalation Contacts
 
-| Função | Contato | Canal |
-|--------|---------|-------|
-| Líder de operações | +55 XX XXXX-XXXX | Slack #ops-alerts |
-| Plantão backend | +55 XX XXXX-XXXX | Slack #ops-alerts |
-| Segurança / infraestrutura | security@empresa.exemplo | E-mail + Slack #sec-ops |
+| Role | Contact | Channel |
+|------|---------|---------|
+| Operations lead | +55 XX XXXX-XXXX | Slack #ops-alerts |
+| Backend on-call | +55 XX XXXX-XXXX | Slack #ops-alerts |
+| Security / Infrastructure | security@empresa.exemplo | E-mail + Slack #sec-ops |
 | DBA (PostgreSQL) | dba@empresa.exemplo | E-mail |
-| Efí Bank (suporte PSP) | suporte.efi@efipay.com.br | Portal Efí / telefone |
+| Efí Bank (PSP support) | suporte.efi@efipay.com.br | Efí Portal / phone |
 
-> Definir os contatos reais antes do deploy em produção. Este runbook não entra em vigor sem contatos validados.
-
----
-
-## 2. Contexto da aplicação
-
-- Banco: PostgreSQL 17 (única instância no deploy inicial; HA em roadmap — I02)
-- Cache/estado de segurança: Redis 7
-- Observabilidade: Prometheus + Grafana + Jaeger (OTLP)
-- Pagamentos: Efí Bank (PIX e boleto) via mTLS (WebClient)
-- Autenticação: JWT RS256, chaves em `data/keys/` (interim) — migrar para KMS/Vault (I03)
-- Chaves de API, senhas e certificados: variáveis de ambiente / secrets management (I03)
+> Set real contacts before production deploy. This runbook is not in effect until contacts are validated.
 
 ---
 
-## 3. Procedimentos
+## 2. Application Context
 
-### 3.1 Failover de PostgreSQL (I02)
-
-**Objetivo:** restaurar escrita/leitura após falha do banco primário.
-
-**Sintomas:** erros de conexão ao banco, timeouts em transações, `CannotAcquireConnectionException`.
-
-**Procedimento:**
-1. Confirmar a falha: `pg_isready -h <primário> -U <usuário>`.
-2. Se o primário estiver down e houver standby configurado (HA/managed), acionar o failover no provedor (RDS Multi-AZ / Cloud SQL / Patroni).
-3. Atualizar o connection string da aplicação para o novo primário, se necessário (variável `spring.datasource.url`).
-4. Reiniciar a aplicação para recriar o pool HikariCP (ou aguardar `connection-timeout`).
-5. Verificar saúde: `curl -u $MANAGEMENT_USER:$MANAGEMENT_PASSWORD http://<app>:8085/actuator/health`.
-6. Validar integridade: executar consulta de contagem de transações no último minuto e comparar com o padrão de tráfego.
-7. Abrir incidente para investigar a causa-raiz do primário.
-
-**Rollback:** se o novo primário estiver instável, reverter para o anterior assim que recuperado.
+- Database: PostgreSQL 17 (single instance at initial deploy; HA on roadmap — I02)
+- Cache/security state: Redis 7
+- Observability: Prometheus + Grafana + Jaeger (OTLP)
+- Payments: Efí Bank (PIX and boleto) via mTLS (WebClient)
+- Authentication: JWT RS256, keys in `data/keys/` (interim) — migrate to KMS/Vault (I03)
+- API keys, passwords and certificates: environment variables / secrets management (I03)
 
 ---
 
-### 3.2 Restauração de backup do PostgreSQL (I01)
+## 3. Procedures
 
-**Objetivo:** recuperar dados após corrupção ou perda do banco.
+### 3.1 PostgreSQL Failover (I02)
 
-**Sintomas:** dados ausentes, tabelas corrompidas, erro de integridade de schema.
+**Objective:** Restore writes/reads after primary database failure.
 
-**Pré-requisito:** backup disponível no bucket de object storage (pg_dump diário + WAL archiving).
+**Symptoms:** Database connection errors, transaction timeouts, `CannotAcquireConnectionException`.
 
-**Procedimento:**
-1. Parar a aplicação para evitar escritas durante a restauração.
-2. Baixar o backup mais recente válido do bucket (pg_dump + WAL, se PITR necessário).
-3. Provisionar uma instância PostgreSQL 17 limpa.
-4. Restaurar o dump: `psql -U <usuário> -d <banco> < backup.sql`.
-5. Se PITR for necessário: aplicar WAL arquivado até o ponto desejado antes da corrupção.
-6. Executar migrations Flyway para validar o schema: `./mvnw flyway:migrate -Dspring.profiles.active=prod` (ou `validate`).
-7. Validar integridade financeira: somar saldos das contas e comparar com o total esperado; verificar que não há transações duplicadas (idempotency_keys únicos).
-8. Reiniciar a aplicação.
-9. Liberar tráfego e monitorar métricas de erro.
+**Procedure:**
+1. Confirm the failure: `pg_isready -h <primary> -U <user>`.
+2. If the primary is down and a standby is configured (HA/managed), trigger failover at the provider (RDS Multi-AZ / Cloud SQL / Patroni).
+3. Update the application connection string to the new primary, if necessary (variable `spring.datasource.url`).
+4. Restart the application to recreate the HikariCP pool (or wait for `connection-timeout`).
+5. Verify health: `curl -u $MANAGEMENT_USER:$MANAGEMENT_PASSWORD http://<app>:8085/actuator/health`.
+6. Validate integrity: run a transaction count query for the last minute and compare with traffic patterns.
+7. Open an incident to investigate the primary's root cause.
 
-**Rollback:** se a restauração falhar, descartar a instância e tentar o backup anterior.
+**Rollback:** If the new primary is unstable, revert to the previous one as soon as recovered.
 
 ---
 
-### 3.3 Rotação de segredos (I03)
+### 3.2 PostgreSQL Backup Restore (I01)
 
-**Objetivo:** rotacionar credenciais sem interrupção da aplicação.
+**Objective:** Recover data after corruption or database loss.
 
-**Segredos abrangidos:** chave privada JWT RSA, credenciais Efí (client_id/secret), senha do banco, senha do Grafana, `AUTH_ENCRYPTION_KEY`.
+**Symptoms:** Missing data, corrupted tables, schema integrity errors.
 
-**Procedimento (geral):**
-1. Gerar o novo segredo no gerenciador de secrets (Vault / Secrets Manager / KMS).
-2. Atualizar a referência de ambiente usada pela aplicação (variável de ambiente ou segredo do gerenciador).
-3. Reiniciar a aplicação para que ela leia o novo segredo no startup (fail-closed se não conseguir ler).
-4. Validar login/autenticação e chamadas ao PSP (Efí) após a reinicialização.
-5. Revogar o segredo antigo após período de carência (grace period).
-6. Remover o segredo antigo do gerenciador e de backups antigos, se aplicável.
+**Prerequisite:** Backup available in object storage bucket (daily pg_dump + WAL archiving).
 
-**Rotação de chaves JWT (dual-parser):**
-- A aplicação suporta parser duplo (chave atual + anterior) durante a janela de rotação (ADR-013).
-- Gerar novo par RSA, publicar a pública no JWKS, manter a anterior válida por até 24h.
-- Após a janela, remover a chave anterior.
+**Procedure:**
+1. Stop the application to prevent writes during restore.
+2. Download the most recent valid backup from the bucket (pg_dump + WAL, if PITR needed).
+3. Provision a clean PostgreSQL 17 instance.
+4. Restore the dump: `psql -U <user> -d <db> < backup.sql`.
+5. If PITR is needed: apply archived WAL up to the desired point before corruption.
+6. Run Flyway migrations to validate the schema: `./mvnw flyway:migrate -Dspring.profiles.active=prod` (or `validate`).
+7. Validate financial integrity: sum account balances and compare with expected total; verify no duplicate transactions (unique idempotency_keys).
+8. Restart the application.
+9. Release traffic and monitor error metrics.
 
----
-
-### 3.4 Rotação de chaves JWT RSA (F05 / ADR-013)
-
-**Objetivo:** reduzir o blast radius de comprometimento da chave privada.
-
-**Procedimento:**
-1. Gerar novo par de chaves RSA no secrets manager (I03).
-2. Atualizar `JWT_PRIVATE_KEY_PATH`/`JWT_PUBLIC_KEY_PATH` para apontar ao novo par.
-3. Reiniciar a aplicação. O JWKS passa a publicar a nova chave pública; o parser duplo valida tokens assinados com a chave antiga durante a janela de sobreposição.
-4. Monitorar `auth.login.*` e falhas de verificação de JWT.
-5. Após 24h (ou conforme política), remover a chave antiga do secrets manager.
-6. Interim: manter permissões `600` (`chmod 600 data/keys/jwt-private.der`) até a migração completa para KMS/Vault.
+**Rollback:** If restore fails, discard the instance and try the previous backup.
 
 ---
 
-### 3.5 Alteração da allowlist de IP dos webhooks (ADR-008)
+### 3.3 Secret Rotation (I03)
 
-**Objetivo:** atualizar os IPs de entrega de webhook PIX/boleto da Efí Bank sem interromper pagamentos.
+**Objective:** Rotate credentials without interrupting the application.
 
-**Procedimento:**
-1. Obter o(s) novo(s) IP(s) da Efí Bank (documentação do PSP ou notificação).
-2. Atualizar a variável `WEBHOOK_EFI_IPS` (lista separada por vírgulas, suporte a CIDR) no secrets manager / ambiente.
-3. Reiniciar a aplicação para que o bean `WebhookIpAllowlist` recarregue a lista.
-4. Validar: enviar um webhook de teste do novo IP e confirmar retorno 200.
-5. Remover IPs antigos da allowlist somente após confirmar que a Efí não os usa mais.
-6. Se `X-Forwarded-For` for usado, confirmar que `TRUSTED_PROXY_IPS` inclui apenas proxies confiáveis (não permitir que clientes falsifiquem o IP).
+**Secrets covered:** JWT RSA private key, Efí credentials (client_id/secret), database password, Grafana password, `AUTH_ENCRYPTION_KEY`.
 
----
+**General Procedure:**
+1. Generate the new secret in the secrets manager (Vault / Secrets Manager / KMS).
+2. Update the environment reference used by the application (environment variable or secrets manager secret).
+3. Restart the application so it reads the new secret at startup (fail-closed if it cannot read).
+4. Validate login/authentication and PSP calls (Efí) after restart.
+5. Revoke the old secret after the grace period.
+6. Remove the old secret from the manager and from old backups, if applicable.
 
-### 3.6 Incidente de crédito fraudulento de PIX (VULN-001 / IDOR)
-
-**Objetivo:** conter e investigar créditos indevidos resultado de ausência de autorização objetual.
-
-**Sintomas:** saldo creditado sem pagamento correspondente; transações de origem pertencentes a outro usuário.
-
-**Procedimento:**
-1. Bloquear a conta de origem suspeita (`POST /accounts/{accountId}/block`) para evitar novas saídas.
-2. Identificar as transações afetadas no extrato (`GET /accounts/{accountId}/transactions`) e no log de auditoria (`audit_log`).
-3. Reverter o crédito indevido via lançamento de estorno manual, se possível; caso contrário, contatar a Efí Bank para estorno do PIX.
-4. Verificar se o `userId` propagado está correto nos serviços de transação (confirmação de que a correção de IDOR está ativa — VULN-001 já corrigido no código).
-5. Notificar a equipe de segurança e, se aplicável, o Banco Central conforme regulamento.
-6. Revisar logs de acesso para identificar o token JWT usado no incidente e revogá-lo (blacklist por jti no Redis).
+**JWT Key Rotation (dual-parser):**
+- The application supports dual parser (current + previous key) during the rotation window (ADR-013).
+- Generate a new RSA key pair, publish the public key in JWKS, keep the previous one valid for up to 24h.
+- After the window, remove the previous key.
 
 ---
 
-### 3.7 Indisponibilidade do Redis / lockout (VERIFY-003)
+### 3.4 JWT RSA Key Rotation (F05 / ADR-013)
 
-**Objetivo:** manter a segurança mesmo com o Redis fora do ar.
+**Objective:** Reduce blast radius of private key compromise.
 
-**Comportamento da aplicação:**
-- `TokenBlacklistService`: falha-encerrada (`auth.redis.fail-open=false`) — tokens revogados são rejeitados mesmo sem Redis.
-- `LockoutService`: falha-encerrada quando o Redis está indisponível (bloqueia tentativas); o lockout baseado em banco (`failed_login_attempts` / `locked_until`) continua funcionando.
-- Rate limiting: falha-encerrada por padrão.
-
-**Procedimento:**
-1. Confirmar a indisponibilidade: `redis-cli -h <redis> ping`.
-2. Tentar reiniciar o container/serviço Redis: `docker restart redis` (ou equivalente no provedor).
-3. Se não recuperar, provisionar um novo Redis e reconfigurar o endpoint.
-4. Monitorar login e lockout: usuários podem ficar temporariamente impossibilitados de autenticar (falha-encerrada) — esse comportamento é intencional (segurança > disponibilidade).
-5. Após restauração, verificar que o blacklist de JWT e o rate limiting estão operacionais.
+**Procedure:**
+1. Generate a new RSA key pair in the secrets manager (I03).
+2. Update `JWT_PRIVATE_KEY_PATH`/`JWT_PUBLIC_KEY_PATH` to point to the new pair.
+3. Restart the application. JWKS publishes the new public key; dual parser validates tokens signed with the old key during the overlap window.
+4. Monitor `auth.login.*` and JWT verification failures.
+5. After 24h (or per policy), remove the old key from the secrets manager.
+6. Interim: keep permissions `600` (`chmod 600 data/keys/jwt-private.der`) until full migration to KMS/Vault.
 
 ---
 
-### 3.8 Indisponibilidade de webhooks PIX/boleto (VULN-002)
+### 3.5 Webhook IP Allowlist Change (ADR-008)
 
-**Objetivo:** garantir que notificações de pagamento da Efí Bank sejam processadas após restauração.
+**Objective:** Update PIX/boleto webhook delivery IPs from Efí Bank without interrupting payments.
 
-**Procedimento:**
-1. Confirmar se o endpoint de webhook está recebendo tráfego (logs do `PixWebhookController`/`BoletoWebhookController`).
-2. Verificar se o IP de origem da Efí está na `WEBHOOK_EFI_IPS` e se o `TRUSTED_PROXY_IPS` está correto.
-3. Se o webhook estava bloqueado por IP, corrigir a allowlist e reiniciar a aplicação.
-4. Pagamentos que falharem são publicados no Transactional Outbox para retry — verificar `outbox_events` com status PENDING e reprocessar manualmente, se necessário.
-5. Validar que saldos foram creditados após o retry.
+**Procedure:**
+1. Obtain the new IP(s) from Efí Bank (PSP documentation or notification).
+2. Update the `WEBHOOK_EFI_IPS` variable (comma-separated list, CIDR support) in the secrets manager / environment.
+3. Restart the application so the `WebhookIpAllowlist` bean reloads the list.
+4. Validate: send a test webhook from the new IP and confirm 200 response.
+5. Remove old IPs from the allowlist only after confirming Efí no longer uses them.
+6. If `X-Forwarded-For` is used, confirm `TRUSTED_PROXY_IPS` includes only trusted proxies (do not allow clients to spoof IP).
 
 ---
 
-## 4. Verificações de saúde (health checks)
+### 3.6 Fraudulent PIX Credit Incident (VULN-001 / IDOR)
 
-Executar periodicamente ou após qualquer incidente:
+**Objective:** Contain and investigate undue credits resulting from lack of object-level authorization.
+
+**Symptoms:** Balance credited without corresponding payment; source transactions belonging to another user.
+
+**Procedure:**
+1. Block the suspicious source account (`POST /accounts/{accountId}/block`) to prevent further outflows.
+2. Identify affected transactions in the statement (`GET /accounts/{accountId}/transactions`) and in the audit log (`audit_log`).
+3. Reverse the undue credit via manual reversal entry, if possible; otherwise contact Efí Bank for PIX reversal.
+4. Verify that `userId` propagated is correct in transaction services (confirmation that IDOR fix is active — VULN-001 already corrected in code).
+5. Notify the security team and, if applicable, the Central Bank per regulation.
+6. Review access logs to identify the JWT token used in the incident and revoke it (jti blacklist in Redis).
+
+---
+
+### 3.7 Redis Unavailability / Lockout (VERIFY-003)
+
+**Objective:** Maintain security even when Redis is down.
+
+**Application behavior:**
+- `TokenBlacklistService`: fail-closed (`auth.redis.fail-open=false`) — revoked tokens are rejected even without Redis.
+- `LockoutService`: fail-closed when Redis is unavailable (blocks attempts); database-based lockout (`failed_login_attempts` / `locked_until`) continues working.
+- Rate limiting: fail-closed by default.
+
+**Procedure:**
+1. Confirm unavailability: `redis-cli -h <redis> ping`.
+2. Attempt to restart the container/Redis service: `docker restart redis` (or provider equivalent).
+3. If it does not recover, provision a new Redis and reconfigure the endpoint.
+4. Monitor login and lockout: users may be temporarily unable to authenticate (fail-closed) — this behavior is intentional (security > availability).
+5. After restoration, verify JWT blacklist and rate limiting are operational.
+
+---
+
+### 3.8 PIX/Boleto Webhook Unavailability (VULN-002)
+
+**Objective:** Ensure Efí Bank payment notifications are processed after restoration.
+
+**Procedure:**
+1. Confirm the webhook endpoint is receiving traffic (logs from `PixWebhookController`/`BoletoWebhookController`).
+2. Verify Efí's source IP is in `WEBHOOK_EFI_IPS` and `TRUSTED_PROXY_IPS` is correct.
+3. If webhook was blocked by IP, correct the allowlist and restart the application.
+4. Failed payments are published to the Transactional Outbox for retry — check `outbox_events` with PENDING status and reprocess manually if necessary.
+5. Verify balances were credited after retry.
+
+---
+
+## 4. Health Checks
+
+Run periodically or after any incident:
 
 ```bash
-# Saúde da aplicação
+# Application health
 curl -u $MANAGEMENT_USER:$MANAGEMENT_PASSWORD http://<app>:8085/actuator/health
 
-# Métricas Prometheus
+# Prometheus metrics
 curl -u $MANAGEMENT_USER:$MANAGEMENT_PASSWORD http://<app>:8085/actuator/prometheus | head -n 20
 
-# Banco
-pg_isready -h <db> -U <usuário>
+# Database
+pg_isready -h <db> -U <user>
 
 # Redis
 redis-cli -h <redis> ping
@@ -194,16 +194,15 @@ redis-cli -h <redis> ping
 
 ---
 
-## 5. Revisão e aprovação
+## 5. Review and Approval
 
-- Este runbook é revisado a cada trimestre e após qualquer incidente severo (P1/P2).
-- A aprovação da equipe de operações é um pré-requisito para o deploy em produção (checklist item 10 do `HANDOFF_PRODUCAO.md`).
-- Alterações neste documento devem ser feitas via pull request no repositório banking-mvp.
+- This runbook is reviewed every quarter and after any severe incident (P1/P2).
+- Operations team approval is a prerequisite for production deploy (checklist item 10).
+- Changes to this document must be made via pull request in the banking-mvp repository.
 
 ---
 
-## 6. Referências
+## 6. References
 
-- `docs/HANDOFF_PRODUCAO.md` — handoff de produção e checklist de execução
-- `TEST_EXECUTION_REPORT.md` — revisão de segurança, resultados de testes e gaps/flaws/fracassos consolidados (VULN-001 a VULN-004, VERIFY-001 a VERIFY-004, I01 a I06, O04, O06, F05)
-- README.md — ADR-001 a ADR-017 (decisões de arquitetura)
+- `TEST_EXECUTION_REPORT.md` — security review, test results, and consolidated gaps/flaws/weaknesses (VULN-001 to VULN-004, VERIFY-001 to VERIFY-004, I01 to I06, O04, O06, F05)
+- README.md — ADR-001 to ADR-017 (architecture decisions)
