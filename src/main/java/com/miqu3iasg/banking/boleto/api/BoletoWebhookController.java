@@ -5,6 +5,7 @@ import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.boleto.gateway.dto.EfiBoletoWebhookPayload;
 import com.miqu3iasg.banking.boleto.metrics.BoletoMetrics;
 import com.miqu3iasg.banking.boleto.service.BoletoService;
+import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,6 +34,7 @@ public class BoletoWebhookController {
     private final ObjectMapper objectMapper;
     private final AuthProperties authProperties;
     private final WebhookIpAllowlist webhookIpAllowlist;
+    private final WebhookClientIpResolver webhookClientIpResolver;
 
     /**
      * Registration probe endpoint.
@@ -59,7 +61,7 @@ public class BoletoWebhookController {
     })
     @PostMapping("/v1/boleto/webhook/payment")
     public ResponseEntity<Void> receiveWebhook(@RequestBody byte[] rawBody, HttpServletRequest request) {
-        String clientIp = resolveClientIp(request);
+        String clientIp = webhookClientIpResolver.resolveClientIp(request);
 
         if (!webhookIpAllowlist.isAllowed(clientIp)) {
             log.warn("Boleto webhook rejected: unexpected source IP={}", clientIp);
@@ -102,23 +104,5 @@ public class BoletoWebhookController {
         }
 
         return ResponseEntity.ok().build();
-    }
-
-    private String resolveClientIp (HttpServletRequest request) {
-        String remoteAddr = request.getRemoteAddr();
-        if (isTrustedProxy(remoteAddr)) {
-            String xForwardedFor = request.getHeader("X-Forwarded-For");
-            if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-                return xForwardedFor.split(",")[0].trim();
-            }
-        }
-        return remoteAddr;
-    }
-
-    private boolean isTrustedProxy (String ip) {
-        if (ip == null) {
-            return false;
-        }
-        return authProperties.getSecurity().getTrustedProxyIps().contains(ip);
     }
 }

@@ -5,6 +5,7 @@ import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiWebhookPayload;
 import com.miqu3iasg.banking.pix.metrics.PixMetrics;
 import com.miqu3iasg.banking.pix.service.PixService;
+import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import com.miqu3iasg.banking.shared.config.WebhookMtlsConfig;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -36,6 +39,7 @@ import static org.mockito.Mockito.*;
  * </ul>
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class PixWebhookControllerTest {
 
 	@Mock
@@ -59,6 +63,9 @@ class PixWebhookControllerTest {
 	@Mock
 	private WebhookIpAllowlist webhookIpAllowlist;
 
+	@Mock
+	private WebhookClientIpResolver webhookClientIpResolver;
+
 	@InjectMocks
 	private PixWebhookController controller;
 
@@ -79,6 +86,7 @@ class PixWebhookControllerTest {
 		when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
 		when(authProperties.getSecurity()).thenReturn(security);
 		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(UNTRUSTED_IP);
 		when(webhookIpAllowlist.isAllowed(UNTRUSTED_IP)).thenReturn(false);
 
 		ResponseEntity<Void> response = controller.receiveWebhook(new byte[0], request);
@@ -95,6 +103,7 @@ class PixWebhookControllerTest {
 		when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
 		when(authProperties.getSecurity()).thenReturn(security);
 		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(EFI_WEBHOOK_IP);
 		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);
 
 		var pixEvent = new EfiWebhookPayload.PixEvent(
@@ -123,6 +132,7 @@ class PixWebhookControllerTest {
 		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
 		when(authProperties.getSecurity()).thenReturn(security);
 		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(EFI_WEBHOOK_IP);
 		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);
 
 		var pixEvent = new EfiWebhookPayload.PixEvent(
@@ -149,6 +159,7 @@ class PixWebhookControllerTest {
 		when(request.getHeader("X-Forwarded-For")).thenReturn(null);
 		when(authProperties.getSecurity()).thenReturn(security);
 		when(security.getTrustedProxyIps()).thenReturn(java.util.List.of(TRUSTED_PROXY_IP));
+		when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(EFI_WEBHOOK_IP);
 		when(security.isWebhookSignatureRequired()).thenReturn(true);
 		when(security.getWebhookSignatureHeader()).thenReturn("X-Efi-Signature");
 		when(webhookIpAllowlist.isAllowed(EFI_WEBHOOK_IP)).thenReturn(true);

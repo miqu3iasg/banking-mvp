@@ -40,6 +40,7 @@ public class EfiWebClientConfig
 {
 
     public static final String TRUSTSTORE_PATH_PROPERTY = "EFI_TRUSTSTORE_PATH";
+    public static final String TRUSTSTORE_PASSWORD_PROPERTY = "EFI_TRUSTSTORE_PASSWORD";
 
     private final ObjectProvider<Builder> webClientBuilderProvider;
 
@@ -81,10 +82,7 @@ public class EfiWebClientConfig
             .keyManager(keyManagerFactory);
 
         var trustManagerFactory = buildTrustManagerFactory();
-        if (trustManagerFactory != null)
-        {
-            nettySslContextBuilder.trustManager(trustManagerFactory);
-        }
+        nettySslContextBuilder.trustManager(trustManagerFactory);
 
         var nettySslContext = nettySslContextBuilder.build();
 
@@ -137,7 +135,15 @@ public class EfiWebClientConfig
         String trustStorePath = System.getProperty(TRUSTSTORE_PATH_PROPERTY);
         if (trustStorePath == null || trustStorePath.isBlank())
         {
-            return null;
+            throw new IllegalStateException(
+                TRUSTSTORE_PATH_PROPERTY + " must be set to validate the Efí Bank server certificate (mTLS)");
+        }
+
+        String trustStorePassword = System.getProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+        if (trustStorePassword == null || trustStorePassword.isBlank())
+        {
+            throw new IllegalStateException(
+                TRUSTSTORE_PASSWORD_PROPERTY + " must be set to validate the Efí Bank server certificate (mTLS)");
         }
 
         Path trustStorePathObj = Path.of(trustStorePath);
@@ -147,7 +153,7 @@ public class EfiWebClientConfig
             KeyStore trustStore = KeyStore.getInstance("PKCS12");
             try (FileInputStream fis = new FileInputStream(trustStorePathObj.toFile()))
             {
-                trustStore.load(fis, "changeit".toCharArray());
+                trustStore.load(fis, trustStorePassword.toCharArray());
             }
 
             TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(
