@@ -88,7 +88,7 @@ Estes itens **impedem** deploy com dados reais. Não são resolvidos apenas com 
 
 | # | Item | Referência |
 |---|------|------------|
-| 10 | Criar runbook operacional (failover, rotação de chaves, incidente webhook, resposta a fraude) | I06 |
+| 10 | Criar runbook operacional (failover, rotação de chaves, incidente webhook, resposta a fraude) | docs/runbook.md (I06) |
 | 11 | Executar testes de carga em staging com k6 (cenários já criados) | L01 |
 | 12 | Validar backup e restore do PostgreSQL | I01 |
 
