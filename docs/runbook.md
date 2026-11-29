@@ -205,6 +205,5 @@ redis-cli -h <redis> ping
 ## 6. Referências
 
 - `docs/HANDOFF_PRODUCAO.md` — handoff de produção e checklist de execução
-- `docs/SECURITY_REVIEW.md` — revisão de segurança (VULN-001 a VULN-004, VERIFY-001 a VERIFY-004)
-- `docs/metrics.md` — SLOs e métricas de produção
+- `TEST_EXECUTION_REPORT.md` — revisão de segurança, resultados de testes e gaps/flaws/fracassos consolidados (VULN-001 a VULN-004, VERIFY-001 a VERIFY-004, I01 a I06, O04, O06, F05)
 - README.md — ADR-001 a ADR-017 (decisões de arquitetura)
