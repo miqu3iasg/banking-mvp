@@ -43,8 +43,9 @@ data/
 target/
 target_test-classes/
 
-### Documentation reports (not part of the codebase) ###
-docs/
+### Documentação do projeto (parte do código-base) ###
+# docs/ é mantido versionado: runbook.md, guias, ADRs, templates e visão geral.
+# Relatórios de execução de teste gerados ficam na raiz (TEST_EXECUTION_REPORT.md) e não são versionados.
 
 ### OpenSpec artifacts (change/spec management) ###
 openspec/

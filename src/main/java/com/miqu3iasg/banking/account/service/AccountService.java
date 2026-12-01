@@ -22,134 +22,147 @@ import java.util.UUID;
 
 @Slf4j
 @Service
-public class AccountService {
+public class AccountService
+{
 
-	/**
-	 * Maximum retry attempts for optimistic-lock conflicts.
-	 * Attempt 1 is the initial try; attempts 2–N are actual retries.
-	 */
-	private static final int LOCK_RETRY_MAX_ATTEMPTS = 3;
+    /**
+     * Maximum retry attempts for optimistic-lock conflicts.
+     * Attempt 1 is the initial try; attempts 2–N are actual retries.
+     */
+    private static final int LOCK_RETRY_MAX_ATTEMPTS = 3;
 
-	private final AccountRepository accountRepository;
-	private final AccountMetrics metrics;
-	private final DocumentValidator documentValidator;
-	private final AccountStateTransitions accountStateTransitions;
-	private final AccountNumberGenerator accountNumberGenerator;
-	private final RetryTemplate retryTemplate;
+    private final AccountRepository accountRepository;
+    private final AccountMetrics metrics;
+    private final DocumentValidator documentValidator;
+    private final AccountStateTransitions accountStateTransitions;
+    private final AccountNumberGenerator accountNumberGenerator;
+    private final RetryTemplate retryTemplate;
 
-	public AccountService (
-		AccountRepository accountRepository,
-		AccountMetrics metrics,
-		DocumentValidator documentValidator,
-		AccountStateTransitions accountStateTransitions,
-		AccountNumberGenerator accountNumberGenerator,
-		@Qualifier("accountLockRetryTemplate") RetryTemplate retryTemplate
-	) {
-		this.accountRepository = accountRepository;
-		this.metrics = metrics;
-		this.documentValidator = documentValidator;
-		this.accountStateTransitions = accountStateTransitions;
-		this.accountNumberGenerator = accountNumberGenerator;
-		this.retryTemplate = retryTemplate;
-	}
-
-
-	@Transactional(isolation = Isolation.READ_COMMITTED)
-	public AccountResponse openAccount (CreateAccountRequest request, UUID userId) {
-		return metrics.timeAccountOpening(request.type(), () -> {
-			documentValidator.validate(request.documentNumber());
-
-			log.info("Opening {} account for document ...{}", request.type(), request.documentNumber());
-
-			if (accountRepository.existsByDocumentNumber(request.documentNumber())) {
-				log.warn("Account opening rejected; document already registered [document={}]", request.documentNumber());
-				throw new AccountAlreadyExistsException(request.documentNumber());
-			}
-
-			Account saved = provisionAccount(request, userId);
-
-			log.info("Account opened [accountNumber={}, type={}, document=...{}]",
-				saved.getAccountNumber(),
-				saved.getType(),
-				request.documentNumber());
-
-			return AccountResponse.from(saved);
-		});
-	}
+    public AccountService (
+        AccountRepository accountRepository,
+        AccountMetrics metrics,
+        DocumentValidator documentValidator,
+        AccountStateTransitions accountStateTransitions,
+        AccountNumberGenerator accountNumberGenerator,
+        @Qualifier("accountLockRetryTemplate") RetryTemplate retryTemplate
+    )
+    {
+        this.accountRepository = accountRepository;
+        this.metrics = metrics;
+        this.documentValidator = documentValidator;
+        this.accountStateTransitions = accountStateTransitions;
+        this.accountNumberGenerator = accountNumberGenerator;
+        this.retryTemplate = retryTemplate;
+    }
 
 
-	private Account provisionAccount (CreateAccountRequest request, UUID userId) {
-		Account account = Account.open(
-			accountNumberGenerator.generate(),
-			request.type(),
-			request.holderName(),
-			request.documentNumber(),
-			request.email()
-		);
-		account.setCreatedBy(userId);
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AccountResponse openAccount (CreateAccountRequest request, UUID userId)
+    {
+        return metrics.timeAccountOpening(request.type(), () ->
+        {
+            documentValidator.validate(request.documentNumber());
 
-		try {
-			return accountRepository.save(account);
-		} catch (DataIntegrityViolationException ex) {
-			log.warn("Duplicate account detected at persistence layer [document=...{}]", request.documentNumber());
+            log.info("Opening {} account for document ...{}", request.type(), request.documentNumber());
 
-			throw new AccountAlreadyExistsException(request.documentNumber());
-		}
-	}
+            if (accountRepository.existsByDocumentNumber(request.documentNumber()))
+            {
+                log.warn("Account opening rejected; document already registered [document={}]", request.documentNumber());
+                throw new AccountAlreadyExistsException(request.documentNumber());
+            }
 
-	@Transactional(readOnly = true)
-	public AccountResponse findById (UUID accountId, UUID userId) {
-		return metrics.timeLookup(() ->
-			accountRepository.findById(accountId)
-				.filter(account -> account.getCreatedBy() != null && account.getCreatedBy().equals(userId))
-				.map(AccountResponse::from)
-				.orElseThrow(() -> {
-					metrics.recordError(AccountFaultCode.ACCOUNT_NOT_FOUND.getCode());
-					return new AccountNotFoundException(accountId);
-				})
-		);
-	}
+            Account saved = provisionAccount(request, userId);
 
-	public AccountResponse applyStatusAction (UUID id, UUID userId, AccountAction action) {
-		return metrics.timeStatusTransition(action.name(), () -> {
-			log.info("Applying action {} to account {} by user {}", action, id, userId);
+            log.info("Account opened [accountNumber={}, type={}, document=...{}]",
+                     saved.getAccountNumber(),
+                     saved.getType(),
+                     request.documentNumber());
 
-			Account account = accountRepository.findById(id)
-				.filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
-				.orElseThrow(() -> new AccountNotFoundException(id));
+            return AccountResponse.from(saved);
+        });
+    }
 
-			Account saved = retryTemplate.execute(
-				context -> {
-					context.setAttribute("action", action.name());
-					context.setAttribute("accountId", id.toString());
 
-					return accountStateTransitions.execute(id, action);
-				},
+    private Account provisionAccount (CreateAccountRequest request, UUID userId)
+    {
+        Account account = Account.open(
+                              accountNumberGenerator.generate(),
+                              request.type(),
+                              request.holderName(),
+                              request.documentNumber(),
+                              request.email()
+                          );
+        account.setCreatedBy(userId);
 
-				context -> {
-					Throwable lastThrowable = context.getLastThrowable();
+        try
+        {
+            return accountRepository.save(account);
+        }
+        catch (DataIntegrityViolationException ex)
+        {
+            log.warn("Duplicate account detected at persistence layer [document=...{}]", request.documentNumber());
 
-					log.error("Exhausted {} retry attempts for action {} on account {}",
-						LOCK_RETRY_MAX_ATTEMPTS,
-						action,
-						id,
-						lastThrowable);
+            throw new AccountAlreadyExistsException(request.documentNumber());
+        }
+    }
 
-					metrics.recordError(
-						lastThrowable instanceof BusinessException be
-							? be.getErrorCode()
-							: "lock_retry_exhausted"
-					);
+    @Transactional(readOnly = true)
+    public AccountResponse findById (UUID accountId, UUID userId)
+    {
+        return metrics.timeLookup(() ->
+                                  accountRepository.findById(accountId)
+                                  .filter(account -> account.getCreatedBy() != null && account.getCreatedBy().equals(userId))
+                                  .map(AccountResponse::from)
+                                  .orElseThrow(() ->
+        {
+            metrics.recordError(AccountFaultCode.ACCOUNT_NOT_FOUND.getCode());
+            return new AccountNotFoundException(accountId);
+        })
+                                 );
+    }
 
-					if (lastThrowable instanceof RuntimeException re) throw re;
+    public AccountResponse applyStatusAction (UUID id, UUID userId, AccountAction action)
+    {
+        return metrics.timeStatusTransition(action.name(), () ->
+        {
+            log.info("Applying action {} to account {} by user {}", action, id, userId);
 
-					throw new RuntimeException(lastThrowable);
-				},
+            Account account = accountRepository.findById(id)
+                                               .filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
+                                               .orElseThrow(() -> new AccountNotFoundException(id));
 
-				new AccountIdRetryState(id)
-			);
+            Account saved = retryTemplate.execute(
+            context -> {
+                context.setAttribute("action", action.name());
+                context.setAttribute("accountId", id.toString());
 
-			return AccountResponse.from(saved);
-		});
-	}
+                return accountStateTransitions.execute(id, action);
+            },
+
+            context -> {
+                Throwable lastThrowable = context.getLastThrowable();
+
+                log.error("Exhausted {} retry attempts for action {} on account {}",
+                          LOCK_RETRY_MAX_ATTEMPTS,
+                          action,
+                          id,
+                          lastThrowable);
+
+                metrics.recordError(
+                    lastThrowable instanceof BusinessException be
+                    ? be.getErrorCode()
+                    : "lock_retry_exhausted"
+                );
+
+                if (lastThrowable instanceof RuntimeException re) throw re;
+
+                throw new RuntimeException(lastThrowable);
+            },
+
+            new AccountIdRetryState(id)
+            );
+
+            return AccountResponse.from(saved);
+        });
+    }
 }
