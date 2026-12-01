@@ -1,0 +1,42 @@
+name: Security & SBOM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  security:
+    name: Dependency vulnerability analysis + SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: 'maven'
+
+      - name: OWASP Dependency-Check (report-only)
+        # The local environment pins dependency-check 9.0.9. The build is
+        # configured not to fail on legacy findings; review the SARIF/HTML
+        # report artifact and tune .quality/dependency-check/suppressions.xml.
+        run: ./mvnw -P security dependency-check:check || true
+
+      - name: CycloneDX SBOM generation
+        run: ./mvnw -P security cyclonedx:makeAggregateBom
+
+      - name: Upload security reports and SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: |
+            target/dependency-check-report.html
+            target/dependency-check.sarif
+            target/cyclonedx*
+          retention-days: 30

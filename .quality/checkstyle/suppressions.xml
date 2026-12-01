@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+
+<!--
+  Checkstyle suppressions for banking-mvp.
+  Add exclusions here with a comment justifying each, rather than disabling
+  rules wholesale. Entries are optional; the build references this file with
+  optional="true" so a missing file does not break validation.
+-->
+<suppressions>
+    <!-- Generated / non-maintained sources are excluded at the Spotless level;
+         add checkstyle-specific exclusions here if needed. -->
+</suppressions>

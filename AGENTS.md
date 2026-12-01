@@ -131,6 +131,32 @@ docker compose up -d
 
 # Docker
 docker build -t banking-mvp .
+
+# --- Code quality toolchain (report-only unless noted) ---
+# Compile with lint warnings
+./mvnw -q compile
+# Build + Checkstyle (report-only; produces target/checkstyle-result.xml)
+./mvnw verify -DskipTests
+# Auto-format sources with Google Java Format (modifies files)
+./mvnw spotless:apply
+# Verify formatting without modifying files
+./mvnw spotless:check
+# PMD static analysis (report-only)
+./mvnw pmd:check
+# SpotBugs + FindSecBugs bytecode analysis (report-only)
+./mvnw spotbugs:check
+# Generate API docs with DocLint (target/site/apidocs/)
+./mvnw javadoc:javadoc -Ddoclint=all
+# ArchUnit architectural validation
+./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+# JaCoCo coverage report
+./mvnw -P coverage verify -DskipTests
+# Full quality gate (fail-fast; opt-in, post-baseline)
+./mvnw -P quality verify
+# Dependency vulnerability scan
+./mvnw -P security dependency-check:check
+# CycloneDX SBOM
+./mvnw -P security cyclonedx:makeAggregateBom
 ```
 
 **Local infrastructure endpoints:**
