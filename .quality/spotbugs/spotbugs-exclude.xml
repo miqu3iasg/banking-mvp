@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.1.0"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="https://github.com/spotbugs/filter/3.1.0 https://raw.githubusercontent.com/spotbugs/spotbugs/3.1.0/spotbugs/src/main/resources/filter.xsd">
+
+  <!--
+    SpotBugs exclusions for banking-mvp.
+    Exclusions are narrow and justified; they do not silence whole categories.
+    Existing findings are reported by default (failOnError=false in the build);
+    this file only excludes classes where analysis is not meaningful.
+  -->
+
+  <!-- Configuration / infrastructure classes with reflection-heavy or
+       framework-invoked members (false positives for "unread"/"unwritten" fields). -->
+  <Match>
+    <Class name="~com\.miqu3iasg\.banking\..*\.config\..*"/>
+  </Match>
+
+  <!-- Generated DTOs / records where fields are set via frameworks. -->
+  <Match>
+    <Class name="~.*\.dto\..*"/>
+  </Match>
+
+  <!-- Test support and fixtures are not production analysis targets. -->
+  <Match>
+    <Class name="~.*\.fixture\..*"/>
+  </Match>
+  <Match>
+    <Class name="~.*\.support\..*"/>
+  </Match>
+
+</FindBugsFilter>

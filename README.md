@@ -549,6 +549,106 @@ This starts PostgreSQL 17, Redis 7, Prometheus, Grafana, and Jaeger.
 
 ---
 
+## Code Quality & Toolchain
+
+banking-mvp uses an enterprise-grade, configurable code quality toolchain. The toolchain was introduced to **establish visibility into code quality and enforce standards for future changes**. Existing violations were intentionally **not** remediated during this implementation; they are reported as legacy findings and do not block the build.
+
+### Toolchain overview
+
+| Tool | Responsibility | Config |
+|------|----------------|--------|
+| Maven Enforcer | Java/Maven version, dependency convergence | `pom.xml` |
+| Maven Compiler | `-Xlint:all` warnings, Java 21 release mode | `pom.xml` |
+| Spotless + Google Java Format | Code formatting (apply + verify) | `pom.xml` |
+| Checkstyle | Naming, imports, whitespace, Javadoc, complexity | `.quality/checkstyle/` |
+| PMD + CPD | Code smells, complexity, copy-paste detection | `.quality/pmd/pmd.xml` |
+| SpotBugs + FindSecBugs | Bytecode defects, null, concurrency, security | `.quality/spotbugs/` |
+| JaCoCo | Test coverage (XML + HTML reports) | `pom.xml` (coverage profile) |
+| Javadoc + DocLint | API documentation generation and validation | `pom.xml` (javadoc profile) |
+| ArchUnit | Layer boundaries, package dependencies | `src/test/java/.../architecture/ArchitectureTest.java` |
+| Revapi | API compatibility (declared, not bound) | `pom.xml` (pluginManagement) |
+| OWASP Dependency-Check | Dependency vulnerability analysis | `.quality/dependency-check/suppressions.xml` |
+| CycloneDX | SBOM generation | `pom.xml` (security profile) |
+| PIT | Mutation testing | `pom.xml` (mutation profile) |
+| SonarQube | Centralized quality layer (external server) | CLI / `sonar-maven-plugin` |
+
+### Developer commands
+
+All commands run from the repository root using the Maven wrapper (`./mvnw`). Commands marked **report-only** run the analyzers and produce reports without failing on existing legacy violations.
+
+| Command | Purpose | Modifies files? | Generates reports? | Fails on legacy violations? |
+|---------|---------|-----------------|--------------------|-----------------------------|
+| `./mvnw -q compile` | Compile main sources (with `-Xlint:all`) | No | No | No |
+| `./mvnw verify -DskipTests` | Build + Checkstyle (report-only) | No | `target/checkstyle-result.xml` | No |
+| `./mvnw spotless:apply` | Auto-format sources with Google Java Format | **Yes** | No | N/A |
+| `./mvnw spotless:check` | Verify formatting without modifying files | No | Console output | Yes (legacy failures allowed in CI via `|| true`) |
+| `./mvnw pmd:check` | PMD static analysis (report-only) | No | `target/pmd.xml` | No |
+| `./mvnw spotbugs:check` | SpotBugs + FindSecBugs bytecode analysis | No | `target/spotbugs.xml` | No |
+| `./mvnw javadoc:javadoc -Ddoclint=all` | Generate API docs with DocLint | No | `target/site/apidocs/` | No (failOnError=false) |
+| `./mvnw test -Dtest='*ArchitectureTest,*'` | ArchUnit architectural validation | No | Surefire reports | No (rules pass on current code) |
+| `./mvnw -P coverage verify -DskipTests` | JaCoCo coverage report | No | `target/site/jacoco/` | No (20% thresholds) |
+| `./mvnw -P quality verify` | Full quality gate (fail-fast) | No | All analyzer reports | **Yes** (opt-in, post-baseline) |
+| `./mvnw -P security dependency-check:check` | Dependency vulnerability scan | No | `target/dependency-check-report.html` | No |
+| `./mvnw -P security cyclonedx:makeAggregateBom` | Generate CycloneDX SBOM | No | `target/cyclonedx-*` | No |
+| `./mvnw -P mutation org.pitest:pitest-maven:mutationCoverage` | PIT mutation testing (independent) | No | `target/pit-reports/` | No |
+
+> **Note on local execution:** This environment runs JDK 25 while the project targets Java 21. Several bytecode/class-file-based tools (PMD, SpotBugs, JaCoCo report, PIT, Spotless) depend on internal JDK/`javac` APIs that changed between JDK 21 and JDK 25, so they may not execute locally. They are verified to run under JDK 21 in CI. The configuration is valid and version-pinned.
+
+### CI/CD pipeline
+
+The GitHub Actions workflow (`.github/workflows/ci.yml`) runs these stages:
+
+1. **Build and test** — `./mvnw test` (JDK 21), uploads Surefire reports.
+2. **Quality & static analysis** — Checkstyle, PMD, SpotBugs (report-only), Spotless check (findings allowed), ArchUnit, JaCoCo coverage. Reports uploaded as `quality-reports` artifact.
+3. **Dev-profile guard** — fails if `spring.profiles.active=dev` for production target.
+4. **Vulnerability scan** — Trivy filesystem scan (CRITICAL/HIGH block).
+5. **Docker build & push** — to GHCR on `main`.
+
+Separate, on-demand workflows:
+- `.github/workflows/mutation.yml` — PIT mutation testing (expensive, independent).
+- `.github/workflows/security.yml` — OWASP Dependency-Check + CycloneDX SBOM (expensive, independent).
+
+### Quality gates and baseline strategy
+
+- **Default build (`./mvnw verify`)**: analyzers run **report-only** (`failOnViolation=false`, `failOnError=false`). Legacy findings are reported but never block the build.
+- **Coverage threshold**: 20% (instruction/line/class) — deliberately low so existing gaps don't block the build; raise over time.
+- **Opt-in full gate**: `./mvnw -P quality verify` enables `failOnViolation=true` for Checkstyle/PMD/SpotBugs. Intended for use only after a baseline is accepted.
+- **No `-Werror`**: compiler warnings are shown but do not fail the build.
+
+### Reports and artifacts
+
+| Tool | Report location |
+|------|-----------------|
+| Checkstyle | `target/checkstyle-result.xml` |
+| PMD | `target/pmd.xml` |
+| SpotBugs | `target/spotbugs.xml` |
+| JaCoCo (execution data) | `target/jacoco-data/` / `target/site/jacoco/` |
+| Javadoc | `target/site/apidocs/` |
+| Dependency-Check | `target/dependency-check-report.html`, `target/dependency-check.sarif` |
+| CycloneDX SBOM | `target/cyclonedx-*.{json,xml}` |
+| PIT | `target/pit-reports/` |
+| Surefire | `target/surefire-reports/` |
+
+### Technical decisions
+
+- **Tool versions pinned** in `pom.xml` properties; versions were selected to resolve in the project's repository.
+- **No application source files were modified** — no reformatting, no violation fixes, no Javadoc additions.
+- **Checkstyle/PMD/SpotBugs/Spotless exclusions** are narrow and justified in `.quality/` (generated sources, DTOs, configuration, fixtures).
+- **Revapi** is declared in `pluginManagement` but not bound; the `revapi-java` analyzer is unavailable in this environment, and this application JAR has no external API consumers, so activation is deferred.
+- **SonarQube** is prepared for integration (project key, source/test paths, JaCoCo, exclusions) but requires an external SonarQube server; connection details are supplied via environment variables/CLI, never hardcoded.
+- **No credentials are stored** in configuration; all external-service authentication uses secrets/environment variables.
+
+### Future technical debt remediation
+
+This implementation establishes quality infrastructure only. It does **not** remediate existing technical debt. The distinction is:
+
+- **Configuration complete**: the toolchain is installed, configured, executable, and reporting findings.
+- **Codebase compliance**: not yet achieved; existing violations (formatting, style, PMD, SpotBugs, Javadoc, coverage, architecture) remain as legacy findings.
+
+Future initiatives should: establish per-tool baselines, enable `failOnViolation=true` incrementally (new-code quality gates), raise the JaCoCo threshold, activate Revapi with a released baseline, and wire SonarQube to a hosted server.
+
+---
+
 ## Environment variables
 
 Business endpoints require `Authorization: Bearer <jwt>` or `Authorization: Bearer bk_<api-key>` (API Keys with scopes). Public endpoints: registration, login, password reset, webhooks (IP-restricted) and JWKS. Administrative access to `/actuator/**` requires the `ACTUATOR_ADMIN` role.

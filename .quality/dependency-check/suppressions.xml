@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
+  <!--
+    OWASP Dependency-Check suppressions for banking-mvp.
+    Add entries here with a justification when a reported vulnerability is a
+    known false positive or is accepted as a risk. Never suppress critical
+    findings without a documented risk acceptance.
+  -->

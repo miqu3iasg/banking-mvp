@@ -17,6 +17,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: 'maven'
 
       - name: Build and test (regression suite)
         run: ./mvnw test
@@ -27,6 +28,52 @@ jobs:
         with:
           name: surefire-reports
           path: target/surefire-reports/
+
+  # Quality & static analysis: runs every configured analyzer report-only so
+  # existing legacy findings are surfaced without blocking the build. Reports
+  # are uploaded as artifacts for developer review. New-code enforcement is
+  # opt-in via the `quality` Maven profile once baselines are accepted.
+  quality:
+    name: Quality & static analysis
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: 'maven'
+
+      - name: Compile + Checkstyle (report-only)
+        run: ./mvnw verify -DskipTests
+
+      - name: "Static analysis: PMD + SpotBugs (report-only)"
+        run: ./mvnw pmd:check spotbugs:check
+
+      - name: "Formatting verification: Spotless (report-only, legacy findings allowed)"
+        run: ./mvnw spotless:check || true
+
+      - name: "Architectural validation: ArchUnit"
+        run: ./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+
+      - name: Coverage report (JaCoCo)
+        run: ./mvnw -P coverage verify -DskipTests
+
+      - name: Upload quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-reports
+          path: |
+            target/checkstyle-result.xml
+            target/pmd.xml
+            target/spotbugs.xml
+            target/site/jacoco/**
+            target/jacoco-report/**
+          retention-days: 30
 
   # CI dev-profile guard: fail the build when spring.profiles.active=dev is
   # detected for a production deploy target. The default profile is prod, but
