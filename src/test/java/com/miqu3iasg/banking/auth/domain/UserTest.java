@@ -1,12 +1,12 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class UserTest. */
 class UserTest {
 
     @Test
@@ -80,6 +80,7 @@ class UserTest {
     @Test
     void lock_setsLockedUntilTimestamp() {
         User user = new User();
+
         Instant lockedUntil = Instant.now().plusSeconds(3600);
 
         user.lock(lockedUntil);
@@ -102,16 +103,19 @@ class UserTest {
     @Test
     void builder_createsValidUser() {
         UUID id = UUID.randomUUID();
+
         String email = "test@example.com";
+
         String emailHash = "hash123";
 
-        User user = User.builder()
-                .id(id)
-                .email(email)
-                .emailHash(emailHash)
-                .status(AccountStatus.ACTIVE)
-                .emailVerified(true)
-                .build();
+        User user =
+                User.builder()
+                        .id(id)
+                        .email(email)
+                        .emailHash(emailHash)
+                        .status(AccountStatus.ACTIVE)
+                        .emailVerified(true)
+                        .build();
 
         assertEquals(id, user.getId());
         assertEquals(email, user.getEmail());

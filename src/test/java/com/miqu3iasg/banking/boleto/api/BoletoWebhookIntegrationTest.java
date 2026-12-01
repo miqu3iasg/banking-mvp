@@ -1,165 +1,182 @@
 package com.miqu3iasg.banking.boleto.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+
 import com.miqu3iasg.banking.account.domain.Account;
+import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.boleto.domain.Address;
 import com.miqu3iasg.banking.boleto.domain.Boleto;
 import com.miqu3iasg.banking.boleto.domain.BoletoStatus;
 import com.miqu3iasg.banking.boleto.gateway.BoletoGateway;
 import com.miqu3iasg.banking.boleto.repository.BoletoRepository;
-import com.miqu3iasg.banking.account.repository.AccountRepository;
+import com.miqu3iasg.banking.shared.idempotency.IdempotencyKeyRepository;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
-import com.miqu3iasg.banking.shared.idempotency.IdempotencyKeyRepository;
-import org.junit.jupiter.api.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.reactive.server.WebTestClient;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
-
+/** Class BoletoWebhookIntegrationTest. */
 class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
+    /** The Web Test Client. */
+    @LocalServerPort private int port;
 
-	@LocalServerPort
-	private int port;
+    private WebTestClient webTestClient;
 
-	private WebTestClient webTestClient;
+    /** The Account. */
+    @Autowired private BoletoRepository boletoRepository;
 
-	@Autowired
-	private BoletoRepository boletoRepository;
+    @Autowired private AccountRepository accountRepository;
 
-	@Autowired
-	private AccountRepository accountRepository;
+    @Autowired private TransactionRepository transactionRepository;
 
-	@Autowired
-	private TransactionRepository transactionRepository;
+    @Autowired private IdempotencyKeyRepository idempotencyKeyRepository;
 
-	@Autowired
-	private IdempotencyKeyRepository idempotencyKeyRepository;
+    @MockitoBean private BoletoGateway boletoGateway;
 
-	@MockitoBean
-	private BoletoGateway boletoGateway;
+    private UUID accountId;
 
-	private UUID accountId;
-	private Boleto boleto;
-	private final String VALID_IP = "34.193.116.226";
+    /** The Boleto. */
+    private Boleto boleto;
 
-	@BeforeEach
-	void setUp () {
-		webTestClient = WebTestClient.bindToServer()
-			.baseUrl("http://localhost:" + port)
-			.build();
+    /** The Valid Ip. */
+    private final String VALID_IP = "34.193.116.226";
 
-		transactionRepository.deleteAll();
-		boletoRepository.deleteAll();
-		accountRepository.deleteAll();
-		idempotencyKeyRepository.deleteAll();
+    @BeforeEach
+    void setUp() {
+        webTestClient = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
 
-		var accountResponse = openChecking(CPF_1);
-		this.accountId = accountResponse.id();
+        transactionRepository.deleteAll();
+        boletoRepository.deleteAll();
+        accountRepository.deleteAll();
+        idempotencyKeyRepository.deleteAll();
 
-		Boleto b = Boleto.issue(
-			accountId,
-			"John Doe",
-			"12345678900",
-			Address.of("Rua das Flores", "123", "Centro", "01234567", "São Paulo", "SP"),
-			new BigDecimal("100.00"),
-			java.time.LocalDate.now().plusDays(1),
-			"Test Boleto"
-		);
-		b.enrichWithProviderData(12345L, "barcode", "link", "pdf");
-		this.boleto = boletoRepository.save(b);
-	}
+        var accountResponse = openChecking(CPF_1);
+        this.accountId = accountResponse.id();
 
-	@Test
-	@DisplayName("processPayment_creditsAccount_whenProviderConfirmsPaid")
-	void processPaymentCreditsAccountWhenProviderConfirmsPaid () {
-		long chargeId = boleto.getProviderChargeId();
-		BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
+        Boleto b =
+                Boleto.issue(
+                        accountId,
+                        "John Doe",
+                        "12345678900",
+                        Address.of(
+                                "Rua das Flores", "123", "Centro", "01234567", "São Paulo", "SP"),
+                        new BigDecimal("100.00"),
+                        java.time.LocalDate.now().plusDays(1),
+                        "Test Boleto");
+        b.enrichWithProviderData(12345L, "barcode", "link", "pdf");
+        this.boleto = boletoRepository.save(b);
+    }
 
-		when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
+    @Test
+    @DisplayName("processPayment_creditsAccount_whenProviderConfirmsPaid")
+    void processPaymentCreditsAccountWhenProviderConfirmsPaid() {
+        long chargeId = boleto.getProviderChargeId();
+        BigDecimal balanceBefore =
+                accountRepository.findById(accountId).get().getBalance().amount();
 
-		String payload = String.format("{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
-			chargeId, Instant.now().toString());
+        when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
-		webTestClient
-			.post()
-			.uri("/v1/boleto/webhook/payment")
-			.header("X-Forwarded-For", VALID_IP)
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue(payload)
-			.exchange()
-			.expectStatus().isOk();
+        String payload =
+                String.format(
+                        "{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
+                        chargeId, Instant.now().toString());
 
-		Boleto updatedBoleto = boletoRepository.findById(boleto.getId()).get();
-		assertThat(updatedBoleto.getStatus()).isEqualTo(BoletoStatus.PAID);
+        webTestClient
+                .post()
+                .uri("/v1/boleto/webhook/payment")
+                .header("X-Forwarded-For", VALID_IP)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .exchange()
+                .expectStatus()
+                .isOk();
 
-		Account updatedAccount = accountRepository.findById(accountId).get();
-		assertThat(updatedAccount.getBalance().amount())
-			.isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
+        Boleto updatedBoleto = boletoRepository.findById(boleto.getId()).get();
+        assertThat(updatedBoleto.getStatus()).isEqualTo(BoletoStatus.PAID);
 
-		assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
-	}
+        Account updatedAccount = accountRepository.findById(accountId).get();
+        assertThat(updatedAccount.getBalance().amount())
+                .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
 
-	@Test
-	@DisplayName("processPayment_ignores_whenBoletoAlreadyPaid")
-	void processPaymentIgnoresWhenBoletoAlreadyPaid () {
-		boleto.markAsPaid(Instant.now());
-		boletoRepository.save(boleto);
+        assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+    }
 
-		BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
-		long chargeId = boleto.getProviderChargeId();
+    @Test
+    @DisplayName("processPayment_ignores_whenBoletoAlreadyPaid")
+    void processPaymentIgnoresWhenBoletoAlreadyPaid() {
+        boleto.markAsPaid(Instant.now());
+        boletoRepository.save(boleto);
 
-		String payload = String.format("{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
-			chargeId, Instant.now().toString());
+        BigDecimal balanceBefore =
+                accountRepository.findById(accountId).get().getBalance().amount();
+        long chargeId = boleto.getProviderChargeId();
 
-		webTestClient.post().uri("/v1/boleto/webhook/payment")
-			.header("X-Forwarded-For", VALID_IP)
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue(payload)
-			.exchange()
-			.expectStatus().isOk();
+        String payload =
+                String.format(
+                        "{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
+                        chargeId, Instant.now().toString());
 
-		Account updatedAccount = accountRepository.findById(accountId).get();
-		assertThat(updatedAccount.getBalance().amount()).isEqualByComparingTo(balanceBefore);
-		assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
-	}
+        webTestClient
+                .post()
+                .uri("/v1/boleto/webhook/payment")
+                .header("X-Forwarded-For", VALID_IP)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .exchange()
+                .expectStatus()
+                .isOk();
 
-	@Test
-	@DisplayName("processPayment_isIdempotent_whenSameWebhookReceivedTwice")
-	void processPaymentIsIdempotentWhenSameWebhookReceivedTwice () {
-		long chargeId = boleto.getProviderChargeId();
-		BigDecimal balanceBefore = accountRepository.findById(accountId).get().getBalance().amount();
+        Account updatedAccount = accountRepository.findById(accountId).get();
+        assertThat(updatedAccount.getBalance().amount()).isEqualByComparingTo(balanceBefore);
+        assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
+    }
 
-		when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
+    @Test
+    @DisplayName("processPayment_isIdempotent_whenSameWebhookReceivedTwice")
+    void processPaymentIsIdempotentWhenSameWebhookReceivedTwice() {
+        long chargeId = boleto.getProviderChargeId();
+        BigDecimal balanceBefore =
+                accountRepository.findById(accountId).get().getBalance().amount();
 
-		String payload = String.format("{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
-			chargeId, Instant.now().toString());
+        when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
-		webTestClient.post().uri("/v1/boleto/webhook/payment")
-			.header("X-Forwarded-For", VALID_IP)
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue(payload)
-			.exchange()
-			.expectStatus().isOk();
+        String payload =
+                String.format(
+                        "{\"providerChargeId\": %d, \"receivedAt\": \"%s\"}",
+                        chargeId, Instant.now().toString());
 
-		webTestClient.post().uri("/v1/boleto/webhook/payment")
-			.header("X-Forwarded-For", VALID_IP)
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue(payload)
-			.exchange()
-			.expectStatus().isOk();
+        webTestClient
+                .post()
+                .uri("/v1/boleto/webhook/payment")
+                .header("X-Forwarded-For", VALID_IP)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .exchange()
+                .expectStatus()
+                .isOk();
 
-		Account updatedAccount = accountRepository.findById(accountId).get();
-		assertThat(updatedAccount.getBalance().amount())
-			.isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
+        webTestClient
+                .post()
+                .uri("/v1/boleto/webhook/payment")
+                .header("X-Forwarded-For", VALID_IP)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .exchange()
+                .expectStatus()
+                .isOk();
 
-		assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
-	}
+        Account updatedAccount = accountRepository.findById(accountId).get();
+        assertThat(updatedAccount.getBalance().amount())
+                .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
+
+        assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+    }
 }

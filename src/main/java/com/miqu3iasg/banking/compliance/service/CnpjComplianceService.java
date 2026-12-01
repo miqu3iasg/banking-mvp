@@ -10,42 +10,69 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+/**
+ * Service for CNPJ compliance queries via BrasilAPI.
+ *
+ * <p>Validates a CNPJ document number, then queries the compliance gateway for company data.
+ * Results are cached in the {@code cnpj} cache.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CnpjComplianceService {
 
-	private static final String CNPJ_SANITIZE_REGEX = "[.\\-/]";
-	private static final int CNPJ_EXPECTED_LENGTH = 14;
+    /** The Cnpj Sanitize Regex. */
+    private static final String CNPJ_SANITIZE_REGEX = "[.\\-/]";
 
-	private final DocumentValidator documentValidator;
-	private final ComplianceGateway complianceGateway;
-	private final CnpjResponseMapper mapper;
+    /** The Cnpj Expected Length. */
+    private static final int CNPJ_EXPECTED_LENGTH = 14;
 
-	@Observed(name = "compliance.cnpj-query", contextualName = "CnpjComplianceService.query")
-	public CnpjResponse query (String cnpj) {
-		documentValidator.validate(cnpj);
+    /** The Document Validator. */
+    private final DocumentValidator documentValidator;
 
-		return fetchFromCacheOrGateway(sanitize(cnpj));
-	}
+    /** The Compliance Gateway. */
+    private final ComplianceGateway complianceGateway;
 
-	@Cacheable(value = "cnpj", key = "#sanitizedCnpj")
-	private CnpjResponse fetchFromCacheOrGateway (String sanitizedCnpj) {
-		if (sanitizedCnpj.length() != CNPJ_EXPECTED_LENGTH) {
-			throw new IllegalArgumentException(
-				"Sanitized CNPJ must have exactly %d digits, but got %d."
-					.formatted(CNPJ_EXPECTED_LENGTH, sanitizedCnpj.length())
-			);
-		}
+    /** The Mapper. */
+    private final CnpjResponseMapper mapper;
 
-		log.info("Querying BrasilAPI for CNPJ: {}", sanitizedCnpj);
+    /**
+     * Queries CNPJ compliance data.
+     *
+     * <p>Validates the CNPJ format, then fetches company data from the gateway (with caching).
+     *
+     * @param cnpj the CNPJ to query, never {@code null}
+     * @return a {@link CnpjResponse} with company data
+     */
+    @Observed(name = "compliance.cnpj-query", contextualName = "CnpjComplianceService.query")
+    public CnpjResponse query(String cnpj) {
+        documentValidator.validate(cnpj);
 
-		var raw = complianceGateway.fetchCnpj(sanitizedCnpj);
+        return fetchFromCacheOrGateway(sanitize(cnpj));
+    }
 
-		return mapper.toResponse(raw);
-	}
+    /**
+     * Fetches CNPJ data from cache or gateway.
+     *
+     * @param sanitizedCnpj the sanitized CNPJ (digits only), never {@code null}
+     * @return a {@link CnpjResponse} with company data
+     */
+    @Cacheable(value = "cnpj", key = "#sanitizedCnpj")
+    private CnpjResponse fetchFromCacheOrGateway(String sanitizedCnpj) {
+        if (sanitizedCnpj.length() != CNPJ_EXPECTED_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Sanitized CNPJ must have exactly %d digits, but got %d."
+                            .formatted(CNPJ_EXPECTED_LENGTH, sanitizedCnpj.length()));
+        }
 
-	private String sanitize (String cnpj) {
-		return cnpj.replaceAll(CNPJ_SANITIZE_REGEX, "");
-	}
+        log.info("Querying BrasilAPI for CNPJ: {}", sanitizedCnpj);
+
+        var raw = complianceGateway.fetchCnpj(sanitizedCnpj);
+
+        return mapper.toResponse(raw);
+    }
+
+    private String sanitize(String cnpj) {
+        return cnpj.replaceAll(CNPJ_SANITIZE_REGEX, "");
+    }
 }

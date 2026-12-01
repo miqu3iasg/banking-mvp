@@ -19,6 +19,14 @@ import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking.transaction.service.DepositService;
 import com.miqu3iasg.banking.transaction.service.TransferService;
 import com.miqu3iasg.banking.transaction.service.WithdrawalService;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
@@ -31,334 +39,397 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.math.BigDecimal;
-import java.time.Duration;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.IntStream;
-
 @Testcontainers
 @SpringBootTest(
-	classes = BankingMvpApplication.class,
-	webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
-)
+        classes = BankingMvpApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Class AbstractIntegrationTestSupport. */
 @ActiveProfiles("integration-test")
 public abstract class AbstractIntegrationTestSupport {
 
-	protected static final String CPF_1 = "529.982.247-25";
-	protected static final String CPF_2 = "111.444.777-35";
-	protected static final String CPF_3 = "222.333.444-05";
+    /** The Cpf 1. */
+    protected static final String CPF_1 = "529.982.247-25";
 
-	protected static final Duration IDEMPOTENCY_KEY_RETENTION = Duration.ofHours(24);
+    /** The Cpf 2. */
+    protected static final String CPF_2 = "111.444.777-35";
 
-	/**
-	 * Total threads spawned in standard concurrent scenarios.
-	 */
-	protected static final int CONCURRENT_THREADS = 12;
+    /** The Cpf 3. */
+    protected static final String CPF_3 = "222.333.444-05";
 
-	/**
-	 * Threads used in race-condition scenarios (lower to keep tests deterministic).
-	 */
-	protected static final int RACING_THREADS = 10;
+    /** The Idempotency Key Retention. */
+    protected static final Duration IDEMPOTENCY_KEY_RETENTION = Duration.ofHours(24);
 
-	/**
-	 * Maximum wall-clock seconds we wait for any single Future before failing the test.
-	 */
-	protected static final long FUTURE_TIMEOUT_SECONDS = 30;
+    /** Total threads spawned in standard concurrent scenarios. */
+    protected static final int CONCURRENT_THREADS = 12;
 
-	protected static final String BRL = "BRL";
+    /** Threads used in race-condition scenarios (lower to keep tests deterministic). */
+    protected static final int RACING_THREADS = 10;
 
-	/**
-	 * Test user ID used as {@code createdBy} for accounts created in tests.
-	 * Allows IDOR ownership checks to pass for the same test user.
-	 */
-	protected static final UUID TEST_USER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    /** Maximum wall-clock seconds we wait for any single Future before failing the test. */
+    protected static final long FUTURE_TIMEOUT_SECONDS = 30;
 
-	protected static final BigDecimal AMOUNT_SUB_CENT = new BigDecimal("0.0001");
-	protected static final BigDecimal AMOUNT_MIN = new BigDecimal("0.01");
-	protected static final BigDecimal AMOUNT_1_00 = new BigDecimal("1.00");
-	protected static final BigDecimal AMOUNT_100 = new BigDecimal("100.00");
-	protected static final BigDecimal AMOUNT_123_45 = new BigDecimal("123.45");
-	protected static final BigDecimal AMOUNT_200 = new BigDecimal("200.00");
-	protected static final BigDecimal AMOUNT_300 = new BigDecimal("300.00");
-	protected static final BigDecimal AMOUNT_500 = new BigDecimal("500.00");
-	protected static final BigDecimal AMOUNT_LARGE = new BigDecimal("999.9999");
+    /** The Brl. */
+    protected static final String BRL = "BRL";
 
-	protected static final BigDecimal STANDARD = AMOUNT_500;
+    /**
+     * Test user ID used as {@code createdBy} for accounts created in tests. Allows IDOR ownership
+     * checks to pass for the same test user.
+     */
+    protected static final UUID TEST_USER_ID =
+            UUID.fromString("11111111-1111-1111-1111-111111111111");
 
-	@Autowired
-	protected AccountService accountService;
-	@Autowired
-	protected AccountRepository accountRepository;
-	@Autowired
-	protected TransactionRepository transactionRepository;
-	@Autowired
-	protected IdempotencyKeyRepository idempotencyKeyRepository;
-	@Autowired
-	protected DepositService depositService;
-	@Autowired
-	protected WithdrawalService withdrawalService;
-	@Autowired
-	protected CacheManager cacheManager;
-	@Autowired
-	protected PixService pixService;
-	@Autowired
-	protected PixChargeRepository chargeRepository;
-	@Autowired
-	protected PixKeyRepository keyRepository;
-	@Autowired
-	protected TransferService transferService;
+    /** The Amount Sub Cent. */
+    protected static final BigDecimal AMOUNT_SUB_CENT = new BigDecimal("0.0001");
 
-	@Container
-	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-		.withDatabaseName("banking_test")
-		.withUsername("test")
-		.withPassword("test")
-		.withReuse(true)
-		.withStartupTimeout(java.time.Duration.ofMinutes(5));
+    /** The Amount Min. */
+    protected static final BigDecimal AMOUNT_MIN = new BigDecimal("0.01");
 
-	@Container
-	static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine")
-		.withExposedPorts(6379)
-		.withReuse(true)
-		.withStartupTimeout(java.time.Duration.ofMinutes(5));
+    /** The Amount 1 00. */
+    protected static final BigDecimal AMOUNT_1_00 = new BigDecimal("1.00");
 
-	@DynamicPropertySource
-	static void configureDataSource (DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-		registry.add("spring.datasource.username", POSTGRES::getUsername);
-		registry.add("spring.datasource.password", POSTGRES::getPassword);
-		registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-		registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
-		registry.add("spring.data.redis.host", REDIS::getHost);
-		registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+    /** The Amount 100. */
+    protected static final BigDecimal AMOUNT_100 = new BigDecimal("100.00");
 
-		// Disable outbox processor to prevent background noise during assertions
-		registry.add("outbox.processor.enabled", () -> "false");
-	}
+    /** The Amount 123 45. */
+    protected static final BigDecimal AMOUNT_123_45 = new BigDecimal("123.45");
 
-	protected static CreateAccountRequest checkingRequest (String document) {
-		return new CreateAccountRequest(
-			"John Doe",
-			document,
-			AccountType.CHECKING,
-			"holder@example.com"
-		);
-	}
+    /** The Amount 200. */
+    protected static final BigDecimal AMOUNT_200 = new BigDecimal("200.00");
 
-	protected static CreateAccountRequest savingsRequest (String document) {
-		return new CreateAccountRequest(
-			"Jane Doe",
-			document,
-			AccountType.SAVINGS,
-			"savings@example.com"
-		);
-	}
+    /** The Amount 300. */
+    protected static final BigDecimal AMOUNT_300 = new BigDecimal("300.00");
 
-	protected AccountResponse openChecking (String document) {
-		AccountResponse response = accountService.openAccount(checkingRequest(document), TEST_USER_ID);
-		// Set createdBy for IDOR ownership checks in tests
-		Account raw = accountRepository.findById(response.id()).orElseThrow();
-		raw.setCreatedBy(TEST_USER_ID);
-		accountRepository.save(raw);
-		return response;
-	}
+    /** The Amount 500. */
+    protected static final BigDecimal AMOUNT_500 = new BigDecimal("500.00");
 
-	protected AccountResponse openThenBlock (String document) {
-		AccountResponse account = openChecking(document);
-		return accountService.applyStatusAction(account.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
-	}
+    /** The Amount Large. */
+    protected static final BigDecimal AMOUNT_LARGE = new BigDecimal("999.9999");
 
-	protected AccountResponse openThenClose (String document) {
-		AccountResponse account = openChecking(document);
-		return accountService.applyStatusAction(account.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
-	}
+    /** The Amount 500. */
+    protected static final BigDecimal STANDARD = AMOUNT_500;
 
-	protected String generateCpf (int seed) {
-		int base = (seed + 1) * 13;
+    /** The Account Service. */
+    @Autowired protected AccountService accountService;
 
-		int[] digits = new int[11];
+    @Autowired protected AccountRepository accountRepository;
 
-		for (int i = 8; i >= 0; i--) {
-			digits[i] = base % 10;
-			base /= 10;
-		}
+    @Autowired protected TransactionRepository transactionRepository;
 
-		int sum = 0;
+    @Autowired protected IdempotencyKeyRepository idempotencyKeyRepository;
 
-		for (int i = 0; i < 9; i++) sum += digits[i] * (10 - i);
+    @Autowired protected DepositService depositService;
 
-		int remainder = sum % 11;
+    @Autowired protected WithdrawalService withdrawalService;
 
-		digits[9] = remainder < 2 ? 0 : 11 - remainder;
+    @Autowired protected CacheManager cacheManager;
 
-		sum = 0;
+    @Autowired protected PixService pixService;
 
-		for (int i = 0; i < 10; i++) sum += digits[i] * (11 - i);
+    @Autowired protected PixChargeRepository chargeRepository;
 
-		remainder = sum % 11;
+    @Autowired protected PixKeyRepository keyRepository;
 
-		digits[10] = remainder < 2 ? 0 : 11 - remainder;
+    @Autowired protected TransferService transferService;
 
-		return String.format("%d%d%d.%d%d%d.%d%d%d-%d%d",
-			digits[0], digits[1], digits[2],
-			digits[3], digits[4], digits[5],
-			digits[6], digits[7], digits[8],
-			digits[9], digits[10]);
-	}
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true)
+                    .withStartupTimeout(java.time.Duration.ofMinutes(5));
 
-	protected Account loadAccount (UUID accountId) {
-		return accountRepository.findById(accountId)
-			.orElseThrow(() -> new AssertionError(
-				"Expected account [" + accountId + "] to exist, but it was not found. " +
-					"Check setUp/tearDown ordering or transaction rollback config."));
-	}
+    @Container
+    static final GenericContainer<?> REDIS =
+            new GenericContainer<>("redis:7-alpine")
+                    .withExposedPorts(6379)
+                    .withReuse(true)
+                    .withStartupTimeout(java.time.Duration.ofMinutes(5));
 
-	protected BigDecimal loadBalance (UUID accountId) {
-		return loadAccount(accountId).getBalance().amount();
-	}
+    @DynamicPropertySource
+    static void configureDataSource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
 
-	protected BigDecimal balanceOf (UUID accountId) {
-		return loadBalance(accountId);
-	}
+        // Disable outbox processor to prevent background noise during assertions
+        registry.add("outbox.processor.enabled", () -> "false");
+    }
 
-	protected BigDecimal sumTransactionAmountsByType (UUID accountId, TransactionType type) {
-		return transactionRepository.findByAccountId(accountId).stream()
-			.filter(tx -> tx.getType() == type)
-			.map(tx -> tx.getAmount().amount())
-			.reduce(BigDecimal.ZERO, BigDecimal::add);
-	}
+    protected static CreateAccountRequest checkingRequest(String document) {
+        return new CreateAccountRequest(
+                "John Doe", document, AccountType.CHECKING, "holder@example.com");
+    }
 
-	protected Transaction requireTransaction (UUID id, String operationContext) {
-		return transactionRepository.findById(id)
-			.orElseThrow(() -> new AssertionError("Transaction row must exist after [" + operationContext + "] but was not found: id=" + id));
-	}
+    protected static CreateAccountRequest savingsRequest(String document) {
+        return new CreateAccountRequest(
+                "Jane Doe", document, AccountType.SAVINGS, "savings@example.com");
+    }
 
-	protected Transaction requireTransactionByKey (String key) {
-		return transactionRepository.findByIdempotencyKey(key)
-			.orElseThrow(() -> new AssertionError("findByIdempotencyKey returned empty; index or mapping may be broken: key=" + key));
-	}
+    protected AccountResponse openChecking(String document) {
+        AccountResponse response =
+                accountService.openAccount(checkingRequest(document), TEST_USER_ID);
+        // Set createdBy for IDOR ownership checks in tests
+        Account raw = accountRepository.findById(response.id()).orElseThrow();
+        raw.setCreatedBy(TEST_USER_ID);
+        accountRepository.save(raw);
+        return response;
+    }
 
-	protected IdempotencyKey requireIdempotencyRecord (String key, String operationContext) {
-		return idempotencyKeyRepository.findByKey(key)
-			.orElseThrow(() -> new AssertionError("Idempotency record must be persisted after a successful [" + operationContext + "]: key=" + key));
-	}
+    protected AccountResponse openThenBlock(String document) {
+        AccountResponse account = openChecking(document);
+        return accountService.applyStatusAction(
+                account.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+    }
 
-	protected void clearAllCaches () {
-		cacheManager.getCacheNames()
-			.stream()
-			.map(cacheManager::getCache)
-			.filter(Objects::nonNull)
-			.forEach(Cache::clear);
-	}
+    protected AccountResponse openThenClose(String document) {
+        AccountResponse account = openChecking(document);
+        return accountService.applyStatusAction(
+                account.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
+    }
 
-	protected ConcurrentTestResult runConcurrent (int threadCount, ConcurrentTask task)
-		throws InterruptedException, ExecutionException, TimeoutException {
+    protected String generateCpf(int seed) {
+        int base = (seed + 1) * 13;
 
-		CountDownLatch ready = new CountDownLatch(threadCount);
-		CountDownLatch start = new CountDownLatch(1);
-		AtomicInteger successes = new AtomicInteger();
-		CopyOnWriteArrayList<Throwable> failures = new CopyOnWriteArrayList<>();
+        int[] digits = new int[11];
 
-		try (ExecutorService pool = Executors.newFixedThreadPool(threadCount)) {
-			List<Future<Void>> futures = IntStream.range(0, threadCount)
-				.mapToObj(i -> pool.submit((Callable<Void>) () -> {
-					ready.countDown();
-					start.await(); // wait until all threads are ready to fire together
+        for (int i = 8; i >= 0; i--) {
+            digits[i] = base % 10;
+            base /= 10;
+        }
 
-					try {
-						task.execute(i);
-						successes.incrementAndGet();
-					} catch (Exception e) {
-						failures.add(e);
-					}
+        int sum = 0;
 
-					return null;
-				}))
-				.toList();
+        for (int i = 0; i < 9; i++) sum += digits[i] * (10 - i);
 
-			ready.await();
-			start.countDown();
+        int remainder = sum % 11;
 
-			for (Future<Void> f : futures) {
-				f.get(FUTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-			}
-		}
+        digits[9] = remainder < 2 ? 0 : 11 - remainder;
 
-		return new ConcurrentTestResult(successes.get(), List.copyOf(failures));
-	}
+        sum = 0;
 
-	@FunctionalInterface
-	protected interface ConcurrentTask {
-		void execute (int threadIndex) throws Exception;
-	}
+        for (int i = 0; i < 10; i++) sum += digits[i] * (11 - i);
 
-	protected record ConcurrentTestResult(int successes, List<Throwable> failures) { }
+        remainder = sum % 11;
 
-	/**
-	 * Like {@link #runConcurrent(int, ConcurrentTask)}, but also collects per-thread
-	 * latency (in ms), allowing p50/p95 calculation and performance SLO assertions
-	 * in concurrency tests.
-	 */
-	protected ConcurrentTimedResult runConcurrentTimed (int threadCount, ConcurrentTask task)
-		throws InterruptedException, ExecutionException, TimeoutException {
+        digits[10] = remainder < 2 ? 0 : 11 - remainder;
 
-		CountDownLatch ready = new CountDownLatch(threadCount);
-		CountDownLatch start = new CountDownLatch(1);
-		AtomicInteger successes = new AtomicInteger();
-		CopyOnWriteArrayList<Throwable> failures = new CopyOnWriteArrayList<>();
-		CopyOnWriteArrayList<Long> latencies = new CopyOnWriteArrayList<>();
+        return String.format(
+                "%d%d%d.%d%d%d.%d%d%d-%d%d",
+                digits[0],
+                digits[1],
+                digits[2],
+                digits[3],
+                digits[4],
+                digits[5],
+                digits[6],
+                digits[7],
+                digits[8],
+                digits[9],
+                digits[10]);
+    }
 
-		try (ExecutorService pool = Executors.newFixedThreadPool(threadCount)) {
-			List<Future<Void>> futures = IntStream.range(0, threadCount)
-				.mapToObj(i -> pool.submit((Callable<Void>) () -> {
-					ready.countDown();
-					start.await(); // wait until all threads are ready to fire together
+    protected Account loadAccount(UUID accountId) {
+        return accountRepository
+                .findById(accountId)
+                .orElseThrow(
+                        () ->
+                                new AssertionError(
+                                        "Expected account ["
+                                                + accountId
+                                                + "] to exist, but it was not found. "
+                                                + "Check setUp/tearDown ordering or transaction rollback config."));
+    }
 
-					long startNs = System.nanoTime();
-					try {
-						task.execute(i);
-						successes.incrementAndGet();
-					} catch (Exception e) {
-						failures.add(e);
-					}
-					long endNs = System.nanoTime();
-					latencies.add(TimeUnit.NANOSECONDS.toMillis(endNs - startNs));
+    protected BigDecimal loadBalance(UUID accountId) {
+        return loadAccount(accountId).getBalance().amount();
+    }
 
-					return null;
-				}))
-				.toList();
+    protected BigDecimal balanceOf(UUID accountId) {
+        return loadBalance(accountId);
+    }
 
-			ready.await();
-			start.countDown();
+    protected BigDecimal sumTransactionAmountsByType(UUID accountId, TransactionType type) {
+        return transactionRepository.findByAccountId(accountId).stream()
+                .filter(tx -> tx.getType() == type)
+                .map(tx -> tx.getAmount().amount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 
-			for (Future<Void> f : futures) {
-				f.get(FUTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-			}
-		}
+    protected Transaction requireTransaction(UUID id, String operationContext) {
+        return transactionRepository
+                .findById(id)
+                .orElseThrow(
+                        () ->
+                                new AssertionError(
+                                        "Transaction row must exist after ["
+                                                + operationContext
+                                                + "] but was not found: id="
+                                                + id));
+    }
 
-		return new ConcurrentTimedResult(successes.get(), List.copyOf(failures), List.copyOf(latencies));
-	}
+    protected Transaction requireTransactionByKey(String key) {
+        return transactionRepository
+                .findByIdempotencyKey(key)
+                .orElseThrow(
+                        () ->
+                                new AssertionError(
+                                        "findByIdempotencyKey returned empty; index or mapping may be broken: key="
+                                                + key));
+    }
 
-	/**
-	 * Calculates the closest percentile of a list of values, sorted internally.
-	 * p=50 returns the median; p=95 returns the value below which 95% of samples fall.
-	 */
-	protected static double percentile (List<Long> values, double p) {
-		if (values.isEmpty()) {
-			return 0;
-		}
-		var sorted = values.stream().sorted(Long::compareTo).toList();
-		int rank = (int) Math.ceil(p / 100.0 * sorted.size()) - 1;
-		rank = Math.max(0, Math.min(rank, sorted.size() - 1));
-		return sorted.get(rank);
-	}
+    protected IdempotencyKey requireIdempotencyRecord(String key, String operationContext) {
+        return idempotencyKeyRepository
+                .findByKey(key)
+                .orElseThrow(
+                        () ->
+                                new AssertionError(
+                                        "Idempotency record must be persisted after a successful ["
+                                                + operationContext
+                                                + "]: key="
+                                                + key));
+    }
 
-	/**
-	 * Concurrent test result with per-thread latencies in ms.
-	 */
-	protected record ConcurrentTimedResult(int successes, List<Throwable> failures, List<Long> latenciesMs) { }
+    protected void clearAllCaches() {
+        cacheManager.getCacheNames().stream()
+                .map(cacheManager::getCache)
+                .filter(Objects::nonNull)
+                .forEach(Cache::clear);
+    }
+
+    protected ConcurrentTestResult runConcurrent(int threadCount, ConcurrentTask task)
+            throws InterruptedException, ExecutionException, TimeoutException {
+
+        CountDownLatch ready = new CountDownLatch(threadCount);
+
+        CountDownLatch start = new CountDownLatch(1);
+
+        AtomicInteger successes = new AtomicInteger();
+        CopyOnWriteArrayList<Throwable> failures = new CopyOnWriteArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(threadCount)) {
+            List<Future<Void>> futures =
+                    IntStream.range(0, threadCount)
+                            .mapToObj(
+                                    i ->
+                                            pool.submit(
+                                                    (Callable<Void>)
+                                                            () -> {
+                                                                ready.countDown();
+                                                                start.await(); // wait until all
+                                                                // threads are
+                                                                // ready to fire
+                                                                // together
+
+                                                                try {
+                                                                    task.execute(i);
+                                                                    successes.incrementAndGet();
+                                                                } catch (Exception e) {
+                                                                    failures.add(e);
+                                                                }
+
+                                                                return null;
+                                                            }))
+                            .toList();
+
+            ready.await();
+            start.countDown();
+
+            for (Future<Void> f : futures) {
+                f.get(FUTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+        }
+
+        return new ConcurrentTestResult(successes.get(), List.copyOf(failures));
+    }
+
+    @FunctionalInterface
+    protected interface ConcurrentTask {
+        void execute(int threadIndex) throws Exception;
+    }
+
+    protected record ConcurrentTestResult(int successes, List<Throwable> failures) {}
+
+    /**
+     * Like {@link #runConcurrent(int, ConcurrentTask)}, but also collects per-thread latency (in
+     * ms), allowing p50/p95 calculation and performance SLO assertions in concurrency tests.
+     */
+    protected ConcurrentTimedResult runConcurrentTimed(int threadCount, ConcurrentTask task)
+            throws InterruptedException, ExecutionException, TimeoutException {
+
+        CountDownLatch ready = new CountDownLatch(threadCount);
+
+        CountDownLatch start = new CountDownLatch(1);
+
+        AtomicInteger successes = new AtomicInteger();
+        CopyOnWriteArrayList<Throwable> failures = new CopyOnWriteArrayList<>();
+        CopyOnWriteArrayList<Long> latencies = new CopyOnWriteArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(threadCount)) {
+            List<Future<Void>> futures =
+                    IntStream.range(0, threadCount)
+                            .mapToObj(
+                                    i ->
+                                            pool.submit(
+                                                    (Callable<Void>)
+                                                            () -> {
+                                                                ready.countDown();
+                                                                start.await(); // wait until all
+                                                                // threads are
+                                                                // ready to fire
+                                                                // together
+
+                                                                long startNs = System.nanoTime();
+                                                                try {
+                                                                    task.execute(i);
+                                                                    successes.incrementAndGet();
+                                                                } catch (Exception e) {
+                                                                    failures.add(e);
+                                                                }
+                                                                long endNs = System.nanoTime();
+                                                                latencies.add(
+                                                                        TimeUnit.NANOSECONDS
+                                                                                .toMillis(
+                                                                                        endNs
+                                                                                                - startNs));
+
+                                                                return null;
+                                                            }))
+                            .toList();
+
+            ready.await();
+            start.countDown();
+
+            for (Future<Void> f : futures) {
+                f.get(FUTURE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            }
+        }
+
+        return new ConcurrentTimedResult(
+                successes.get(), List.copyOf(failures), List.copyOf(latencies));
+    }
+
+    /**
+     * Calculates the closest percentile of a list of values, sorted internally. p=50 returns the
+     * median; p=95 returns the value below which 95% of samples fall.
+     */
+    protected static double percentile(List<Long> values, double p) {
+        if (values.isEmpty()) {
+            return 0;
+        }
+        var sorted = values.stream().sorted(Long::compareTo).toList();
+
+        int rank = (int) Math.ceil(p / 100.0 * sorted.size()) - 1;
+        rank = Math.max(0, Math.min(rank, sorted.size() - 1));
+        return sorted.get(rank);
+    }
+
+    /** Concurrent test result with per-thread latencies in ms. */
+    protected record ConcurrentTimedResult(
+            int successes, List<Throwable> failures, List<Long> latenciesMs) {}
 }

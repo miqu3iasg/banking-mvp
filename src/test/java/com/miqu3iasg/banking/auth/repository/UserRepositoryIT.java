@@ -1,10 +1,19 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.AccountStatus;
 import com.miqu3iasg.banking.auth.domain.Permission;
 import com.miqu3iasg.banking.auth.domain.Role;
 import com.miqu3iasg.banking.auth.domain.RoleEntity;
 import com.miqu3iasg.banking.auth.domain.User;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,27 +26,19 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.EnumSet;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class UserRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class UserRepositoryIT {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -49,11 +50,10 @@ class UserRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private UserRepository userRepository;
+    /** The User Repository. */
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private RoleRepository roleRepository;
+    @Autowired private RoleRepository roleRepository;
 
     @BeforeEach
     void setUp() {
@@ -66,6 +66,7 @@ class UserRepositoryIT {
     @Test
     void save_persistsUser() {
         String email = "user1_" + UUID.randomUUID() + "@example.com";
+
         User user = createUser(email, null);
 
         Optional<User> found = userRepository.findById(user.getId());
@@ -76,6 +77,7 @@ class UserRepositoryIT {
     @Test
     void findByEmailWithRoles_returnsUserWithRoles() {
         RoleEntity role = roleRepository.findByName(Role.ROLE_USER).get();
+
         String email = "user2_" + UUID.randomUUID() + "@example.com";
         createUser(email, role);
 
@@ -88,7 +90,9 @@ class UserRepositoryIT {
     @Test
     void findByIdWithRoles_returnsUserWithRoles() {
         RoleEntity role = roleRepository.findByName(Role.ROLE_USER).get();
+
         String email = "user3_" + UUID.randomUUID() + "@example.com";
+
         User user = createUser(email, role);
 
         Optional<User> found = userRepository.findByIdWithRoles(user.getId());
@@ -118,6 +122,7 @@ class UserRepositoryIT {
     @Transactional
     void updateLastLoginAt_updatesTimestamp() {
         String email = "user5_" + UUID.randomUUID() + "@example.com";
+
         User user = createUser(email, null);
 
         Instant now = Instant.now();
@@ -146,23 +151,25 @@ class UserRepositoryIT {
     }
 
     private RoleEntity createAndSaveRole(Role roleName) {
-        RoleEntity role = RoleEntity.builder()
-                .name(roleName)
-                .description("Test role")
-                .permissions(EnumSet.of(Permission.ACCOUNT_READ))
-                .mfaRequired(false)
-                .build();
+        RoleEntity role =
+                RoleEntity.builder()
+                        .name(roleName)
+                        .description("Test role")
+                        .permissions(EnumSet.of(Permission.ACCOUNT_READ))
+                        .mfaRequired(false)
+                        .build();
         return roleRepository.save(role);
     }
 
     private User createUser(String email, RoleEntity role) {
-        User user = User.builder()
-                .email(email)
-                .emailHash(computeHash(email))
-                .passwordHash("bcrypt_hash")
-                .status(AccountStatus.ACTIVE)
-                .emailVerified(true)
-                .build();
+        User user =
+                User.builder()
+                        .email(email)
+                        .emailHash(computeHash(email))
+                        .passwordHash("bcrypt_hash")
+                        .status(AccountStatus.ACTIVE)
+                        .emailVerified(true)
+                        .build();
         if (role != null) {
             user.getRoles().add(role);
         }

@@ -1,15 +1,14 @@
 package com.miqu3iasg.banking.auth.config;
 
+import jakarta.validation.constraints.*;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
-import jakarta.validation.constraints.*;
-
-import java.util.List;
-
+/** Class AuthProperties. */
 @Getter
 @Setter
 @Component
@@ -17,235 +16,266 @@ import java.util.List;
 @ConfigurationProperties(prefix = "auth")
 public class AuthProperties {
 
-	private Jwt jwt = new Jwt();
-	private Password password = new Password();
-	private Lockout lockout = new Lockout();
-	private RateLimit rateLimit = new RateLimit();
-	private Session session = new Session();
-	private Mfa mfa = new Mfa();
-	private Redis redis = new Redis();
-	private Email email = new Email();
-	private Cors cors = new Cors();
-	private Security security = new Security();
+    /** The Jwt. */
+    private Jwt jwt = new Jwt();
 
-	public Jwt getJwt () {
-		return jwt;
-	}
+    /** The Password. */
+    private Password password = new Password();
 
-	public Password getPassword () {
-		return password;
-	}
+    /** The Lockout. */
+    private Lockout lockout = new Lockout();
 
-	public Lockout getLockout () {
-		return lockout;
-	}
+    /** The Rate Limit. */
+    private RateLimit rateLimit = new RateLimit();
 
-	public RateLimit getRateLimit () {
-		return rateLimit;
-	}
+    /** The Session. */
+    private Session session = new Session();
 
-	public Session getSession () {
-		return session;
-	}
+    /** The Mfa. */
+    private Mfa mfa = new Mfa();
 
-	public Mfa getMfa () {
-		return mfa;
-	}
+    /** The Redis. */
+    private Redis redis = new Redis();
 
-	public Redis getRedis () {
-		return redis;
-	}
+    /** The Email. */
+    private Email email = new Email();
 
-	public Email getEmail () {
-		return email;
-	}
+    /** The Cors. */
+    private Cors cors = new Cors();
 
-	public Cors getCors () {
-		return cors;
-	}
+    /** The Security. */
+    private Security security = new Security();
 
-	public Security getSecurity () {
-		return security;
-	}
+    public Jwt getJwt() {
+        return jwt;
+    }
 
-	@Getter
-	@Setter
-	public static class Jwt {
-		@Min(300)
-		@Max(86400)
-		private int accessTokenExpirySeconds = 900;
+    public Password getPassword() {
+        return password;
+    }
 
-		@Min(3600)
-		@Max(604800)
-		private int refreshTokenExpirySeconds = 604800;
+    public Lockout getLockout() {
+        return lockout;
+    }
 
-		@Min(2048)
-		private int keySize = 4096;
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
 
-		private String publicKeyPath;
-		private String privateKeyPath;
-		private String issuer = "banking-mvp";
-		private String audience = "banking-mvp-api";
-	}
+    public Session getSession() {
+        return session;
+    }
 
-	@Getter
-	@Setter
-	public static class Password {
-		@Min(8)
-		@Max(128)
-		private int minLength = 12;
+    public Mfa getMfa() {
+        return mfa;
+    }
 
-		@Min(1)
-		@Max(10)
-		private int historyCount = 10;
+    public Redis getRedis() {
+        return redis;
+    }
 
-		@Min(86400)
-		@Max(7776000)
-		private int expiryDays = 90;
+    public Email getEmail() {
+        return email;
+    }
 
-		private boolean requireUppercase = true;
-		private boolean requireLowercase = true;
-		private boolean requireDigit = true;
-		private boolean requireSpecial = true;
+    public Cors getCors() {
+        return cors;
+    }
 
-		@Min(1)
-		@Max(3)
-		private int minSpecialChars = 1;
+    public Security getSecurity() {
+        return security;
+    }
 
-		private boolean checkHaveIBeenPwned = false;
+    @Getter
+    @Setter
+    public static class Jwt {
+        @Min(300)
+        @Max(86400)
+        private int accessTokenExpirySeconds = 900;
 
-		private boolean hibpFailClosed = true;
-	}
+        @Min(3600)
+        @Max(604800)
+        private int refreshTokenExpirySeconds = 604800;
 
-	@Getter
-	@Setter
-	public static class Lockout {
-		@Min(3)
-		@Max(10)
-		private int maxFailedAttempts = 5;
+        @Min(2048)
+        private int keySize = 4096;
 
-		@Min(60)
-		@Max(86400)
-		private long initialLockoutSeconds = 300;
+        private String publicKeyPath;
 
-		@Min(60)
-		@Max(604800)
-		private long maxLockoutSeconds = 86400;
+        private String privateKeyPath;
 
-		private double lockoutMultiplier = 2.0;
-	}
+        private String issuer = "banking-mvp";
 
-	@Getter
-	@Setter
-	public static class RateLimit {
-		@Min(10)
-		@Max(10000)
-		private int requestsPerMinute = 100;
+        private String audience = "banking-mvp-api";
+    }
 
-		@Min(10)
-		@Max(1000)
-		private int loginRequestsPerMinute = 10;
+    @Getter
+    @Setter
+    public static class Password {
+        @Min(8)
+        @Max(128)
+        private int minLength = 12;
 
-		@Min(5)
-		@Max(100)
-		private int passwordResetPerHour = 5;
-	}
+        @Min(1)
+        @Max(10)
+        private int historyCount = 10;
 
-	@Getter
-	@Setter
-	public static class Session {
-		@Min(1)
-		@Max(10)
-		private int maxConcurrentSessions = 5;
+        @Min(86400)
+        @Max(7776000)
+        private int expiryDays = 90;
 
-		@Min(300)
-		@Max(86400)
-		private int idleTimeoutSeconds = 1800;
-	}
+        private boolean requireUppercase = true;
 
-	@Getter
-	@Setter
-	public static class Mfa {
-		@Min(30)
-		@Max(300)
-		private int totpWindowSeconds = 30;
+        private boolean requireLowercase = true;
 
-		@Min(1)
-		@Max(3)
-		private int totpTolerance = 1;
+        private boolean requireDigit = true;
 
-		@Min(6)
-		@Max(16)
-		private int backupCodeCount = 8;
+        private boolean requireSpecial = true;
 
-		@Min(8)
-		@Max(16)
-		private int backupCodeLength = 10;
+        @Min(1)
+        @Max(3)
+        private int minSpecialChars = 1;
 
-		private String issuer = "BankingMVP";
-	}
+        private boolean checkHaveIBeenPwned = false;
 
-	@Getter
-	@Setter
-	public static class Redis {
-		@Min(1)
-		@Max(10)
-		private int timeoutSeconds = 2;
+        private boolean hibpFailClosed = true;
+    }
 
-		private boolean failOpen = false;
-	}
+    @Getter
+    @Setter
+    public static class Lockout {
+        @Min(3)
+        @Max(10)
+        private int maxFailedAttempts = 5;
 
-	@Getter
-	@Setter
-	public static class Email {
-		private boolean enabled = true;
-		private int resendCooldownMinutes = 5;
-		@Min(1)
-		@Max(24)
-		private int maxResendAttempts = 3;
-	}
+        @Min(60)
+        @Max(86400)
+        private long initialLockoutSeconds = 300;
 
-	@Getter
-	@Setter
-	public static class Cors {
-		/**
-		 * Allowed CORS origins for production.
-		 *
-		 * <p><b>Production constraint:</b> {@code allowed-origins} must not combine wildcard patterns
-		 * (e.g. {@code *} or {@code *.example.com}) with {@code allowCredentials=true}.
-		 * When credentials are enabled, each origin must be explicitly listed. A wildcard origin
-		 * with credentials is rejected by browsers and is a security risk.
-		 */
-		private List<String> allowedOrigins = List.of("http://localhost:3000", "http://localhost:8080");
-	}
+        @Min(60)
+        @Max(604800)
+        private long maxLockoutSeconds = 86400;
 
-	@Getter
-	@Setter
-	public static class Security {
-		/**
-		 * Trusted proxy IP addresses for {@code X-Forwarded-For} header validation.
-		 *
-		 * <p><b>Production requirement:</b> This list must contain the actual IP addresses of
-		 * reverse proxies/load balancers in front of the application. When empty (the default),
-		 * {@code request.getRemoteAddr()} is always used as the client IP, which is safe by default
-		 * but does not account for proxy forwarding. In production behind a proxy, list the proxy
-		 * IPs here so that {@code X-Forwarded-For} is honored only from trusted sources.
-		 */
-		private List<String> trustedProxyIps = List.of();
-		private List<String> publicPaths = List.of(
-			"/api/v1/auth/login",
-			"/api/v1/auth/register",
-			"/api/v1/auth/password/reset",
-			"/api/v1/auth/password/reset/confirm",
-			"/api/v1/public/**",
-			"/v1/boleto/webhook/**",
-			"/v1/pix/webhook/**",
-			"/actuator/health",
-			"/actuator/info",
-			"/swagger-ui/**",
-			"/v3/api-docs/**"
-		);
-		private boolean webhookSignatureRequired = false;
-		private String webhookSignatureHeader = "X-Efi-Signature";
-	}
+        private double lockoutMultiplier = 2.0;
+    }
+
+    @Getter
+    @Setter
+    public static class RateLimit {
+        @Min(10)
+        @Max(10000)
+        private int requestsPerMinute = 100;
+
+        @Min(10)
+        @Max(1000)
+        private int loginRequestsPerMinute = 10;
+
+        @Min(5)
+        @Max(100)
+        private int passwordResetPerHour = 5;
+    }
+
+    @Getter
+    @Setter
+    public static class Session {
+        @Min(1)
+        @Max(10)
+        private int maxConcurrentSessions = 5;
+
+        @Min(300)
+        @Max(86400)
+        private int idleTimeoutSeconds = 1800;
+    }
+
+    @Getter
+    @Setter
+    public static class Mfa {
+        @Min(30)
+        @Max(300)
+        private int totpWindowSeconds = 30;
+
+        @Min(1)
+        @Max(3)
+        private int totpTolerance = 1;
+
+        @Min(6)
+        @Max(16)
+        private int backupCodeCount = 8;
+
+        @Min(8)
+        @Max(16)
+        private int backupCodeLength = 10;
+
+        private String issuer = "BankingMVP";
+    }
+
+    @Getter
+    @Setter
+    public static class Redis {
+        @Min(1)
+        @Max(10)
+        private int timeoutSeconds = 2;
+
+        private boolean failOpen = false;
+    }
+
+    @Getter
+    @Setter
+    public static class Email {
+        private boolean enabled = true;
+
+        private int resendCooldownMinutes = 5;
+
+        @Min(1)
+        @Max(24)
+        private int maxResendAttempts = 3;
+    }
+
+    @Getter
+    @Setter
+    public static class Cors {
+        /**
+         * Allowed CORS origins for production.
+         *
+         * <p><b>Production constraint:</b> {@code allowed-origins} must not combine wildcard
+         * patterns (e.g. {@code *} or {@code *.example.com}) with {@code allowCredentials=true}.
+         * When credentials are enabled, each origin must be explicitly listed. A wildcard origin
+         * with credentials is rejected by browsers and is a security risk.
+         */
+        private List<String> allowedOrigins =
+                List.of("http://localhost:3000", "http://localhost:8080");
+    }
+
+    @Getter
+    @Setter
+    public static class Security {
+        /**
+         * Trusted proxy IP addresses for {@code X-Forwarded-For} header validation.
+         *
+         * <p><b>Production requirement:</b> This list must contain the actual IP addresses of
+         * reverse proxies/load balancers in front of the application. When empty (the default),
+         * {@code request.getRemoteAddr()} is always used as the client IP, which is safe by default
+         * but does not account for proxy forwarding. In production behind a proxy, list the proxy
+         * IPs here so that {@code X-Forwarded-For} is honored only from trusted sources.
+         */
+        private List<String> trustedProxyIps = List.of();
+
+        private List<String> publicPaths =
+                List.of(
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/password/reset",
+                        "/api/v1/auth/password/reset/confirm",
+                        "/api/v1/public/**",
+                        "/v1/boleto/webhook/**",
+                        "/v1/pix/webhook/**",
+                        "/actuator/health",
+                        "/actuator/info",
+                        "/swagger-ui/**",
+                        "/v3/api-docs/**");
+
+        private boolean webhookSignatureRequired = false;
+
+        private String webhookSignatureHeader = "X-Efi-Signature";
+    }
 }

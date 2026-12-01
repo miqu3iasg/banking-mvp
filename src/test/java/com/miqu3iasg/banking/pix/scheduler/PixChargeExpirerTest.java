@@ -1,15 +1,19 @@
 package com.miqu3iasg.banking.pix.scheduler;
 
+import static org.mockito.Mockito.*;
+
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.mockito.Mockito.*;
-
+/** Class PixChargeExpirerTest. */
 class PixChargeExpirerTest {
 
+    /** The Charge Repository. */
     private PixChargeRepository chargeRepository;
+
+    /** The Expirer. */
     private PixChargeExpirer expirer;
 
     @BeforeEach

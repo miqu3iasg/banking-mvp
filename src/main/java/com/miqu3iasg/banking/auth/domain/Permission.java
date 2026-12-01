@@ -1,5 +1,6 @@
 package com.miqu3iasg.banking.auth.domain;
 
+/** Enum Permission. */
 public enum Permission {
     USER_READ,
     USER_WRITE,

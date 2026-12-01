@@ -1,12 +1,6 @@
 package com.miqu3iasg.banking.auth.security;
 
 import jakarta.annotation.PostConstruct;
-import lombok.Getter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,167 +11,199 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Set;
+import lombok.Getter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
+/** Class JwtKeyProvider. */
 @Component
 public class JwtKeyProvider {
 
-	private static final Logger log = LoggerFactory.getLogger(JwtKeyProvider.class);
+    /** The Log. */
+    private static final Logger log = LoggerFactory.getLogger(JwtKeyProvider.class);
 
-	private static final String KEY_ALGORITHM = "RSA";
-	private static final String SIGNATURE_ALGORITHM = "SHA256withRSA";
+    /** The Key Algorithm. */
+    private static final String KEY_ALGORITHM = "RSA";
 
-	@Value("${auth.jwt.public-key-path:}")
-	private String publicKeyPath;
+    /** The Signature Algorithm. */
+    private static final String SIGNATURE_ALGORITHM = "SHA256withRSA";
 
-	@Value("${auth.jwt.private-key-path:}")
-	private String privateKeyPath;
+    /** The Public Key Path. */
+    @Value("${auth.jwt.public-key-path:}")
+    private String publicKeyPath;
 
-	@Value("${auth.jwt.key-size:4096}")
-	private int keySize;
+    /** The Private Key Path. */
+    @Value("${auth.jwt.private-key-path:}")
+    private String privateKeyPath;
 
-	@Getter
-	private PrivateKey privateKey;
-	@Getter
-	private PublicKey publicKey;
-	@Getter
-	private KeyPair currentKeyPair;
-	@Getter
-	private KeyPair previousKeyPair;
-	private long keyRotationTimestamp;
+    /** The Key Size. */
+    @Value("${auth.jwt.key-size:4096}")
+    private int keySize;
 
-	@PostConstruct
-	public void init () {
-		try {
-			if (!publicKeyPath.isEmpty() && !privateKeyPath.isEmpty()) {
-				loadKeysFromFiles();
-				correctKeyFilePermissions();
-			} else {
-				if (isProductionProfile()) {
-					throw new IllegalStateException("JWT key paths must be configured in production. Use Vault or KMS.");
-				}
-				generateKeys();
-			}
-			log.info("JWT key provider initialized successfully");
-		} catch (Exception e) {
-			log.error("Failed to initialize JWT key provider", e);
-			throw new IllegalStateException("Failed to initialize JWT key provider", e);
-		}
-	}
+    /** The Key Rotation Timestamp. */
+    @Getter private PrivateKey privateKey;
 
-	private boolean isProductionProfile () {
-		String activeProfiles = System.getenv("SPRING_PROFILES_ACTIVE");
-		return activeProfiles != null && (activeProfiles.contains("prod") || activeProfiles.contains("production"));
-	}
+    @Getter private PublicKey publicKey;
 
-	private void loadKeysFromFiles () throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
-		loadKeysFromFiles(publicKeyPath, privateKeyPath);
-	}
+    @Getter private KeyPair currentKeyPair;
 
-	private void loadKeysFromFiles (String pubPath, String privPath) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
-		byte[] publicKeyBytes = Files.readAllBytes(Path.of(pubPath));
-		byte[] privateKeyBytes = Files.readAllBytes(Path.of(privPath));
+    @Getter private KeyPair previousKeyPair;
 
-		X509EncodedKeySpec publicKeySpec = new X509EncodedKeySpec(publicKeyBytes);
-		PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(privateKeyBytes);
+    private long keyRotationTimestamp;
 
-		KeyFactory keyFactory = KeyFactory.getInstance(KEY_ALGORITHM);
-		this.publicKey = keyFactory.generatePublic(publicKeySpec);
-		this.privateKey = keyFactory.generatePrivate(privateKeySpec);
-		this.currentKeyPair = new KeyPair(publicKey, privateKey);
-	}
+    @PostConstruct
+    public void init() {
+        try {
+            if (!publicKeyPath.isEmpty() && !privateKeyPath.isEmpty()) {
+                loadKeysFromFiles();
+                correctKeyFilePermissions();
+            } else {
+                if (isProductionProfile()) {
+                    throw new IllegalStateException(
+                            "JWT key paths must be configured in production. Use Vault or KMS.");
+                }
+                generateKeys();
+            }
+            log.info("JWT key provider initialized successfully");
+        } catch (Exception e) {
+            log.error("Failed to initialize JWT key provider", e);
+            throw new IllegalStateException("Failed to initialize JWT key provider", e);
+        }
+    }
 
-	void generateKeys () throws NoSuchAlgorithmException, IOException {
-		Path keyDir = Path.of("data/keys");
-		Path pubKeyPath = keyDir.resolve("jwt-public.der");
-		Path privKeyPath = keyDir.resolve("jwt-private.der");
+    private boolean isProductionProfile() {
+        String activeProfiles = System.getenv("SPRING_PROFILES_ACTIVE");
+        return activeProfiles != null
+                && (activeProfiles.contains("prod") || activeProfiles.contains("production"));
+    }
 
-		if (Files.exists(pubKeyPath) && Files.exists(privKeyPath)) {
-			try {
-				loadKeysFromFiles(pubKeyPath.toString(), privKeyPath.toString());
-				log.info("Loaded persisted RSA key pair from data/keys");
-				return;
-			} catch (InvalidKeySpecException e) {
-				log.warn("Persisted key files are corrupted, generating new keys: {}", e.getMessage());
-			}
-		}
+    private void loadKeysFromFiles()
+            throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+        loadKeysFromFiles(publicKeyPath, privateKeyPath);
+    }
 
-		KeyPairGenerator keyGen = KeyPairGenerator.getInstance(KEY_ALGORITHM);
-		keyGen.initialize(keySize, new SecureRandom());
-		this.currentKeyPair = keyGen.generateKeyPair();
-		this.privateKey = currentKeyPair.getPrivate();
-		this.publicKey = currentKeyPair.getPublic();
+    private void loadKeysFromFiles(String pubPath, String privPath)
+            throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+        byte[] publicKeyBytes = Files.readAllBytes(Path.of(pubPath));
+        byte[] privateKeyBytes = Files.readAllBytes(Path.of(privPath));
 
-		Files.createDirectories(keyDir);
-		// Restrict permissions: owner read/write only for private key, owner read for public key
-		Files.write(pubKeyPath, publicKey.getEncoded());
-		Files.setPosixFilePermissions(pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
-		Files.write(privKeyPath, privateKey.getEncoded());
-		Files.setPosixFilePermissions(privKeyPath, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        X509EncodedKeySpec publicKeySpec = new X509EncodedKeySpec(publicKeyBytes);
 
-		log.warn("Generated new RSA key pair and persisted to data/keys. "
-			+ "For production, use Vault or KMS via auth.jwt.public-key-path / auth.jwt.private-key-path.");
-	}
+        PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(privateKeyBytes);
 
-	private void correctKeyFilePermissions() {
-		if (publicKeyPath != null && !publicKeyPath.isEmpty()) {
-			Path pubKeyPath = Path.of(publicKeyPath);
-			if (Files.exists(pubKeyPath)) {
-				try {
-					Files.setPosixFilePermissions(pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
-				} catch (IOException e) {
-					log.warn("Failed to set permissions on public key file: {}", pubKeyPath, e);
-				}
-			}
-		}
-		if (privateKeyPath != null && !privateKeyPath.isEmpty()) {
-			Path privKeyPath = Path.of(privateKeyPath);
-			if (Files.exists(privKeyPath)) {
-				try {
-					Files.setPosixFilePermissions(privKeyPath, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
-				} catch (IOException e) {
-					log.warn("Failed to set permissions on private key file: {}", privKeyPath, e);
-				}
-			}
-		}
-	}
+        KeyFactory keyFactory = KeyFactory.getInstance(KEY_ALGORITHM);
+        this.publicKey = keyFactory.generatePublic(publicKeySpec);
+        this.privateKey = keyFactory.generatePrivate(privateKeySpec);
+        this.currentKeyPair = new KeyPair(publicKey, privateKey);
+    }
 
-	public void rotateKeys () {
-		previousKeyPair = currentKeyPair;
-		try {
-			KeyPairGenerator keyGen = KeyPairGenerator.getInstance(KEY_ALGORITHM);
-			keyGen.initialize(keySize, new SecureRandom());
-			currentKeyPair = keyGen.generateKeyPair();
-			privateKey = currentKeyPair.getPrivate();
-			publicKey = currentKeyPair.getPublic();
-			keyRotationTimestamp = System.currentTimeMillis();
-			log.info("JWT keys rotated. Previous key will remain valid for overlap window.");
-		} catch (NoSuchAlgorithmException e) {
-			throw new RuntimeException("Failed to rotate keys", e);
-		}
-	}
+    void generateKeys() throws NoSuchAlgorithmException, IOException {
+        Path keyDir = Path.of("data/keys");
 
-	public boolean isKeyFromRotation (long tokenIssuedAt) {
-		if (previousKeyPair == null || keyRotationTimestamp == 0) {
-			return false;
-		}
-		return tokenIssuedAt < keyRotationTimestamp;
-	}
+        Path pubKeyPath = keyDir.resolve("jwt-public.der");
 
-	public PublicKey getKeyForToken (long issuedAt) {
-		if (isKeyFromRotation(issuedAt) && previousKeyPair != null) {
-			return previousKeyPair.getPublic();
-		}
-		return currentKeyPair.getPublic();
-	}
+        Path privKeyPath = keyDir.resolve("jwt-private.der");
 
-	public String getKeyId () {
-		try {
-			return Base64.getUrlEncoder().encodeToString(
-				MessageDigest.getInstance("SHA-256")
-					.digest(publicKey.getEncoded())
-			).substring(0, 16);
-		} catch (java.security.NoSuchAlgorithmException e) {
-			throw new RuntimeException("SHA-256 not available", e);
-		}
-	}
+        if (Files.exists(pubKeyPath) && Files.exists(privKeyPath)) {
+            try {
+                loadKeysFromFiles(pubKeyPath.toString(), privKeyPath.toString());
+                log.info("Loaded persisted RSA key pair from data/keys");
+                return;
+            } catch (InvalidKeySpecException e) {
+                log.warn(
+                        "Persisted key files are corrupted, generating new keys: {}",
+                        e.getMessage());
+            }
+        }
+
+        KeyPairGenerator keyGen = KeyPairGenerator.getInstance(KEY_ALGORITHM);
+        keyGen.initialize(keySize, new SecureRandom());
+        this.currentKeyPair = keyGen.generateKeyPair();
+        this.privateKey = currentKeyPair.getPrivate();
+        this.publicKey = currentKeyPair.getPublic();
+
+        Files.createDirectories(keyDir);
+        // Restrict permissions: owner read/write only for private key, owner read for public key
+        Files.write(pubKeyPath, publicKey.getEncoded());
+        Files.setPosixFilePermissions(pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
+        Files.write(privKeyPath, privateKey.getEncoded());
+        Files.setPosixFilePermissions(
+                privKeyPath,
+                Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+
+        log.warn(
+                "Generated new RSA key pair and persisted to data/keys. "
+                        + "For production, use Vault or KMS via auth.jwt.public-key-path / auth.jwt.private-key-path.");
+    }
+
+    private void correctKeyFilePermissions() {
+        if (publicKeyPath != null && !publicKeyPath.isEmpty()) {
+            Path pubKeyPath = Path.of(publicKeyPath);
+            if (Files.exists(pubKeyPath)) {
+                try {
+                    Files.setPosixFilePermissions(
+                            pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
+                } catch (IOException e) {
+                    log.warn("Failed to set permissions on public key file: {}", pubKeyPath, e);
+                }
+            }
+        }
+        if (privateKeyPath != null && !privateKeyPath.isEmpty()) {
+            Path privKeyPath = Path.of(privateKeyPath);
+            if (Files.exists(privKeyPath)) {
+                try {
+                    Files.setPosixFilePermissions(
+                            privKeyPath,
+                            Set.of(
+                                    PosixFilePermission.OWNER_READ,
+                                    PosixFilePermission.OWNER_WRITE));
+                } catch (IOException e) {
+                    log.warn("Failed to set permissions on private key file: {}", privKeyPath, e);
+                }
+            }
+        }
+    }
+
+    public void rotateKeys() {
+        previousKeyPair = currentKeyPair;
+        try {
+            KeyPairGenerator keyGen = KeyPairGenerator.getInstance(KEY_ALGORITHM);
+            keyGen.initialize(keySize, new SecureRandom());
+            currentKeyPair = keyGen.generateKeyPair();
+            privateKey = currentKeyPair.getPrivate();
+
+            publicKey = currentKeyPair.getPublic();
+            keyRotationTimestamp = System.currentTimeMillis();
+            log.info("JWT keys rotated. Previous key will remain valid for overlap window.");
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("Failed to rotate keys", e);
+        }
+    }
+
+    public boolean isKeyFromRotation(long tokenIssuedAt) {
+        if (previousKeyPair == null || keyRotationTimestamp == 0) {
+            return false;
+        }
+        return tokenIssuedAt < keyRotationTimestamp;
+    }
+
+    public PublicKey getKeyForToken(long issuedAt) {
+        if (isKeyFromRotation(issuedAt) && previousKeyPair != null) {
+            return previousKeyPair.getPublic();
+        }
+        return currentKeyPair.getPublic();
+    }
+
+    public String getKeyId() {
+        try {
+            return Base64.getUrlEncoder()
+                    .encodeToString(
+                            MessageDigest.getInstance("SHA-256").digest(publicKey.getEncoded()))
+                    .substring(0, 16);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-256 not available", e);
+        }
+    }
 }

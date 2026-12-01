@@ -1,22 +1,23 @@
 package com.miqu3iasg.banking.auth.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.auth.exception.PasswordException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.reactive.function.client.WebClient;
 
-import java.util.Set;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.assertThatNoException;
-import static org.mockito.Mockito.mock;
-
+/** Class PasswordServiceTest. */
 class PasswordServiceTest {
 
+    /** The Password Service. */
     private PasswordService passwordService;
 
     @BeforeEach
@@ -34,6 +35,7 @@ class PasswordServiceTest {
         authProps.setPassword(passwordProps);
 
         MeterRegistry meterRegistry = new SimpleMeterRegistry();
+
         WebClient hibpWebClient = mock(WebClient.class);
 
         passwordService = new PasswordService(authProps, meterRegistry, hibpWebClient);
@@ -50,6 +52,7 @@ class PasswordServiceTest {
     @Test
     void matches_whenPasswordMatches_thenReturnTrue() {
         String password = "TestPassword123!";
+
         String encoded = passwordService.encode(password);
 
         boolean matches = passwordService.matches(password, encoded);
@@ -60,6 +63,7 @@ class PasswordServiceTest {
     @Test
     void matches_whenPasswordDoesNotMatch_thenReturnFalse() {
         String password = "TestPassword123!";
+
         String encoded = passwordService.encode(password);
 
         boolean matches = passwordService.matches("WrongPassword", encoded);
@@ -124,6 +128,7 @@ class PasswordServiceTest {
     @Test
     void isPasswordInHistory_whenPasswordInHistory_thenReturnTrue() {
         String password = "TestPass123!";
+
         String hash = passwordService.encode(password);
         Set<String> history = Set.of(hash);
 
@@ -135,6 +140,7 @@ class PasswordServiceTest {
     @Test
     void isPasswordInHistory_whenPasswordNotInHistory_thenReturnFalse() {
         String password = "TestPass123!";
+
         String otherHash = passwordService.encode("OtherPassword123!");
         Set<String> history = Set.of(otherHash);
 

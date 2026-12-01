@@ -3,13 +3,6 @@ package com.miqu3iasg.banking.auth.service;
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.auth.exception.PasswordException;
 import io.micrometer.core.instrument.MeterRegistry;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.security.crypto.bcrypt.BCrypt;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,26 +12,53 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.crypto.bcrypt.BCrypt;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
 
+/** Class PasswordService. */
 @Slf4j
 @Service
 public class PasswordService implements PasswordEncoder {
 
+    /** The Hibp Base. */
     private static final String HIBP_BASE_URL = "https://api.pwnedpasswords.com/range/";
-    private static final Pattern UPPERCASE_PATTERN = Pattern.compile("[A-Z]");
-    private static final Pattern LOWERCASE_PATTERN = Pattern.compile("[a-z]");
-    private static final Pattern DIGIT_PATTERN = Pattern.compile("[0-9]");
-    private static final Pattern SPECIAL_PATTERN = Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]");
 
+    /** The Uppercase Pattern. */
+    private static final Pattern UPPERCASE_PATTERN = Pattern.compile("[A-Z]");
+
+    /** The Lowercase Pattern. */
+    private static final Pattern LOWERCASE_PATTERN = Pattern.compile("[a-z]");
+
+    /** The Digit Pattern. */
+    private static final Pattern DIGIT_PATTERN = Pattern.compile("[0-9]");
+
+    /** The Special Pattern. */
+    private static final Pattern SPECIAL_PATTERN =
+            Pattern.compile("[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?]");
+
+    /** The Auth Properties. */
     private final AuthProperties authProperties;
+
+    /** The Meter Registry. */
     private final MeterRegistry meterRegistry;
+
+    /** The Hibp Web Client. */
     private final WebClient hibpWebClient;
+
+    /** The Secure Random. */
     private final SecureRandom secureRandom;
+
+    /** The Common Passwords. */
     private final Set<String> commonPasswords;
 
-    public PasswordService(AuthProperties authProperties,
-                           MeterRegistry meterRegistry,
-                           @Qualifier("hibpWebClient") WebClient hibpWebClient) {
+    public PasswordService(
+            AuthProperties authProperties,
+            MeterRegistry meterRegistry,
+            @Qualifier("hibpWebClient") WebClient hibpWebClient) {
         this.authProperties = authProperties;
         this.meterRegistry = meterRegistry;
         this.hibpWebClient = hibpWebClient;
@@ -48,7 +68,8 @@ public class PasswordService implements PasswordEncoder {
 
     private Set<String> loadCommonPasswords() {
         Set<String> passwords = new java.util.HashSet<>();
-        String list = """
+        String list =
+                """
 password123,password123!,123456,12345678,qwerty,abc123,monkey,1234567,letmein,trustno1,dragon,
 baseball,football,shadow,master,michael,superman,batman,access,hello,charlie,
 donald,password1,password,admin,admin123,root,toor,qwerty123,iloveyou,
@@ -61,7 +82,8 @@ daniel1,babygirl,hockey,lakers,yankees,jordan,racecar,secret,
 tennis,computer,michelle,justin,ashley,nicole,chelsea,buster,
 diamond,gfhjkm,harley,hunter,jordan23,michelle,justin,ashley,
 nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
-""".replaceAll("\\s+", "");
+"""
+                        .replaceAll("\\s+", "");
         for (String p : list.split(",")) {
             if (!p.isEmpty()) {
                 passwords.add(p.toLowerCase());
@@ -73,6 +95,7 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
     @Override
     public String encode(CharSequence rawPassword) {
         int cost = 12;
+
         return BCrypt.hashpw(rawPassword.toString(), BCrypt.gensalt(cost, secureRandom));
     }
 
@@ -88,7 +111,8 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
         AuthProperties.Password props = authProperties.getPassword();
 
         if (password == null || password.length() < props.getMinLength()) {
-            throw new PasswordException("Password must be at least " + props.getMinLength() + " characters",
+            throw new PasswordException(
+                    "Password must be at least " + props.getMinLength() + " characters",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_001);
         }
 
@@ -106,23 +130,27 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
             complexityScore++;
         }
 
-        int requiredScore = (props.isRequireUppercase() ? 1 : 0) +
-                (props.isRequireLowercase() ? 1 : 0) +
-                (props.isRequireDigit() ? 1 : 0) +
-                (props.isRequireSpecial() ? 1 : 0);
+        int requiredScore =
+                (props.isRequireUppercase() ? 1 : 0)
+                        + (props.isRequireLowercase() ? 1 : 0)
+                        + (props.isRequireDigit() ? 1 : 0)
+                        + (props.isRequireSpecial() ? 1 : 0);
 
         if (complexityScore < requiredScore) {
-            throw new PasswordException("Password does not meet complexity requirements",
+            throw new PasswordException(
+                    "Password does not meet complexity requirements",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_001);
         }
 
         if (isCommonPassword(password)) {
-            throw new PasswordException("Password is too common",
+            throw new PasswordException(
+                    "Password is too common",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_002);
         }
 
         if (props.isCheckHaveIBeenPwned() && isPasswordBreached(password)) {
-            throw new PasswordException("Password found in data breach",
+            throw new PasswordException(
+                    "Password found in data breach",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_002);
         }
     }
@@ -134,8 +162,11 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
     public boolean isPasswordBreached(String password) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
-            String sha1 = HexFormat.of().formatHex(digest.digest(password.getBytes(StandardCharsets.UTF_8)));
+            String sha1 =
+                    HexFormat.of()
+                            .formatHex(digest.digest(password.getBytes(StandardCharsets.UTF_8)));
             String prefix = sha1.substring(0, 5);
+
             String suffix = sha1.substring(5);
 
             log.debug("Password hash prefix for HaveIBeenPwned check: {}", prefix);
@@ -161,18 +192,21 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
 
     private String queryHaveIBeenPwned(String prefix) {
         try {
-            String response = hibpWebClient.get()
-                    .uri("/range/" + prefix)
-                    .header("Add-Padding", "true")
-                    .retrieve()
-                    .bodyToMono(String.class)
-                    .block(Duration.ofSeconds(5));
+            String response =
+                    hibpWebClient
+                            .get()
+                            .uri("/range/" + prefix)
+                            .header("Add-Padding", "true")
+                            .retrieve()
+                            .bodyToMono(String.class)
+                            .block(Duration.ofSeconds(5));
 
             if (response == null) {
                 meterRegistry.counter("hibp.check.failure").increment();
                 log.warn("HIBP check returned empty response");
                 if (authProperties.getPassword().isHibpFailClosed()) {
-                    throw new PasswordException("Password breach check unavailable — service rejecting passwords",
+                    throw new PasswordException(
+                            "Password breach check unavailable — service rejecting passwords",
                             com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_002);
                 }
                 return "";
@@ -182,7 +216,8 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
             meterRegistry.counter("hibp.check.failure").increment();
             if (authProperties.getPassword().isHibpFailClosed()) {
                 log.error("HIBP check failed, failing closed");
-                throw new PasswordException("Password breach check unavailable — service rejecting passwords",
+                throw new PasswordException(
+                        "Password breach check unavailable — service rejecting passwords",
                         com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_002);
             }
             log.warn("HIBP check failed, failing open");
@@ -197,6 +232,7 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
 
     public String generateRandomPassword(int length) {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
+
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < length; i++) {
             sb.append(chars.charAt(secureRandom.nextInt(chars.length())));

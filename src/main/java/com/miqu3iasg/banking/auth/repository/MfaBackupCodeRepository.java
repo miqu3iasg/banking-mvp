@@ -1,13 +1,13 @@
 package com.miqu3iasg.banking.auth.repository;
 
 import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
+/** Interface MfaBackupCodeRepository. */
 @Repository
 public interface MfaBackupCodeRepository extends JpaRepository<MfaBackupCode, UUID> {
 

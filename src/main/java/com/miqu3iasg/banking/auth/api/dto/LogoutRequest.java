@@ -5,11 +5,13 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/** Class LogoutRequest. */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class LogoutRequest {
 
+    /** The Refresh Token. */
     private String refreshToken;
 }

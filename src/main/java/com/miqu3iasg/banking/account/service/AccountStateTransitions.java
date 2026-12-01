@@ -5,48 +5,70 @@ import com.miqu3iasg.banking.account.domain.AccountAction;
 import com.miqu3iasg.banking.account.domain.AccountStatus;
 import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.shared.exception.AccountNotFoundException;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
-
+/**
+ * Executes account status transitions with pessimistic write locking and metrics.
+ *
+ * <p>All transitions run in their own transaction ({@code Propagation.REQUIRES_NEW}) so the lock is
+ * held for the duration of the transition.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class AccountStateTransitions {
-	private final AccountRepository accountRepository;
-	private final AccountMetrics metrics;
 
-	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	public Account execute (UUID accountId, AccountAction action) {
-		return metrics.timeTransitionDbWrite(action.name(), () -> {
+    /** The Account Repository. */
+    private final AccountRepository accountRepository;
 
-			Account account = accountRepository.findByIdWithOptimisticLock(accountId)
-				.orElseThrow(() -> new AccountNotFoundException(accountId));
+    /** The Metrics. */
+    private final AccountMetrics metrics;
 
-			AccountStatus previousStatus = account.getStatus();
+    /**
+     * Executes the given action on the account identified by accountId.
+     *
+     * @param accountId the account identifier
+     * @param action the action to apply
+     * @return the saved account after the transition
+     * @throws AccountNotFoundException if the account does not exist
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Account execute(UUID accountId, AccountAction action) {
+        return metrics.timeTransitionDbWrite(
+                action.name(),
+                () -> {
+                    Account account =
+                            accountRepository
+                                    .findByIdWithOptimisticLock(accountId)
+                                    .orElseThrow(() -> new AccountNotFoundException(accountId));
 
-			log.debug("Executing {} on account {} [currentStatus={}, version={}]",
-				action,
-				account.getAccountNumber(),
-				previousStatus,
-				account.getVersion());
+                    AccountStatus previousStatus = account.getStatus();
 
-			action.apply(account);
+                    log.debug(
+                            "Executing {} on account {} [currentStatus={}, version={}]",
+                            action,
+                            account.getAccountNumber(),
+                            previousStatus,
+                            account.getVersion());
 
-			Account saved = accountRepository.save(account);
+                    action.apply(account);
 
-			log.info("Status transition persisted [accountNumber={}, action={}, previousStatus={}, newStatus={}, version={}]",
-				saved.getAccountNumber(),
-				action,
-				previousStatus,
-				saved.getStatus(),
-				saved.getVersion());
+                    Account saved = accountRepository.save(account);
 
-			return saved;
-		});
-	}
+                    log.info(
+                            "Status transition persisted [accountNumber={}, action={}, previousStatus={}, newStatus={}, version={}]",
+                            saved.getAccountNumber(),
+                            action,
+                            previousStatus,
+                            saved.getStatus(),
+                            saved.getVersion());
+
+                    return saved;
+                });
+    }
 }

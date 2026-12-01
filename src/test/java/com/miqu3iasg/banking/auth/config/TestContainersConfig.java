@@ -17,8 +17,7 @@ public class TestContainersConfig {
                     .withPassword("test");
 
     private static final GenericContainer<?> REDIS_CONTAINER =
-            new GenericContainer<>(DockerImageName.parse("redis:7-alpine"))
-                    .withExposedPorts(6379);
+            new GenericContainer<>(DockerImageName.parse("redis:7-alpine")).withExposedPorts(6379);
 
     static {
         POSTGRESQL_CONTAINER.start();

@@ -1,22 +1,24 @@
 package com.miqu3iasg.banking.auth.domain;
 
 import jakarta.persistence.*;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.Instant;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-
 @Entity
-@Table(name = "users", indexes = {
-	@Index(name = "idx_users_email", columnList = "email", unique = true),
-	@Index(name = "idx_users_status", columnList = "status"),
-	@Index(name = "idx_users_created_at", columnList = "created_at")
-})
+@Table(
+        name = "users",
+        indexes = {
+            @Index(name = "idx_users_email", columnList = "email", unique = true),
+            @Index(name = "idx_users_status", columnList = "status"),
+            @Index(name = "idx_users_created_at", columnList = "created_at")
+        })
+/** Class User. */
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PACKAGE)
@@ -24,112 +26,131 @@ import java.util.UUID;
 @Setter
 @Builder
 public class User {
+    /** The Id. */
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
-	private UUID id;
+    /** The Email. */
+    @Column(nullable = false, unique = true, length = 320)
+    private String email;
 
-	@Column(nullable = false, unique = true, length = 320)
-	private String email;
+    /** The Email Hash. */
+    @Column(name = "email_hash", nullable = false, unique = true, length = 64)
+    private String emailHash;
 
-	@Column(name = "email_hash", nullable = false, unique = true, length = 64)
-	private String emailHash;
+    /** The Password Hash. */
+    @Column(name = "password_hash", length = 120)
+    private String passwordHash;
 
-	@Column(name = "password_hash", length = 120)
-	private String passwordHash;
+    /** The Pending Verification. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    @Builder.Default
+    private AccountStatus status = AccountStatus.PENDING_VERIFICATION;
 
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 30)
-	@Builder.Default
-	private AccountStatus status = AccountStatus.PENDING_VERIFICATION;
+    /** The False. */
+    @Column(name = "email_verified", nullable = false)
+    @Builder.Default
+    private boolean emailVerified = false;
 
-	@Column(name = "email_verified", nullable = false)
-	@Builder.Default
-	private boolean emailVerified = false;
+    /** The False. */
+    @Column(name = "mfa_enabled", nullable = false)
+    @Builder.Default
+    private boolean mfaEnabled = false;
 
-	@Column(name = "mfa_enabled", nullable = false)
-	@Builder.Default
-	private boolean mfaEnabled = false;
+    /** The Mfa Secret. */
+    @Column(name = "mfa_secret", length = 512)
+    private String mfaSecret;
 
-	@Column(name = "mfa_secret", length = 512)
-	private String mfaSecret;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    /** The Default. */
+    @Builder.Default
+    private Set<RoleEntity> roles = new HashSet<>();
 
-	@ManyToMany(fetch = FetchType.LAZY)
-	@JoinTable(
-		name = "user_roles",
-		joinColumns = @JoinColumn(name = "user_id"),
-		inverseJoinColumns = @JoinColumn(name = "role_id")
-	)
-	@Builder.Default
-	private Set<RoleEntity> roles = new HashSet<>();
+    /** The Default. */
+    @Column(name = "failed_login_attempts")
+    @Builder.Default
+    private int failedLoginAttempts = 0;
 
-	@Column(name = "failed_login_attempts")
-	@Builder.Default
-	private int failedLoginAttempts = 0;
+    /** The Locked Until. */
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
 
-	@Column(name = "locked_until")
-	private Instant lockedUntil;
+    /** The Last Login At. */
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
 
-	@Column(name = "last_login_at")
-	private Instant lastLoginAt;
+    /** The Password Changed At. */
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
 
-	@Column(name = "password_changed_at")
-	private Instant passwordChangedAt;
+    /** The Password Expires At. */
+    @Column(name = "password_expires_at")
+    private Instant passwordExpiresAt;
 
-	@Column(name = "password_expires_at")
-	private Instant passwordExpiresAt;
+    /** The False. */
+    @Column(name = "force_password_reset", nullable = false)
+    @Builder.Default
+    private boolean forcePasswordReset = false;
 
-	@Column(name = "force_password_reset", nullable = false)
-	@Builder.Default
-	private boolean forcePasswordReset = false;
+    /** The Suspension Reason. */
+    @Column(name = "suspension_reason", length = 500)
+    private String suspensionReason;
 
-	@Column(name = "suspension_reason", length = 500)
-	private String suspensionReason;
+    /** The Suspension Timestamp. */
+    @Column(name = "suspension_timestamp")
+    private Instant suspensionTimestamp;
 
-	@Column(name = "suspension_timestamp")
-	private Instant suspensionTimestamp;
+    /** The False. */
+    @Column(name = "consent_email", nullable = false)
+    @Builder.Default
+    private boolean consentEmail = false;
 
-	@Column(name = "consent_email", nullable = false)
-	@Builder.Default
-	private boolean consentEmail = false;
+    /** The Consent Timestamp. */
+    @Column(name = "consent_timestamp")
+    private Instant consentTimestamp;
 
-	@Column(name = "consent_timestamp")
-	private Instant consentTimestamp;
+    /** The Created At. */
+    @CreatedDate
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
-	@CreatedDate
-	@Column(name = "created_at", nullable = false, updatable = false)
-	private Instant createdAt;
+    /** The Updated At. */
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private Instant updatedAt;
 
-	@LastModifiedDate
-	@Column(name = "updated_at")
-	private Instant updatedAt;
+    /** The Version. */
+    @Version private Long version;
 
-	@Version
-	private Long version;
+    public boolean isLocked() {
+        return lockedUntil != null && Instant.now().isBefore(lockedUntil);
+    }
 
-	public boolean isLocked () {
-		return lockedUntil != null && Instant.now().isBefore(lockedUntil);
-	}
+    public boolean isPasswordExpired() {
+        return passwordExpiresAt != null && Instant.now().isAfter(passwordExpiresAt);
+    }
 
-	public boolean isPasswordExpired () {
-		return passwordExpiresAt != null && Instant.now().isAfter(passwordExpiresAt);
-	}
+    public void incrementFailedAttempts() {
+        this.failedLoginAttempts++;
+    }
 
-	public void incrementFailedAttempts () {
-		this.failedLoginAttempts++;
-	}
+    public void resetFailedAttempts() {
+        this.failedLoginAttempts = 0;
+        this.lockedUntil = null;
+    }
 
-	public void resetFailedAttempts () {
-		this.failedLoginAttempts = 0;
-		this.lockedUntil = null;
-	}
+    public void lock(Instant until) {
+        this.lockedUntil = until;
+    }
 
-	public void lock (Instant until) {
-		this.lockedUntil = until;
-	}
-
-	public void unlock () {
-		this.lockedUntil = null;
-		this.failedLoginAttempts = 0;
-	}
+    public void unlock() {
+        this.lockedUntil = null;
+        this.failedLoginAttempts = 0;
+    }
 }

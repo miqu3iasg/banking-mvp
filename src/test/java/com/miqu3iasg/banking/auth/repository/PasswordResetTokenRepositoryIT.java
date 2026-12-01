@@ -1,6 +1,11 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.PasswordResetToken;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,23 +17,19 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Instant;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class PasswordResetTokenRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class PasswordResetTokenRepositoryIT {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -40,8 +41,8 @@ class PasswordResetTokenRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private PasswordResetTokenRepository passwordResetTokenRepository;
+    /** The Password Reset Token Repository. */
+    @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
 
     @Test
     @Transactional
@@ -59,11 +60,13 @@ class PasswordResetTokenRepositoryIT {
     @Transactional
     void findByTokenHash_returnsToken() {
         String tokenHash = "hash_" + UUID.randomUUID();
+
         PasswordResetToken token = createToken();
         token.setTokenHash(tokenHash);
         passwordResetTokenRepository.save(token);
 
-        Optional<PasswordResetToken> found = passwordResetTokenRepository.findByTokenHash(tokenHash);
+        Optional<PasswordResetToken> found =
+                passwordResetTokenRepository.findByTokenHash(tokenHash);
 
         assertThat(found).isPresent();
         assertThat(found.get().getTokenHash()).isEqualTo(tokenHash);
@@ -72,7 +75,8 @@ class PasswordResetTokenRepositoryIT {
     @Test
     @Transactional
     void findByTokenHash_whenNotFound_returnsEmpty() {
-        Optional<PasswordResetToken> found = passwordResetTokenRepository.findByTokenHash("nonexistent");
+        Optional<PasswordResetToken> found =
+                passwordResetTokenRepository.findByTokenHash("nonexistent");
 
         assertThat(found).isEmpty();
     }
@@ -83,7 +87,8 @@ class PasswordResetTokenRepositoryIT {
         PasswordResetToken token = createToken();
         passwordResetTokenRepository.save(token);
 
-        Optional<PasswordResetToken> found = passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
+        Optional<PasswordResetToken> found =
+                passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
 
         assertThat(found).isPresent();
     }
@@ -95,7 +100,8 @@ class PasswordResetTokenRepositoryIT {
         token.setConsumed(true);
         passwordResetTokenRepository.save(token);
 
-        Optional<PasswordResetToken> found = passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
+        Optional<PasswordResetToken> found =
+                passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
 
         assertThat(found).isEmpty();
     }
@@ -107,7 +113,8 @@ class PasswordResetTokenRepositoryIT {
         token.setExpiresAt(Instant.now().minusSeconds(3600));
         passwordResetTokenRepository.save(token);
 
-        Optional<PasswordResetToken> found = passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
+        Optional<PasswordResetToken> found =
+                passwordResetTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
 
         assertThat(found).isEmpty();
     }
@@ -130,21 +137,23 @@ class PasswordResetTokenRepositoryIT {
         Instant now = Instant.now();
 
         // Create exactly one expired token
-        PasswordResetToken expired = PasswordResetToken.builder()
-                .tokenHash("hash_expired_" + UUID.randomUUID())
-                .userId(UUID.randomUUID())
-                .expiresAt(now.minusSeconds(3600))
-                .consumed(false)
-                .build();
+        PasswordResetToken expired =
+                PasswordResetToken.builder()
+                        .tokenHash("hash_expired_" + UUID.randomUUID())
+                        .userId(UUID.randomUUID())
+                        .expiresAt(now.minusSeconds(3600))
+                        .consumed(false)
+                        .build();
         passwordResetTokenRepository.save(expired);
 
         // Create exactly one valid token
-        PasswordResetToken valid = PasswordResetToken.builder()
-                .tokenHash("hash_valid_" + UUID.randomUUID())
-                .userId(UUID.randomUUID())
-                .expiresAt(now.plusSeconds(3600))
-                .consumed(false)
-                .build();
+        PasswordResetToken valid =
+                PasswordResetToken.builder()
+                        .tokenHash("hash_valid_" + UUID.randomUUID())
+                        .userId(UUID.randomUUID())
+                        .expiresAt(now.plusSeconds(3600))
+                        .consumed(false)
+                        .build();
         passwordResetTokenRepository.save(valid);
 
         int deleted = passwordResetTokenRepository.deleteExpiredTokens(now);
@@ -165,12 +174,13 @@ class PasswordResetTokenRepositoryIT {
     }
 
     private PasswordResetToken createAndSaveToken(UUID userId) {
-        PasswordResetToken token = PasswordResetToken.builder()
-                .tokenHash("hash_" + UUID.randomUUID())
-                .userId(userId)
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .consumed(false)
-                .build();
+        PasswordResetToken token =
+                PasswordResetToken.builder()
+                        .tokenHash("hash_" + UUID.randomUUID())
+                        .userId(userId)
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .consumed(false)
+                        .build();
         return passwordResetTokenRepository.save(token);
     }
 }

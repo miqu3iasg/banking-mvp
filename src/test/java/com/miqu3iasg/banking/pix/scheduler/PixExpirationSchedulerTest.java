@@ -1,8 +1,16 @@
 package com.miqu3iasg.banking.pix.scheduler;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.metrics.PixMetrics;
 import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -10,20 +18,19 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-
+/** Class PixExpirationSchedulerTest. */
 class PixExpirationSchedulerTest {
 
+    /** The Charge Repository. */
     private PixChargeRepository chargeRepository;
+
+    /** The Charge Expirer. */
     private PixChargeExpirer chargeExpirer;
+
+    /** The Pix Metrics. */
     private PixMetrics pixMetrics;
+
+    /** The Scheduler. */
     private PixExpirationScheduler scheduler;
 
     @BeforeEach
@@ -71,13 +78,16 @@ class PixExpirationSchedulerTest {
     @Test
     void expireCharges_whenExpirerFails_continuesProcessingAndCountsOnlySuccesses() {
         PixCharge failingCharge = createExpiredCharge(UUID.randomUUID());
+
         PixCharge validCharge = createExpiredCharge(UUID.randomUUID());
 
         Page<PixCharge> page = new PageImpl<>(List.of(failingCharge, validCharge));
         when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
                 .thenReturn(page)
                 .thenReturn(new PageImpl<>(List.of()));
-        doThrow(new RuntimeException("DB constraint violation")).when(chargeExpirer).expireAndSave(failingCharge);
+        doThrow(new RuntimeException("DB constraint violation"))
+                .when(chargeExpirer)
+                .expireAndSave(failingCharge);
 
         assertThatCode(() -> scheduler.expireCharges()).doesNotThrowAnyException();
 
@@ -88,6 +98,7 @@ class PixExpirationSchedulerTest {
     @Test
     void expireCharges_whenMoreResultsExist_requestsNextPage() {
         PixCharge charge1 = createExpiredCharge(UUID.randomUUID());
+
         PixCharge charge2 = createExpiredCharge(UUID.randomUUID());
 
         Page<PixCharge> page1 = new PageImpl<>(List.of(charge1), PageRequest.of(0, 1), 2);
@@ -99,7 +110,8 @@ class PixExpirationSchedulerTest {
 
         scheduler.expireCharges();
 
-        verify(chargeRepository, times(2)).findExpiredPendingCharges(any(Instant.class), any(Pageable.class));
+        verify(chargeRepository, times(2))
+                .findExpiredPendingCharges(any(Instant.class), any(Pageable.class));
         verify(pixMetrics).recordChargesExpired(2);
     }
 

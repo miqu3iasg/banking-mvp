@@ -7,10 +7,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Class PixChargeExpirer. */
 @Component
 @RequiredArgsConstructor
 public class PixChargeExpirer {
 
+    /** The Charge Repository. */
     private final PixChargeRepository chargeRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

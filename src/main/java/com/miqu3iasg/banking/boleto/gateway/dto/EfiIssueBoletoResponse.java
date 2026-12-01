@@ -5,11 +5,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response body from {@code POST /v1/charge/one-step} (Efí Bank Cobranças API).
- * <p>
- * The outer wrapper has {@code code} and {@code data}. We deserialize directly into
- * the {@code data} object after extracting it.
- * <p>
- * Example successful response:
+ *
+ * <p>The outer wrapper has {@code code} and {@code data}. We deserialize directly into the {@code
+ * data} object after extracting it.
+ *
+ * <p>Example successful response:
+ *
  * <pre>{@code
  * {
  *   "code": 200,
@@ -24,22 +25,32 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * }</pre>
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record EfiIssueBoletoResponse(
-	int code,
-	Data data
-) {
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Data(
-		@JsonProperty("charge_id") long chargeId,
-		String barcode,
-		@JsonProperty("billet_link") String billetLink,
-		Pdf pdf,
-		@JsonProperty("expire_at") String expireAt,
-		String status
-	) { }
+public record EfiIssueBoletoResponse(int code, Data data) {
 
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	public record Pdf(
-		String charge
-	) { }
+    /**
+     * The data payload containing charge details.
+     *
+     * @param chargeId the provider charge ID
+     * @param barcode the boleto barcode
+     * @param billetLink the public boleto link
+     * @param pdf the PDF information
+     * @param expireAt the expiration date/time
+     * @param status the charge status
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Data(
+            @JsonProperty("charge_id") long chargeId,
+            String barcode,
+            @JsonProperty("billet_link") String billetLink,
+            Pdf pdf,
+            @JsonProperty("expire_at") String expireAt,
+            String status) {}
+
+    /**
+     * PDF information.
+     *
+     * @param charge the PDF download URL
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Pdf(String charge) {}
 }

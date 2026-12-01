@@ -1,12 +1,12 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class EmailVerificationTokenTest. */
 class EmailVerificationTokenTest {
 
     @Test
@@ -55,6 +55,7 @@ class EmailVerificationTokenTest {
     @Test
     void consume_setsConsumedFlagAndTimestamp() {
         EmailVerificationToken token = new EmailVerificationToken();
+
         Instant beforeConsume = Instant.now();
 
         token.consume();
@@ -79,15 +80,17 @@ class EmailVerificationTokenTest {
     @Test
     void builder_createsValidToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        EmailVerificationToken token = EmailVerificationToken.builder()
-                .id(id)
-                .userId(userId)
-                .tokenHash("hash123")
-                .emailHash("emailhash")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        EmailVerificationToken token =
+                EmailVerificationToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .tokenHash("hash123")
+                        .emailHash("emailhash")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

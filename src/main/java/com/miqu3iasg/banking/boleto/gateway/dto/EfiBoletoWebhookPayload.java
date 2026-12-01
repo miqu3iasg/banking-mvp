@@ -6,9 +6,6 @@ import java.time.Instant;
  * Payload received from Efí Bank Cobranças webhook.
  *
  * @param providerChargeId the unique identifier of the charge at the provider
- * @param receivedAt       the timestamp when the notification was sent
+ * @param receivedAt the timestamp when the notification was sent
  */
-public record EfiBoletoWebhookPayload(
-    long providerChargeId,
-    Instant receivedAt
-) {}
+public record EfiBoletoWebhookPayload(long providerChargeId, Instant receivedAt) {}

@@ -1,83 +1,155 @@
 package com.miqu3iasg.banking.shared.exception;
 
-import lombok.Getter;
-
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Map;
+import lombok.Getter;
 
+/**
+ * Base class for all business exceptions in the banking-mvp domain.
+ *
+ * <p>Carries a {@link FaultCode}, an HTTP status derived from the fault code, an immutable
+ * timestamp, and an optional context map. Instances are immutable after construction.
+ *
+ * <p>Use the static {@link #of(FaultCode)} and {@link #of(FaultCode, Map)} factory methods for
+ * typical construction. Subclasses should call the protected constructors with a specific {@link
+ * FaultCode}.
+ */
 @Getter
 public class BusinessException extends RuntimeException {
 
-	private final FaultCode faultCode;
-	private final Instant timestamp;
-	private final Map<String, Object> context;
+    /** The Fault Code. */
+    private final FaultCode faultCode;
 
-	protected BusinessException (String message, FaultCode faultCode) {
-		this(message, faultCode, Collections.emptyMap(), null);
-	}
+    /** The Timestamp. */
+    private final Instant timestamp;
 
-	protected BusinessException (String message, FaultCode faultCode, Throwable cause) {
-		this(message, faultCode, Collections.emptyMap(), cause);
-	}
+    private final Map<String, Object> context;
 
-	protected BusinessException (
-		String message,
-		FaultCode faultCode,
-		Map<String, Object> context,
-		Throwable cause
-	) {
-		super(message, cause, true, false);
-		this.faultCode = validateFaultCode(faultCode);
-		this.timestamp = Instant.now();
-		this.context = Collections.unmodifiableMap(context);
-	}
+    /**
+     * Constructs a business exception with a message, fault code, and no cause.
+     *
+     * @param message the human-readable error message
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     */
+    protected BusinessException(String message, FaultCode faultCode) {
+        this(message, faultCode, Collections.emptyMap(), null);
+    }
 
-	public static BusinessException of (FaultCode faultCode) {
-		return new BusinessException(faultCode.getDefaultMessage(), faultCode);
-	}
+    /**
+     * Constructs a business exception with a message, fault code, and cause.
+     *
+     * @param message the human-readable error message
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @param cause the underlying cause, or {@code null}
+     */
+    protected BusinessException(String message, FaultCode faultCode, Throwable cause) {
+        this(message, faultCode, Collections.emptyMap(), cause);
+    }
 
-	public static BusinessException of (FaultCode faultCode, Map<String, Object> context) {
-		return new BusinessException(faultCode.getDefaultMessage(), faultCode, context, null);
-	}
+    /**
+     * Constructs a business exception with full context.
+     *
+     * @param message the human-readable error message
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @param context additional context key-value pairs, never {@code null}
+     * @param cause the underlying cause, or {@code null}
+     */
+    protected BusinessException(
+            String message, FaultCode faultCode, Map<String, Object> context, Throwable cause) {
+        super(message, cause, true, false);
+        this.faultCode = validateFaultCode(faultCode);
+        this.timestamp = Instant.now();
+        this.context = Collections.unmodifiableMap(context);
+    }
 
-	public static BusinessException of (
-		String message,
-		FaultCode faultCode,
-		Map<String, Object> context
-	) {
-		return new BusinessException(message, faultCode, context, null);
-	}
+    /**
+     * Creates a {@link BusinessException} from a fault code using its default message.
+     *
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @return a new {@link BusinessException} instance
+     */
+    public static BusinessException of(FaultCode faultCode) {
+        return new BusinessException(faultCode.getDefaultMessage(), faultCode);
+    }
 
-	public static BusinessException wrapping (FaultCode faultCode, Throwable cause) {
-		return new BusinessException(faultCode.getDefaultMessage(), faultCode, Collections.emptyMap(), cause);
-	}
+    /**
+     * Creates a {@link BusinessException} from a fault code and context map.
+     *
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @param context additional context key-value pairs, never {@code null}
+     * @return a new {@link BusinessException} instance
+     */
+    public static BusinessException of(FaultCode faultCode, Map<String, Object> context) {
+        return new BusinessException(faultCode.getDefaultMessage(), faultCode, context, null);
+    }
 
-	public int getHttpStatus () {
-		return faultCode.getHttpStatus();
-	}
+    /**
+     * Creates a {@link BusinessException} with a custom message, fault code, and context.
+     *
+     * @param message the human-readable error message
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @param context additional context key-value pairs, never {@code null}
+     * @return a new {@link BusinessException} instance
+     */
+    public static BusinessException of(
+            String message, FaultCode faultCode, Map<String, Object> context) {
+        return new BusinessException(message, faultCode, context, null);
+    }
 
-	private static FaultCode validateFaultCode (FaultCode faultCode) {
-		if (faultCode == null) {
-			throw new IllegalArgumentException("faultCode must not be null");
-		}
-		return faultCode;
-	}
+    /**
+     * Creates a {@link BusinessException} wrapping a throwable cause.
+     *
+     * @param faultCode the fault code carrying the error identifier and HTTP status
+     * @param cause the underlying cause, never {@code null}
+     * @return a new {@link BusinessException} instance
+     */
+    public static BusinessException wrapping(FaultCode faultCode, Throwable cause) {
+        return new BusinessException(
+                faultCode.getDefaultMessage(), faultCode, Collections.emptyMap(), cause);
+    }
 
-	public String getErrorCode () {
-		return faultCode.getCode();
-	}
+    /**
+     * Returns the HTTP status code associated with this exception's fault code.
+     *
+     * @return the HTTP status code
+     */
+    public int getHttpStatus() {
+        return faultCode.getHttpStatus();
+    }
 
-	@Override
-	public String toString () {
-		return String.format(
-			"%s[code=%s, httpStatus=%d, timestamp=%s, message=%s, context=%s]",
-			getClass().getSimpleName(),
-			faultCode.getCode(),
-			faultCode.getHttpStatus(),
-			timestamp,
-			getMessage(),
-			context
-		);
-	}
+    /**
+     * Validates that the fault code is not {@code null}.
+     *
+     * @param faultCode the fault code to validate
+     * @return the validated fault code
+     * @throws IllegalArgumentException if faultCode is {@code null}
+     */
+    private static FaultCode validateFaultCode(FaultCode faultCode) {
+        if (faultCode == null) {
+            throw new IllegalArgumentException("faultCode must not be null");
+        }
+        return faultCode;
+    }
+
+    /**
+     * Returns the machine-readable error code from the fault code.
+     *
+     * @return the error code in {@code BANKING_<DOM>_<SEQ>} format
+     */
+    public String getErrorCode() {
+        return faultCode.getCode();
+    }
+
+    @Override
+    public String toString() {
+        return String.format(
+                "%s[code=%s, httpStatus=%d, timestamp=%s, message=%s, context=%s]",
+                getClass().getSimpleName(),
+                faultCode.getCode(),
+                faultCode.getHttpStatus(),
+                timestamp,
+                getMessage(),
+                context);
+    }
 }

@@ -1,6 +1,10 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,22 +16,19 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class MfaBackupCodeRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class MfaBackupCodeRepositoryIT {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -39,8 +40,8 @@ class MfaBackupCodeRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private MfaBackupCodeRepository mfaBackupCodeRepository;
+    /** The Mfa Backup Code Repository. */
+    @Autowired private MfaBackupCodeRepository mfaBackupCodeRepository;
 
     @Test
     @Transactional
@@ -58,6 +59,7 @@ class MfaBackupCodeRepositoryIT {
     @Transactional
     void findByCodeHash_returnsBackupCode() {
         String codeHash = "hash_" + UUID.randomUUID();
+
         MfaBackupCode backupCode = createBackupCode();
         backupCode.setCodeHash(codeHash);
         mfaBackupCodeRepository.save(backupCode);
@@ -74,7 +76,8 @@ class MfaBackupCodeRepositoryIT {
         MfaBackupCode backupCode = createBackupCode();
         mfaBackupCodeRepository.save(backupCode);
 
-        Optional<MfaBackupCode> found = mfaBackupCodeRepository.findByCodeHashAndUsedFalse(backupCode.getCodeHash());
+        Optional<MfaBackupCode> found =
+                mfaBackupCodeRepository.findByCodeHashAndUsedFalse(backupCode.getCodeHash());
 
         assertThat(found).isPresent();
         assertThat(found.get().isUsed()).isFalse();
@@ -87,7 +90,8 @@ class MfaBackupCodeRepositoryIT {
         backupCode.setUsed(true);
         mfaBackupCodeRepository.save(backupCode);
 
-        Optional<MfaBackupCode> found = mfaBackupCodeRepository.findByCodeHashAndUsedFalse(backupCode.getCodeHash());
+        Optional<MfaBackupCode> found =
+                mfaBackupCodeRepository.findByCodeHashAndUsedFalse(backupCode.getCodeHash());
 
         assertThat(found).isEmpty();
     }

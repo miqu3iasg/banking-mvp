@@ -1,14 +1,20 @@
 package com.miqu3iasg.banking.transaction.audit;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.miqu3iasg.banking.shared.audit.AuditLogRepository;
 import com.miqu3iasg.banking.shared.outbox.OutboxEvent;
 import com.miqu3iasg.banking.shared.outbox.OutboxProcessor;
 import com.miqu3iasg.banking.shared.outbox.OutboxRepository;
 import com.miqu3iasg.banking.shared.outbox.OutboxStatus;
-import com.miqu3iasg.banking.shared.audit.AuditLogRepository;
 import com.miqu3iasg.banking.transaction.domain.TransactionStatus;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 import com.miqu3iasg.banking.transaction.service.TransactionCompletedEvent;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,210 +22,209 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-
 @Testcontainers
 @SpringBootTest
 @ActiveProfiles("test")
-@TestPropertySource(properties = {
-    "auth.encryption.key=MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=",
-    "efi.pix.client-id=fake-client-id",
-    "efi.pix.client-secret=fake-client-secret",
-    "efi.pix.certificate-path=classpath:test-cert.p12",
-    "efi.pix.certificate-password=changeit",
-    "efi.pix.sandbox=true",
-    "efi.pix.response-timeout-in-seconds=30",
-    "efi.pix.charge-expires-in-seconds=3600",
-    "efi.pix.webhook-url=http://localhost:9999/webhook/pix",
-    "efi.boleto.client-id=fake-client-id",
-    "efi.boleto.client-secret=fake-client-secret",
-    "efi.boleto.certificate-path=classpath:test-cert.p12",
-    "efi.boleto.certificate-password=changeit",
-    "efi.boleto.sandbox=true",
-    "efi.boleto.response-timeout-in-seconds=30",
-    "efi.boleto.notification-url=http://localhost:9999/webhook/boleto"
-})
+@TestPropertySource(
+        properties = {
+            "auth.encryption.key=MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=",
+            "efi.pix.client-id=fake-client-id",
+            "efi.pix.client-secret=fake-client-secret",
+            "efi.pix.certificate-path=classpath:test-cert.p12",
+            "efi.pix.certificate-password=changeit",
+            "efi.pix.sandbox=true",
+            "efi.pix.response-timeout-in-seconds=30",
+            "efi.pix.charge-expires-in-seconds=3600",
+            "efi.pix.webhook-url=http://localhost:9999/webhook/pix",
+            "efi.boleto.client-id=fake-client-id",
+            "efi.boleto.client-secret=fake-client-secret",
+            "efi.boleto.certificate-path=classpath:test-cert.p12",
+            "efi.boleto.certificate-password=changeit",
+            "efi.boleto.sandbox=true",
+            "efi.boleto.response-timeout-in-seconds=30",
+            "efi.boleto.notification-url=http://localhost:9999/webhook/boleto"
+        })
+/** Class TransactionAuditOutboxIntegrationTest. */
 public class TransactionAuditOutboxIntegrationTest {
 
-	@Container
-	static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-		.withDatabaseName("banking_test")
-		.withUsername("test")
-		.withPassword("test")
-		.withReuse(true);
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
 
-	@DynamicPropertySource
-	static void configureDataSource (DynamicPropertyRegistry registry) {
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-		registry.add("spring.datasource.username", POSTGRES::getUsername);
-		registry.add("spring.datasource.password", POSTGRES::getPassword);
-		registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-		registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
-		registry.add("outbox.processor.enabled", () -> "true");
-	}
+    @DynamicPropertySource
+    static void configureDataSource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("outbox.processor.enabled", () -> "true");
+    }
 
-	@Autowired
-	private OutboxProcessor outboxProcessor;
+    /** The Outbox Processor. */
+    @Autowired private OutboxProcessor outboxProcessor;
 
-	@Autowired
-	private OutboxRepository outboxRepository;
+    @Autowired private OutboxRepository outboxRepository;
 
-	@Autowired
-	private AuditLogRepository auditLogRepository;
+    @Autowired private AuditLogRepository auditLogRepository;
 
-	@Autowired
-	private ObjectMapper objectMapper;
+    @Autowired private ObjectMapper objectMapper;
 
-	@MockitoBean
-	private TransactionAuditService transactionAuditService;
+    @MockitoBean private TransactionAuditService transactionAuditService;
 
-	@BeforeEach
-	public void setup() {
-		outboxRepository.deleteAll();
-		auditLogRepository.deleteAll();
-	}
+    @BeforeEach
+    public void setup() {
+        outboxRepository.deleteAll();
+        auditLogRepository.deleteAll();
+    }
 
-	@Test
-	public void poolAndProcess_whenPayloadIsValid_marksEventProcessedAndCallsAuditService() throws Exception {
-		// Arrange
-		UUID txId = UUID.randomUUID();
-		TransactionAuditRetryPayload payload = new TransactionAuditRetryPayload(
-			1,
-			txId.toString(),
-			UUID.randomUUID().toString(),
-			null,
-			TransactionType.CREDIT.name(),
-			TransactionStatus.COMPLETED.name(),
-			"100.00",
-			"BRL",
-			"REF123",
-			Instant.now().toString(),
-			"Test deposit"
-		);
+    @Test
+    public void poolAndProcess_whenPayloadIsValid_marksEventProcessedAndCallsAuditService()
+            throws Exception {
+        // Arrange
+        UUID txId = UUID.randomUUID();
+        TransactionAuditRetryPayload payload =
+                new TransactionAuditRetryPayload(
+                        1,
+                        txId.toString(),
+                        UUID.randomUUID().toString(),
+                        null,
+                        TransactionType.CREDIT.name(),
+                        TransactionStatus.COMPLETED.name(),
+                        "100.00",
+                        "BRL",
+                        "REF123",
+                        Instant.now().toString(),
+                        "Test deposit");
 
-		OutboxEvent event = OutboxEvent.of(
-			"TRANSACTION_AUDIT_RETRY",
-			txId.toString(),
-			objectMapper.writeValueAsString(payload)
-		);
+        OutboxEvent event =
+                OutboxEvent.of(
+                        "TRANSACTION_AUDIT_RETRY",
+                        txId.toString(),
+                        objectMapper.writeValueAsString(payload));
 
-		outboxRepository.save(event);
+        outboxRepository.save(event);
 
-		// Act
-		outboxProcessor.poolAndProcess();
+        // Act
+        outboxProcessor.poolAndProcess();
 
-		// Assert
-		verify(transactionAuditService, times(1)).recordDeposit(any(TransactionCompletedEvent.class));
+        // Assert
+        verify(transactionAuditService, times(1))
+                .recordDeposit(any(TransactionCompletedEvent.class));
 
-		OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
-		assertEquals(OutboxStatus.PROCESSED, processedEvent.getStatus());
-	}
+        OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
+        assertEquals(OutboxStatus.PROCESSED, processedEvent.getStatus());
+    }
 
-	@Test
-	public void poolAndProcess_whenServiceFails_marksEventPendingAndIncrementsAttempts() throws Exception {
-		// Arrange
-		UUID txId = UUID.randomUUID();
-		TransactionAuditRetryPayload payload = new TransactionAuditRetryPayload(
-			1,
-			txId.toString(),
-			UUID.randomUUID().toString(),
-			null,
-			TransactionType.CREDIT.name(),
-			TransactionStatus.COMPLETED.name(),
-			"100.00",
-			"BRL",
-			"REF123",
-			Instant.now().toString(),
-			"Test deposit"
-		);
+    @Test
+    public void poolAndProcess_whenServiceFails_marksEventPendingAndIncrementsAttempts()
+            throws Exception {
+        // Arrange
+        UUID txId = UUID.randomUUID();
+        TransactionAuditRetryPayload payload =
+                new TransactionAuditRetryPayload(
+                        1,
+                        txId.toString(),
+                        UUID.randomUUID().toString(),
+                        null,
+                        TransactionType.CREDIT.name(),
+                        TransactionStatus.COMPLETED.name(),
+                        "100.00",
+                        "BRL",
+                        "REF123",
+                        Instant.now().toString(),
+                        "Test deposit");
 
-		OutboxEvent event = OutboxEvent.of(
-			"TRANSACTION_AUDIT_RETRY",
-			txId.toString(),
-			objectMapper.writeValueAsString(payload)
-		);
+        OutboxEvent event =
+                OutboxEvent.of(
+                        "TRANSACTION_AUDIT_RETRY",
+                        txId.toString(),
+                        objectMapper.writeValueAsString(payload));
 
-		outboxRepository.save(event);
+        outboxRepository.save(event);
 
-		doThrow(new RuntimeException("Transient error")).when(transactionAuditService).recordDeposit(any());
+        doThrow(new RuntimeException("Transient error"))
+                .when(transactionAuditService)
+                .recordDeposit(any());
 
-		// Act
-		outboxProcessor.poolAndProcess();
+        // Act
+        outboxProcessor.poolAndProcess();
 
-		// Assert
-		OutboxEvent updatedEvent = outboxRepository.findById(event.getId()).orElseThrow();
-		assertEquals(OutboxStatus.PENDING, updatedEvent.getStatus());
-		assertEquals(1, updatedEvent.getAttempts());
-	}
+        // Assert
+        OutboxEvent updatedEvent = outboxRepository.findById(event.getId()).orElseThrow();
+        assertEquals(OutboxStatus.PENDING, updatedEvent.getStatus());
+        assertEquals(1, updatedEvent.getAttempts());
+    }
 
-	@Test
-	public void poolAndProcess_whenPayloadIsMalformed_marksEventFailed() throws Exception {
-		// Arrange
-		OutboxEvent event = OutboxEvent.of(
-			"TRANSACTION_AUDIT_RETRY",
-			UUID.randomUUID().toString(),
-			"{ \"invalid\": \"json\" }"
-		);
+    @Test
+    public void poolAndProcess_whenPayloadIsMalformed_marksEventFailed() throws Exception {
+        // Arrange
+        OutboxEvent event =
+                OutboxEvent.of(
+                        "TRANSACTION_AUDIT_RETRY",
+                        UUID.randomUUID().toString(),
+                        "{ \"invalid\": \"json\" }");
 
-		outboxRepository.save(event);
+        outboxRepository.save(event);
 
-		// Act - process until MAX_ATTEMPTS is exhausted
-		for (int i = 0; i < OutboxEvent.MAX_ATTEMPTS; i++) {
-			outboxProcessor.poolAndProcess();
-		}
+        // Act - process until MAX_ATTEMPTS is exhausted
+        for (int i = 0; i < OutboxEvent.MAX_ATTEMPTS; i++) {
+            outboxProcessor.poolAndProcess();
+        }
 
-		// Assert
-		OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
-		assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
-	}
+        // Assert
+        OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
+        assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
+    }
 
-	@Test
-	public void poolAndProcess_whenAttemptsExhausted_marksEventFailed() throws Exception {
-		// Arrange
-		UUID txId = UUID.randomUUID();
-		TransactionAuditRetryPayload payload = new TransactionAuditRetryPayload(
-			1,
-			txId.toString(),
-			UUID.randomUUID().toString(),
-			null,
-			TransactionType.CREDIT.name(),
-			TransactionStatus.COMPLETED.name(),
-			"100.00",
-			"BRL",
-			"REF123",
-			Instant.now().toString(),
-			"Test deposit"
-		);
+    @Test
+    public void poolAndProcess_whenAttemptsExhausted_marksEventFailed() throws Exception {
+        // Arrange
+        UUID txId = UUID.randomUUID();
+        TransactionAuditRetryPayload payload =
+                new TransactionAuditRetryPayload(
+                        1,
+                        txId.toString(),
+                        UUID.randomUUID().toString(),
+                        null,
+                        TransactionType.CREDIT.name(),
+                        TransactionStatus.COMPLETED.name(),
+                        "100.00",
+                        "BRL",
+                        "REF123",
+                        Instant.now().toString(),
+                        "Test deposit");
 
-		OutboxEvent event = OutboxEvent.of(
-			"TRANSACTION_AUDIT_RETRY",
-			txId.toString(),
-			objectMapper.writeValueAsString(payload)
-		);
+        OutboxEvent event =
+                OutboxEvent.of(
+                        "TRANSACTION_AUDIT_RETRY",
+                        txId.toString(),
+                        objectMapper.writeValueAsString(payload));
 
-		outboxRepository.save(event);
+        outboxRepository.save(event);
 
-		doThrow(new RuntimeException("Permanent error")).when(transactionAuditService).recordDeposit(any());
+        doThrow(new RuntimeException("Permanent error"))
+                .when(transactionAuditService)
+                .recordDeposit(any());
 
-		// Act
-		// Simulate processing until exhausted
-		for (int i = 0; i < 5; i++) {
-			outboxProcessor.poolAndProcess();
-		}
+        // Act
+        // Simulate processing until exhausted
+        for (int i = 0; i < 5; i++) {
+            outboxProcessor.poolAndProcess();
+        }
 
-		// Assert
-		OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
-		assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
-	}
+        // Assert
+        OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
+        assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
+    }
 }
