@@ -1,11 +1,33 @@
 package com.miqu3iasg.banking.shared.config;
 
+/** Configuration properties for Efí Bank integration. */
 public interface EfiProperties {
-	String baseUrl ();
 
-	int responseTimeoutInSeconds ();
+    /**
+     * Base URL for the Efí Bank API.
+     *
+     * @return the base URL
+     */
+    String baseUrl();
 
-	String certificatePassword ();
+    /**
+     * Response timeout in seconds.
+     *
+     * @return the timeout in seconds
+     */
+    int responseTimeoutInSeconds();
 
-	String certificatePath ();
+    /**
+     * Certificate password for mTLS.
+     *
+     * @return the certificate password
+     */
+    String certificatePassword();
+
+    /**
+     * Certificate path for mTLS.
+     *
+     * @return the certificate path
+     */
+    String certificatePath();
 }

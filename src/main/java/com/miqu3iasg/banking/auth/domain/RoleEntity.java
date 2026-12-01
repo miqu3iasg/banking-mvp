@@ -1,28 +1,29 @@
 package com.miqu3iasg.banking.auth.domain;
 
 import jakarta.persistence.*;
-import lombok.*;
-
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.*;
 
 @Entity
-@Table(name = "roles", indexes = {
-    @Index(name = "idx_roles_name", columnList = "name", unique = true)
-})
+@Table(
+        name = "roles",
+        indexes = {@Index(name = "idx_roles_name", columnList = "name", unique = true)})
+/** Class RoleEntity. */
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PACKAGE)
 @Builder
 public class RoleEntity {
-
+    /** The Id. */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-	@Enumerated(EnumType.STRING)
+    /** The Name. */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, unique = true, length = 30)
     private Role name;
 
@@ -30,9 +31,11 @@ public class RoleEntity {
         return name;
     }
 
+    /** The Description. */
     @Column(length = 200)
     private String description;
 
+    /** The Name. */
     @ElementCollection(targetClass = Permission.class, fetch = FetchType.LAZY)
     @CollectionTable(name = "role_permissions", joinColumns = @JoinColumn(name = "role_id"))
     @Column(name = "permission")
@@ -40,7 +43,8 @@ public class RoleEntity {
     @Builder.Default
     private Set<Permission> permissions = EnumSet.noneOf(Permission.class);
 
-	@Column(name = "mfa_required", nullable = false)
+    /** The False. */
+    @Column(name = "mfa_required", nullable = false)
     @Builder.Default
     private boolean mfaRequired = false;
 

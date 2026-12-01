@@ -1,12 +1,12 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class PasswordResetTokenTest. */
 class PasswordResetTokenTest {
 
     @Test
@@ -55,6 +55,7 @@ class PasswordResetTokenTest {
     @Test
     void consume_setsConsumedFlagAndTimestamp() {
         PasswordResetToken token = new PasswordResetToken();
+
         Instant beforeConsume = Instant.now();
 
         token.consume();
@@ -90,14 +91,16 @@ class PasswordResetTokenTest {
     @Test
     void builder_createsValidToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        PasswordResetToken token = PasswordResetToken.builder()
-                .id(id)
-                .userId(userId)
-                .tokenHash("hash123")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        PasswordResetToken token =
+                PasswordResetToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .tokenHash("hash123")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

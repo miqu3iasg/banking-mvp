@@ -1,28 +1,29 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** Class AuditLogTest. */
 class AuditLogTest {
 
     @Test
     void builder_createsValidAuditLog() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        AuditLog log = AuditLog.builder()
-                .id(id)
-                .userId(userId)
-                .eventType("LOGIN_SUCCESS")
-                .outcome("SUCCESS")
-                .ipHash("iphash123")
-                .userAgentHash("uahash123")
-                .traceId(UUID.randomUUID().toString())
-                .build();
+        AuditLog log =
+                AuditLog.builder()
+                        .id(id)
+                        .userId(userId)
+                        .eventType("LOGIN_SUCCESS")
+                        .outcome("SUCCESS")
+                        .ipHash("iphash123")
+                        .userAgentHash("uahash123")
+                        .traceId(UUID.randomUUID().toString())
+                        .build();
 
         assertEquals(id, log.getId());
         assertEquals(userId, log.getUserId());
@@ -45,6 +46,7 @@ class AuditLogTest {
     @Test
     void traceId_returnsCorrectValue() {
         String traceId = UUID.randomUUID().toString();
+
         AuditLog log = AuditLog.builder().traceId(traceId).build();
         assertEquals(traceId, log.getTraceId());
     }

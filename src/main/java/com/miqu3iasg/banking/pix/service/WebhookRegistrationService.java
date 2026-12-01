@@ -5,7 +5,7 @@ import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import com.miqu3iasg.banking.pix.domain.PixKeyStatus;
 import com.miqu3iasg.banking.pix.gateway.EfiPixAuthGateway;
 import com.miqu3iasg.banking.pix.repository.PixKeyRepository;
-import lombok.RequiredArgsConstructor;
+import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,110 +18,143 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 
-import java.time.Duration;
-
+/**
+ * Registers PIX webhook URLs with Efí Bank on application startup.
+ *
+ * <p>Iterates all active PIX keys and registers the configured webhook URL for each via PUT
+ * /v2/webhook/{chave}. Runs asynchronously on {@link
+ * org.springframework.boot.context.event.ApplicationReadyEvent}.
+ */
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
 public class WebhookRegistrationService {
-	private final PixKeyRepository keyRepository;
-	private final EfiPixAuthGateway efiPixAuthGateway;
-	private final EfiPixProperties props;
-	private final WebClient webClient;
 
-	public WebhookRegistrationService (
-		PixKeyRepository keyRepository,
-		EfiPixAuthGateway efiPixAuthGateway,
-		EfiPixProperties props,
-		@Qualifier("efiPixWebClient") WebClient webClient
-	) {
-		this.keyRepository = keyRepository;
-		this.efiPixAuthGateway = efiPixAuthGateway;
-		this.props = props;
-		this.webClient = webClient;
-	}
+    /** The Key Repository. */
+    private final PixKeyRepository keyRepository;
 
-	@Async
-	@Transactional(readOnly = true)
-	@EventListener(ApplicationReadyEvent.class)
-	public void registerWebhookOnStartup () {
-		var activeKeys = keyRepository.findAllByStatus(PixKeyStatus.ACTIVE);
+    /** The Efi Pix Auth Gateway. */
+    private final EfiPixAuthGateway efiPixAuthGateway;
 
-		if (activeKeys.isEmpty()) {
-			log.info("No active PIX keys found; skipping webhook registration.");
-			return;
-		}
+    /** The Props. */
+    private final EfiPixProperties props;
 
-		int registered = 0;
-		int failed = 0;
+    /** The Web Client. */
+    private final WebClient webClient;
 
-		for (var key : activeKeys) {
-			try {
-				registerWebhook(key.getValue());
+    /**
+     * Constructs a WebhookRegistrationService.
+     *
+     * @param keyRepository the PIX key repository
+     * @param efiPixAuthGateway the Efí Pix auth gateway
+     * @param props the Efí Pix properties
+     * @param webClient the Efí Pix WebClient
+     */
+    public WebhookRegistrationService(
+            PixKeyRepository keyRepository,
+            EfiPixAuthGateway efiPixAuthGateway,
+            EfiPixProperties props,
+            @Qualifier("efiPixWebClient") WebClient webClient) {
+        this.keyRepository = keyRepository;
+        this.efiPixAuthGateway = efiPixAuthGateway;
+        this.props = props;
+        this.webClient = webClient;
+    }
 
-				registered++;
-			} catch (Exception e) {
-				log.warn("Webhook registration failed for PIX key={}: {}. Register manually via Efí Bank dashboard or retry on next startup.",
-					key.getValue(),
-					e.getMessage());
+    /**
+     * Registers webhooks for all active PIX keys on application startup.
+     *
+     * <p>Failures for individual keys are logged but do not prevent registration of other keys.
+     */
+    @Async
+    @Transactional(readOnly = true)
+    @EventListener(ApplicationReadyEvent.class)
+    public void registerWebhookOnStartup() {
+        var activeKeys = keyRepository.findAllByStatus(PixKeyStatus.ACTIVE);
 
-				failed++;
-			}
-		}
+        if (activeKeys.isEmpty()) {
+            log.info("No active PIX keys found; skipping webhook registration.");
+            return;
+        }
 
-		log.info("Webhook registration complete. registered={} failed={}", registered, failed);
-	}
+        int registered = 0;
 
-	/**
-	 * Registers the webhook URL for a single PIX key via PUT /v2/webhook/{chave}.
-	 * <p>
-	 * x-skip-mtls-checking:
-	 * true  = sandbox / shared hosting (mTLS not available on the server side)
-	 * false = production (Efí will verify our server certificate before registering)
-	 * <p>
-	 * webhookUrl must end with "?ignorar=" so that Efí's appended "/pix" suffix
-	 * becomes a query parameter rather than a path segment, allowing a single route
-	 * to handle both the registration probe and actual payment callbacks.
-	 */
-	public void registerWebhook (String pixKeyValue) {
-		log.debug("Registering webhook for PIX key={}", pixKeyValue);
+        int failed = 0;
 
-		var token = efiPixAuthGateway.getAccessToken();
+        for (var key : activeKeys) {
+            try {
+                registerWebhook(key.getValue());
+                registered++;
+            } catch (Exception e) {
+                log.warn(
+                        "Webhook registration failed for PIX key={}: {}. Register manually via Efí Bank dashboard or retry on next startup.",
+                        key.getValue(),
+                        e.getMessage());
+                failed++;
+            }
+        }
 
-		var body = new WebhookRegistrationRequest(props.webhookUrl());
+        log.info("Webhook registration complete. registered={} failed={}", registered, failed);
+    }
 
-		webClient.put()
-			.uri("/v2/webhook/{chave}", pixKeyValue)
-			.header("Authorization", "Bearer " + token)
-			.header("x-skip-mtls-checking", props.sandbox() ? "true" : "false")
-			.bodyValue(body)
-			.retrieve()
-			.onStatus(
-				status -> status == HttpStatus.BAD_REQUEST,
-				clientResponse -> clientResponse
-					.bodyToMono(String.class)
-					.map(errorBody -> new RuntimeException(
-						"Webhook URL probe failed for key " + pixKeyValue + "; ensure the URL is reachable: " + errorBody)
-					)
-			)
-			.onStatus(HttpStatusCode::isError,
-				clientResponse -> clientResponse
-					.bodyToMono(String.class)
-					.map(errorBody -> new RuntimeException(
-						"Webhook registration HTTP error for key " + pixKeyValue + ": " + errorBody)
-					)
-			)
-			.bodyToMono(Void.class)
-			.block(Duration.ofSeconds(15));
+    /**
+     * Registers the webhook URL for a single PIX key via PUT /v2/webhook/{chave}.
+     *
+     * <p>{@code x-skip-mtls-checking}: {@code true} for sandbox/shared hosting (mTLS not available
+     * server-side), {@code false} for production.
+     *
+     * <p>{@code webhookUrl} must end with {@code ?ignorar=} so that Efí's appended {@code /pix}
+     * suffix becomes a query parameter rather than a path segment.
+     *
+     * @param pixKeyValue the PIX key value, never blank
+     */
+    public void registerWebhook(String pixKeyValue) {
+        log.debug("Registering webhook for PIX key={}", pixKeyValue);
 
-		log.info("Webhook registered for PIX key={} url={}", pixKeyValue, props.webhookUrl());
-	}
+        var token = efiPixAuthGateway.getAccessToken();
 
-	/**
-	 * Request body for PUT /v2/webhook/:chave.
-	 * Official doc example:
-	 * { "webhookUrl": "https://exemplo-pix/webhook?ignorar=" }
-	 */
-	private record WebhookRegistrationRequest(
-		@JsonProperty("webhookUrl") String webhookUrl) { }
+        var body = new WebhookRegistrationRequest(props.webhookUrl());
+
+        webClient
+                .put()
+                .uri("/v2/webhook/{chave}", pixKeyValue)
+                .header("Authorization", "Bearer " + token)
+                .header("x-skip-mtls-checking", props.sandbox() ? "true" : "false")
+                .bodyValue(body)
+                .retrieve()
+                .onStatus(
+                        status -> status == HttpStatus.BAD_REQUEST,
+                        clientResponse ->
+                                clientResponse
+                                        .bodyToMono(String.class)
+                                        .map(
+                                                errorBody ->
+                                                        new RuntimeException(
+                                                                "Webhook URL probe failed for key "
+                                                                        + pixKeyValue
+                                                                        + "; ensure the URL is reachable: "
+                                                                        + errorBody)))
+                .onStatus(
+                        HttpStatusCode::isError,
+                        clientResponse ->
+                                clientResponse
+                                        .bodyToMono(String.class)
+                                        .map(
+                                                errorBody ->
+                                                        new RuntimeException(
+                                                                "Webhook registration HTTP error for key "
+                                                                        + pixKeyValue
+                                                                        + ": "
+                                                                        + errorBody)))
+                .bodyToMono(Void.class)
+                .block(Duration.ofSeconds(15));
+
+        log.info("Webhook registered for PIX key={} url={}", pixKeyValue, props.webhookUrl());
+    }
+
+    /**
+     * Request body for PUT /v2/webhook/:chave. Official doc example: {@code { "webhookUrl":
+     * "https://exemplo-pix/webhook?ignorar=" } }
+     */
+    private record WebhookRegistrationRequest(@JsonProperty("webhookUrl") String webhookUrl) {}
 }

@@ -8,14 +8,15 @@ import org.springframework.stereotype.Component;
 
 /**
  * Scheduler for purging expired idempotency keys.
- * <p>
- * Runs daily at 00:00 (midnight) to clean up expired idempotency records.
+ *
+ * <p>Runs daily at 00:00 (midnight) to clean up expired idempotency records.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class IdempotencyPurgeScheduler implements Scheduler {
 
+    /** The Idempotency Service. */
     private final IdempotencyService idempotencyService;
 
     @Override
@@ -29,8 +30,8 @@ public class IdempotencyPurgeScheduler implements Scheduler {
     }
 
     /**
-     * Scheduled method to purge expired idempotency keys.
-     * Delegates to IdempotencyService for the actual business logic.
+     * Scheduled method to purge expired idempotency keys. Delegates to IdempotencyService for the
+     * actual business logic.
      */
     @Scheduled(cron = "0 0 0 * * *")
     public void purgeExpiredKeys() {

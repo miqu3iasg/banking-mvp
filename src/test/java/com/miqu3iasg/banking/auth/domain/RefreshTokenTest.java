@@ -1,12 +1,12 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class RefreshTokenTest. */
 class RefreshTokenTest {
 
     @Test
@@ -55,17 +55,20 @@ class RefreshTokenTest {
     @Test
     void builder_createsValidRefreshToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
+
         UUID familyId = UUID.randomUUID();
 
-        RefreshToken token = RefreshToken.builder()
-                .id(id)
-                .userId(userId)
-                .familyId(familyId)
-                .tokenHash("hash123")
-                .deviceFingerprint("test-device")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        RefreshToken token =
+                RefreshToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .familyId(familyId)
+                        .tokenHash("hash123")
+                        .deviceFingerprint("test-device")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

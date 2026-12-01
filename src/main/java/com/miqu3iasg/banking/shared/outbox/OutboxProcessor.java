@@ -1,5 +1,11 @@
 package com.miqu3iasg.banking.shared.outbox;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -7,58 +13,69 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-
+/**
+ * Processes pending outbox events on a fixed schedule.
+ *
+ * <p>Fetches pending events with pessimistic locking, dispatches each one to the registered {@link
+ * OutboxEventDispatcher} for its event type, and commits the outcome (processed or failed) in a
+ * separate transaction. Failed events are retried with exponential backoff until they exhaust
+ * {@link OutboxEvent#MAX_ATTEMPTS}.
+ */
 @Slf4j
 @Component
 @ConditionalOnProperty(
         name = "outbox.processor.enabled",
         havingValue = "true",
-        matchIfMissing = true
-)
+        matchIfMissing = true)
+/** Class OutboxProcessor. */
 public class OutboxProcessor {
+
+    /** The Batch Size. */
     private static final int BATCH_SIZE = 50;
+
+    /** The Base Backoff. */
     private static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
 
+    /** The Outbox Repository. */
     private final OutboxRepository outboxRepository;
+
     private final Map<String, OutboxEventDispatcher> dispatchers;
 
-    public OutboxProcessor(OutboxRepository outboxRepository, List<OutboxEventDispatcher> dispatchers) {
+    /**
+     * Constructs an OutboxProcessor and builds the dispatcher lookup map.
+     *
+     * @param outboxRepository the outbox event repository, never {@code null}
+     * @param dispatchers the list of dispatchers, keyed by event type
+     */
+    public OutboxProcessor(
+            OutboxRepository outboxRepository, List<OutboxEventDispatcher> dispatchers) {
         this.outboxRepository = outboxRepository;
 
-        this.dispatchers = dispatchers
-                .stream()
-                .collect(Collectors.toMap(
-                        OutboxEventDispatcher::eventType,
-                        Function.identity()
-                ));
+        this.dispatchers =
+                dispatchers.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        OutboxEventDispatcher::eventType, Function.identity()));
 
         log.info(
                 "OutboxProcessor initialized with {} dispatcher(s): {}",
                 dispatchers.size(),
-                this.dispatchers.keySet()
-        );
+                this.dispatchers.keySet());
     }
 
+    /** Scheduled entry point for processing outbox events. */
     @Transactional
     @Scheduled(fixedDelayString = "${outbox.processor.interval-ms:5000}")
     public void poolAndProcess() {
         executeInternal();
     }
 
-    /**
-     * Internal method to process outbox events.
-     * Called by OutboxEventScheduler.
-     */
+    /** Internal method to process outbox events. Called by OutboxEventScheduler. */
     void executeInternal() {
         Instant retryBefore = Instant.now();
 
-        List<OutboxEvent> batch = outboxRepository.findPendingForProcessing(retryBefore, BATCH_SIZE);
+        List<OutboxEvent> batch =
+                outboxRepository.findPendingForProcessing(retryBefore, BATCH_SIZE);
 
         if (batch.isEmpty()) {
             return;
@@ -76,8 +93,7 @@ public class OutboxProcessor {
             log.error(
                     "No dispatcher registered for eventType={} outboxEventId={}; marking FAILED",
                     event.getEventType(),
-                    event.getId()
-            );
+                    event.getId());
 
             event.markAttemptFailed();
 
@@ -97,8 +113,7 @@ public class OutboxProcessor {
                     "Outbox event processed: id={} eventType={} aggregateId={}",
                     event.getId(),
                     event.getEventType(),
-                    event.getAggregateId()
-            );
+                    event.getAggregateId());
 
         } catch (Exception ex) {
             event.markAttemptFailed();
@@ -107,14 +122,13 @@ public class OutboxProcessor {
 
             if (event.isExhausted()) {
                 log.error(
-                        "Outbox event exhausted after {} attempts � marked FAILED: id={} eventType={} aggregateId={} cause={}",
+                        "Outbox event exhausted after {} attempts; marked FAILED: id={} eventType={} aggregateId={} cause={}",
                         OutboxEvent.MAX_ATTEMPTS,
                         event.getId(),
                         event.getEventType(),
                         event.getAggregateId(),
                         ex.getMessage(),
-                        ex
-                );
+                        ex);
             } else {
                 Instant nextRetry = nextRetryAt(event.getAttempts());
 
@@ -126,8 +140,7 @@ public class OutboxProcessor {
                         event.getId(),
                         event.getEventType(),
                         event.getAggregateId(),
-                        ex.getMessage()
-                );
+                        ex.getMessage());
             }
         }
     }
@@ -138,10 +151,11 @@ public class OutboxProcessor {
     }
 
     /**
-     * Calculates the earliest instant at which a failed event becomes eligible
-     * for the next retry using exponential back-off.
+     * Calculates the earliest instant at which a failed event becomes eligible for the next retry
+     * using exponential backoff.
      *
      * @param attempts the current attempt count after the failure just recorded
+     * @return the next retry instant
      */
     private Instant nextRetryAt(int attempts) {
         long backoffSeconds = BASE_BACKOFF.toSeconds() * (1L << (attempts - 1));

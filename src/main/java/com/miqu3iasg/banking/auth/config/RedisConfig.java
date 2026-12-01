@@ -1,13 +1,13 @@
 package com.miqu3iasg.banking.auth.config;
 
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import java.time.Duration;
-
+/** Class RedisConfig. */
 @Configuration
 public class RedisConfig {
 
@@ -25,22 +25,20 @@ public class RedisConfig {
 
     @Bean
     public TokenBlacklistService tokenBlacklistService(
-            RedisTemplate<String, String> redisTemplate,
-            AuthProperties authProperties
-    ) {
+            RedisTemplate<String, String> redisTemplate, AuthProperties authProperties) {
         return new TokenBlacklistService(redisTemplate, authProperties);
     }
 
     public static class TokenBlacklistService {
 
         private static final String BLACKLIST_PREFIX = "auth:token:blacklist:";
+
         private final RedisTemplate<String, String> redisTemplate;
+
         private final boolean failOpen;
 
-        public TokenBlacklistService (
-                RedisTemplate<String, String> redisTemplate,
-                AuthProperties authProperties
-        ) {
+        public TokenBlacklistService(
+                RedisTemplate<String, String> redisTemplate, AuthProperties authProperties) {
             this.redisTemplate = redisTemplate;
             this.failOpen = authProperties.getRedis().isFailOpen();
         }

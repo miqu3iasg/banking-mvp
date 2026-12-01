@@ -1,12 +1,12 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class ApiKeyTest. */
 class ApiKeyTest {
 
     @Test
@@ -71,16 +71,18 @@ class ApiKeyTest {
     @Test
     void builder_createsValidApiKey() {
         UUID id = UUID.randomUUID();
+
         UUID ownerId = UUID.randomUUID();
 
-        ApiKey apiKey = ApiKey.builder()
-                .id(id)
-                .ownerId(ownerId)
-                .name("Test Key")
-                .keyHash("hash123")
-                .keyPrefix("bank_")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        ApiKey apiKey =
+                ApiKey.builder()
+                        .id(id)
+                        .ownerId(ownerId)
+                        .name("Test Key")
+                        .keyHash("hash123")
+                        .keyPrefix("bank_")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, apiKey.getId());
         assertEquals(ownerId, apiKey.getOwnerId());

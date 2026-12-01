@@ -1,20 +1,21 @@
 package com.miqu3iasg.banking.auth.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
-
 /**
  * Tests for {@link LockoutService}.
  *
  * <h2>Test Conditions</h2>
+ *
  * <ul>
- *   <li><b>No external dependencies:</b> Redis is mocked using Mockito.</li>
- *   <li><b>Isolation:</b> Each test method mocks all dependencies independently.</li>
+ *   <li><b>No external dependencies:</b> Redis is mocked using Mockito.
+ *   <li><b>Isolation:</b> Each test method mocks all dependencies independently.
  * </ul>
  */
 class LockoutServiceTest {
@@ -28,8 +29,12 @@ class LockoutServiceTest {
         when(ops.get(anyString())).thenThrow(new RuntimeException("Redis connection refused"));
 
         AuthProperties authProperties = new AuthProperties();
-        LockoutService lockoutService = new LockoutService(
-                mockUserRepository(), mockLoginAttemptRepository(), redisTemplate, authProperties);
+        LockoutService lockoutService =
+                new LockoutService(
+                        mockUserRepository(),
+                        mockLoginAttemptRepository(),
+                        redisTemplate,
+                        authProperties);
 
         // When: isRateLimited is called with Redis unavailable
         boolean result = lockoutService.isRateLimited("some-ip-hash");
@@ -47,8 +52,12 @@ class LockoutServiceTest {
         when(ops.get(anyString())).thenReturn("3");
 
         AuthProperties authProperties = new AuthProperties();
-        LockoutService lockoutService = new LockoutService(
-                mockUserRepository(), mockLoginAttemptRepository(), redisTemplate, authProperties);
+        LockoutService lockoutService =
+                new LockoutService(
+                        mockUserRepository(),
+                        mockLoginAttemptRepository(),
+                        redisTemplate,
+                        authProperties);
 
         // When: isRateLimited is called
         boolean result = lockoutService.isRateLimited("some-ip-hash");
@@ -66,8 +75,12 @@ class LockoutServiceTest {
         when(ops.get(anyString())).thenReturn("5");
 
         AuthProperties authProperties = new AuthProperties();
-        LockoutService lockoutService = new LockoutService(
-                mockUserRepository(), mockLoginAttemptRepository(), redisTemplate, authProperties);
+        LockoutService lockoutService =
+                new LockoutService(
+                        mockUserRepository(),
+                        mockLoginAttemptRepository(),
+                        redisTemplate,
+                        authProperties);
 
         // When: isRateLimited is called
         boolean result = lockoutService.isRateLimited("some-ip-hash");
@@ -82,7 +95,8 @@ class LockoutServiceTest {
         return mock(com.miqu3iasg.banking.auth.repository.UserRepository.class);
     }
 
-    private static com.miqu3iasg.banking.auth.repository.LoginAttemptRepository mockLoginAttemptRepository() {
+    private static com.miqu3iasg.banking.auth.repository.LoginAttemptRepository
+            mockLoginAttemptRepository() {
         return mock(com.miqu3iasg.banking.auth.repository.LoginAttemptRepository.class);
     }
 }

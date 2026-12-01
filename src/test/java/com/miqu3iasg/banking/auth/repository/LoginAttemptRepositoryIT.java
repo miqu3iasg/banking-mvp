@@ -1,6 +1,10 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.LoginAttempt;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,22 +16,19 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class LoginAttemptRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class LoginAttemptRepositoryIT {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -39,8 +40,8 @@ class LoginAttemptRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private LoginAttemptRepository loginAttemptRepository;
+    /** The Login Attempt Repository. */
+    @Autowired private LoginAttemptRepository loginAttemptRepository;
 
     @Test
     void save_persistsLoginAttempt() {
@@ -81,7 +82,8 @@ class LoginAttemptRepositoryIT {
         createAndSaveAttempt(UUID.randomUUID(), ipHash, false, "INVALID_PASSWORD");
         createAndSaveAttempt(UUID.randomUUID(), ipHash, true, null);
 
-        long count = loginAttemptRepository.countByIpSince(ipHash, Instant.now().minusSeconds(3600));
+        long count =
+                loginAttemptRepository.countByIpSince(ipHash, Instant.now().minusSeconds(3600));
 
         assertThat(count).isEqualTo(3);
     }
@@ -93,7 +95,9 @@ class LoginAttemptRepositoryIT {
         createAndSaveAttempt(userId, "192.168.1.1", true, null);
         createAndSaveAttempt(userId, "192.168.1.1", false, "INVALID_PASSWORD");
 
-        long count = loginAttemptRepository.countSuccessfulLoginsByUserSince(userId, Instant.now().minusSeconds(3600));
+        long count =
+                loginAttemptRepository.countSuccessfulLoginsByUserSince(
+                        userId, Instant.now().minusSeconds(3600));
 
         assertThat(count).isEqualTo(2);
     }
@@ -104,7 +108,8 @@ class LoginAttemptRepositoryIT {
         createAndSaveAttempt(userId, "192.168.1.1");
         createAndSaveAttempt(userId, "192.168.1.2");
 
-        long count = loginAttemptRepository.countByUserIdSince(userId, Instant.now().minusSeconds(3600));
+        long count =
+                loginAttemptRepository.countByUserIdSince(userId, Instant.now().minusSeconds(3600));
 
         assertThat(count).isEqualTo(2);
     }
@@ -117,7 +122,8 @@ class LoginAttemptRepositoryIT {
         return createAttempt(userId, ip, true, null);
     }
 
-    private LoginAttempt createAttempt(UUID userId, String ip, boolean success, String failureReason) {
+    private LoginAttempt createAttempt(
+            UUID userId, String ip, boolean success, String failureReason) {
         return LoginAttempt.builder()
                 .userId(userId)
                 .emailHash("emailhash")
@@ -133,7 +139,8 @@ class LoginAttemptRepositoryIT {
         return loginAttemptRepository.save(createAttempt(userId, ip));
     }
 
-    private LoginAttempt createAndSaveAttempt(UUID userId, String ip, boolean success, String failureReason) {
+    private LoginAttempt createAndSaveAttempt(
+            UUID userId, String ip, boolean success, String failureReason) {
         return loginAttemptRepository.save(createAttempt(userId, ip, success, failureReason));
     }
 }

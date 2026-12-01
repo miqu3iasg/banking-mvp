@@ -1,25 +1,34 @@
 package com.miqu3iasg.banking.account.exception;
 
 import com.miqu3iasg.banking.shared.exception.BusinessException;
+import java.util.Map;
 import lombok.Getter;
 
-import java.util.Map;
-
+/**
+ * Thrown when an operation requires an operable account but the account is closed.
+ *
+ * <p>Carries the {@link AccountFaultCode#ACCOUNT_CLOSED} fault code.
+ */
 @Getter
 public class AccountClosedException extends BusinessException {
 
-	private final String status;
+    /** The Status. */
+    private final String status;
 
-	public AccountClosedException (String accountNumber, String status) {
-		super(
-			String.format("Account %s is closed", accountNumber),
-			AccountFaultCode.ACCOUNT_CLOSED,
-			Map.of(
-				"accountNumber", accountNumber,
-				"status", status
-			),
-			null
-		);
-		this.status = status;
-	}
+    /**
+     * Constructs an exception for the given account number and status.
+     *
+     * @param accountNumber the account number
+     * @param status the current account status
+     */
+    public AccountClosedException(String accountNumber, String status) {
+        super(
+                String.format("Account %s is closed", accountNumber),
+                AccountFaultCode.ACCOUNT_CLOSED,
+                Map.of(
+                        "accountNumber", accountNumber,
+                        "status", status),
+                null);
+        this.status = status;
+    }
 }

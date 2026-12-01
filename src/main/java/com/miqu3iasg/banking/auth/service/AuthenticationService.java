@@ -10,198 +10,245 @@ import com.miqu3iasg.banking.auth.metrics.AuthMetrics;
 import com.miqu3iasg.banking.auth.repository.UserRepository;
 import com.miqu3iasg.banking.auth.security.JwtService;
 import com.miqu3iasg.banking.auth.security.RefreshTokenService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+/** Class AuthenticationService. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
 
-	private final UserRepository userRepository;
-	private final PasswordService passwordService;
-	private final JwtService jwtService;
-	private final RefreshTokenService refreshTokenService;
-	private final LockoutService lockoutService;
-	private final HashingService hashingService;
-	private final AuditLogService auditLogService;
-	private final AuthMetrics authMetrics;
+    /** The User Repository. */
+    private final UserRepository userRepository;
 
-	@Transactional(noRollbackFor = AuthenticationException.class)
-	public AuthenticationResult authenticate (String email, String password, String ipAddress, String userAgent, String deviceFingerprint) {
-		String ipHash = hashingService.ipHash(ipAddress);
-		String userAgentHash = hashingService.userAgentHash(userAgent);
+    /** The Password Service. */
+    private final PasswordService passwordService;
 
-		if (lockoutService.isRateLimited(ipHash)) {
-			auditLogService.logLoginAttempt(null, null, ipHash, userAgentHash, "FAILURE", "RATE_LIMITED");
-			authMetrics.recordLoginFailure("RATE_LIMITED");
-			throw new AuthenticationException(AuthFaultCode.RATE_002);
-		}
+    /** The Jwt Service. */
+    private final JwtService jwtService;
 
-		Optional<User> userOpt = userRepository.findByEmailWithRoles(email);
+    /** The Refresh Token Service. */
+    private final RefreshTokenService refreshTokenService;
 
-		if (userOpt.isEmpty()) {
-			auditLogService.logLoginAttempt(null, hashingService.emailHash(email), ipHash, userAgentHash, "FAILURE", "USER_NOT_FOUND");
-			authMetrics.recordLoginFailure("USER_NOT_FOUND");
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+    /** The Lockout Service. */
+    private final LockoutService lockoutService;
 
-		User user = userOpt.get();
+    /** The Hashing Service. */
+    private final HashingService hashingService;
 
-		if (lockoutService.isLocked(user)) {
-			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "ACCOUNT_LOCKED");
-			authMetrics.recordLoginFailure("ACCOUNT_LOCKED");
-			throw new AuthenticationException(AuthFaultCode.AUTH_003); // ACCOUNT_LOCKED
-		}
+    /** The Audit Log Service. */
+    private final AuditLogService auditLogService;
 
-		if (user.getStatus() == AccountStatus.SUSPENDED) {
-			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "ACCOUNT_SUSPENDED");
-			authMetrics.recordLoginFailure("ACCOUNT_SUSPENDED");
-			throw new AuthenticationException(AuthFaultCode.AUTH_004); // ACCOUNT_SUSPENDED
-		}
+    /** The Auth Metrics. */
+    private final AuthMetrics authMetrics;
 
-		if (!passwordService.matches(password, user.getPasswordHash())) {
-			lockoutService.recordFailedLogin(user, ipHash, userAgentHash, "INVALID_CREDENTIALS");
-			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "INVALID_CREDENTIALS");
-			authMetrics.recordLoginFailure("INVALID_CREDENTIALS");
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+    @Transactional(noRollbackFor = AuthenticationException.class)
+    public AuthenticationResult authenticate(
+            String email,
+            String password,
+            String ipAddress,
+            String userAgent,
+            String deviceFingerprint) {
+        String ipHash = hashingService.ipHash(ipAddress);
 
-		if (!user.isEmailVerified()) {
-			auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "FAILURE", "EMAIL_NOT_VERIFIED");
-			authMetrics.recordLoginFailure("EMAIL_NOT_VERIFIED");
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+        String userAgentHash = hashingService.userAgentHash(userAgent);
 
-		lockoutService.recordSuccessfulLogin(user, ipHash, userAgentHash);
+        if (lockoutService.isRateLimited(ipHash)) {
+            auditLogService.logLoginAttempt(
+                    null, null, ipHash, userAgentHash, "FAILURE", "RATE_LIMITED");
+            authMetrics.recordLoginFailure("RATE_LIMITED");
+            throw new AuthenticationException(AuthFaultCode.RATE_002);
+        }
 
-		Set<String> roles = new HashSet<>();
-		for (RoleEntity role : user.getRoles()) {
-			roles.add(role.getName().name());
-		}
+        Optional<User> userOpt = userRepository.findByEmailWithRoles(email);
 
-		String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), roles, null, user.getStatus());
+        if (userOpt.isEmpty()) {
+            auditLogService.logLoginAttempt(
+                    null,
+                    hashingService.emailHash(email),
+                    ipHash,
+                    userAgentHash,
+                    "FAILURE",
+                    "USER_NOT_FOUND");
+            authMetrics.recordLoginFailure("USER_NOT_FOUND");
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-		RefreshTokenService.RefreshTokenCreationResult refreshTokenResult = refreshTokenService.createRefreshToken(
-			user.getId(), ipHash, userAgentHash, deviceFingerprint
-		);
+        User user = userOpt.get();
 
-		userRepository.updateLastLoginAt(user.getId(), Instant.now());
+        if (lockoutService.isLocked(user)) {
+            auditLogService.logLoginAttempt(
+                    user.getId(),
+                    user.getEmailHash(),
+                    ipHash,
+                    userAgentHash,
+                    "FAILURE",
+                    "ACCOUNT_LOCKED");
+            authMetrics.recordLoginFailure("ACCOUNT_LOCKED");
+            throw new AuthenticationException(AuthFaultCode.AUTH_003); // ACCOUNT_LOCKED
+        }
 
-		auditLogService.logLoginAttempt(user.getId(), user.getEmailHash(), ipHash, userAgentHash, "SUCCESS", null);
-		authMetrics.recordLoginSuccess();
+        if (user.getStatus() == AccountStatus.SUSPENDED) {
+            auditLogService.logLoginAttempt(
+                    user.getId(),
+                    user.getEmailHash(),
+                    ipHash,
+                    userAgentHash,
+                    "FAILURE",
+                    "ACCOUNT_SUSPENDED");
+            authMetrics.recordLoginFailure("ACCOUNT_SUSPENDED");
+            throw new AuthenticationException(AuthFaultCode.AUTH_004); // ACCOUNT_SUSPENDED
+        }
 
-		boolean requiresMfa = requiresMfa(user);
+        if (!passwordService.matches(password, user.getPasswordHash())) {
+            lockoutService.recordFailedLogin(user, ipHash, userAgentHash, "INVALID_CREDENTIALS");
+            auditLogService.logLoginAttempt(
+                    user.getId(),
+                    user.getEmailHash(),
+                    ipHash,
+                    userAgentHash,
+                    "FAILURE",
+                    "INVALID_CREDENTIALS");
+            authMetrics.recordLoginFailure("INVALID_CREDENTIALS");
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-		return new AuthenticationResult(
-			accessToken,
-			refreshTokenResult.entity().getId().toString(),
-			roles,
-			requiresMfa
-		);
-	}
+        if (!user.isEmailVerified()) {
+            auditLogService.logLoginAttempt(
+                    user.getId(),
+                    user.getEmailHash(),
+                    ipHash,
+                    userAgentHash,
+                    "FAILURE",
+                    "EMAIL_NOT_VERIFIED");
+            authMetrics.recordLoginFailure("EMAIL_NOT_VERIFIED");
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-	@Transactional
-	public AuthenticationResult refreshTokens (String rawRefreshToken, String ipAddress, String userAgent) {
-		String ipHash = hashingService.ipHash(ipAddress);
-		String userAgentHash = hashingService.userAgentHash(userAgent);
+        lockoutService.recordSuccessfulLogin(user, ipHash, userAgentHash);
 
-		RefreshToken currentToken = refreshTokenService.validateRefreshToken(rawRefreshToken);
+        Set<String> roles = new HashSet<>();
+        for (RoleEntity role : user.getRoles()) {
+            roles.add(role.getName().name());
+        }
 
-		RefreshToken newToken = refreshTokenService.rotateRefreshToken(
-			currentToken, ipHash, userAgentHash
-		);
+        String accessToken =
+                jwtService.generateAccessToken(
+                        user.getId(), user.getEmail(), roles, null, user.getStatus());
 
-		Optional<User> userOpt = userRepository.findByIdWithRoles(newToken.getUserId());
-		if (userOpt.isEmpty()) {
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+        RefreshTokenService.RefreshTokenCreationResult refreshTokenResult =
+                refreshTokenService.createRefreshToken(
+                        user.getId(), ipHash, userAgentHash, deviceFingerprint);
 
-		User user = userOpt.get();
+        userRepository.updateLastLoginAt(user.getId(), Instant.now());
 
-		if (user.getStatus() == AccountStatus.SUSPENDED || user.getStatus() == AccountStatus.DELETED) {
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+        auditLogService.logLoginAttempt(
+                user.getId(), user.getEmailHash(), ipHash, userAgentHash, "SUCCESS", null);
+        authMetrics.recordLoginSuccess();
 
-		if (user.isLocked()) {
-			throw new AuthenticationException(AuthFaultCode.AUTH_003);
-		}
+        boolean requiresMfa = requiresMfa(user);
 
-		if (!user.isEmailVerified()) {
-			throw new AuthenticationException(AuthFaultCode.AUTH_002);
-		}
+        return new AuthenticationResult(
+                accessToken, refreshTokenResult.entity().getId().toString(), roles, requiresMfa);
+    }
 
-		Set<String> roles = new HashSet<>();
-		for (RoleEntity role : user.getRoles()) {
-			roles.add(role.getName().name());
-		}
+    @Transactional
+    public AuthenticationResult refreshTokens(
+            String rawRefreshToken, String ipAddress, String userAgent) {
+        String ipHash = hashingService.ipHash(ipAddress);
 
-		String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), roles, null, user.getStatus());
+        String userAgentHash = hashingService.userAgentHash(userAgent);
 
-		auditLogService.logTokenRefresh(user.getId(), "SUCCESS", null);
+        RefreshToken currentToken = refreshTokenService.validateRefreshToken(rawRefreshToken);
 
-		boolean requiresMfa = requiresMfa(user);
+        RefreshToken newToken =
+                refreshTokenService.rotateRefreshToken(currentToken, ipHash, userAgentHash);
 
-		return new AuthenticationResult(
-			accessToken,
-			newToken.getId().toString(),
-			roles,
-			requiresMfa
-		);
-	}
+        Optional<User> userOpt = userRepository.findByIdWithRoles(newToken.getUserId());
+        if (userOpt.isEmpty()) {
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-	@Transactional
-	public void logout (String accessToken, String refreshTokenValue) {
-		if (accessToken != null) {
-			jwtService.blacklistToken(accessToken, jwtService.getRemainingTtlSeconds(accessToken));
-		}
+        User user = userOpt.get();
 
-		if (refreshTokenValue != null) {
-			try {
-				RefreshToken token = refreshTokenService.validateRefreshToken(refreshTokenValue);
-				refreshTokenService.revokeToken(token, "USER_LOGOUT");
-			} catch (Exception e) {
-				log.debug("Could not revoke refresh token: {}", e.getMessage());
-			}
-		}
-	}
+        if (user.getStatus() == AccountStatus.SUSPENDED
+                || user.getStatus() == AccountStatus.DELETED) {
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-	@Transactional
-	public void logoutAllDevices (UUID userId) {
-		refreshTokenService.revokeAllUserTokens(userId, "GLOBAL_LOGOUT");
-	}
+        if (user.isLocked()) {
+            throw new AuthenticationException(AuthFaultCode.AUTH_003);
+        }
 
-	@Transactional
-	public void revokeAllTokensForUser (UUID userId, String reason) {
-		refreshTokenService.revokeAllUserTokens(userId, reason);
-	}
+        if (!user.isEmailVerified()) {
+            throw new AuthenticationException(AuthFaultCode.AUTH_002);
+        }
 
-	private boolean requiresMfa (User user) {
-		if (!user.isMfaEnabled()) {
-			return false;
-		}
+        Set<String> roles = new HashSet<>();
+        for (RoleEntity role : user.getRoles()) {
+            roles.add(role.getName().name());
+        }
 
-		for (RoleEntity role : user.getRoles()) {
-			if (role.isMfaRequired()) {
-				return true;
-			}
-		}
+        String accessToken =
+                jwtService.generateAccessToken(
+                        user.getId(), user.getEmail(), roles, null, user.getStatus());
 
-		return false;
-	}
+        auditLogService.logTokenRefresh(user.getId(), "SUCCESS", null);
 
-	public record AuthenticationResult(
-		String accessToken,
-		String refreshTokenId,
-		Set<String> roles,
-		boolean requiresMfa
-	) { }
+        boolean requiresMfa = requiresMfa(user);
+
+        return new AuthenticationResult(
+                accessToken, newToken.getId().toString(), roles, requiresMfa);
+    }
+
+    @Transactional
+    public void logout(String accessToken, String refreshTokenValue) {
+        if (accessToken != null) {
+            jwtService.blacklistToken(accessToken, jwtService.getRemainingTtlSeconds(accessToken));
+        }
+
+        if (refreshTokenValue != null) {
+            try {
+                RefreshToken token = refreshTokenService.validateRefreshToken(refreshTokenValue);
+                refreshTokenService.revokeToken(token, "USER_LOGOUT");
+            } catch (Exception e) {
+                log.debug("Could not revoke refresh token: {}", e.getMessage());
+            }
+        }
+    }
+
+    @Transactional
+    public void logoutAllDevices(UUID userId) {
+        refreshTokenService.revokeAllUserTokens(userId, "GLOBAL_LOGOUT");
+    }
+
+    @Transactional
+    public void revokeAllTokensForUser(UUID userId, String reason) {
+        refreshTokenService.revokeAllUserTokens(userId, reason);
+    }
+
+    private boolean requiresMfa(User user) {
+        if (!user.isMfaEnabled()) {
+            return false;
+        }
+
+        for (RoleEntity role : user.getRoles()) {
+            if (role.isMfaRequired()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public record AuthenticationResult(
+            String accessToken, String refreshTokenId, Set<String> roles, boolean requiresMfa) {}
 }

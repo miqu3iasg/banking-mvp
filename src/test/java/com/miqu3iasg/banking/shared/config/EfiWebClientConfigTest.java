@@ -1,5 +1,9 @@
 package com.miqu3iasg.banking.shared.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
+
 import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,47 +13,47 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClient.Builder;
 import org.springframework.beans.factory.ObjectProvider;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.*;
+import org.springframework.web.reactive.function.client.WebClient;
 
 /**
  * Tests for {@link EfiWebClientConfig}.
  *
  * <h2>Test Conditions</h2>
+ *
  * <ul>
- *   <li><b>No external dependencies:</b> All external services are mocked using Mockito.</li>
- *   <li><b>No network required:</b> Tests do not connect to Efí Bank or any external server.</li>
+ *   <li><b>No external dependencies:</b> All external services are mocked using Mockito.
+ *   <li><b>No network required:</b> Tests do not connect to Efí Bank or any external server.
  *   <li><b>Isolation:</b> Each test method mocks all dependencies independently and can run in any
- *       order.</li>
+ *       order.
  *   <li><b>Test resources:</b> Uses {@code src/test/resources/test-cert.p12} as a PKCS#12 keystore
- *       with password {@code changeit}.</li>
+ *       with password {@code changeit}.
  * </ul>
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class EfiWebClientConfigTest {
 
+    /** The Truststore Path Property. */
     private static final String TRUSTSTORE_PATH_PROPERTY = "EFI_TRUSTSTORE_PATH";
+
+    /** The Truststore Password Property. */
     private static final String TRUSTSTORE_PASSWORD_PROPERTY = "EFI_TRUSTSTORE_PASSWORD";
+
+    /** The Test Cert Path. */
     private static final String TEST_CERT_PATH = "classpath:test-cert.p12";
+
+    /** The Test Cert Password. */
     private static final String TEST_CERT_PASSWORD = "changeit";
 
-    @Mock
-    private EfiPixProperties pixProps;
+    /** The Pix Props. */
+    @Mock private EfiPixProperties pixProps;
 
-    @Mock
-    private ObjectProvider<WebClient.Builder> webClientBuilderProvider;
+    @Mock private ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
-    @Mock
-    private WebClient.Builder webClientBuilder;
+    @Mock private WebClient.Builder webClientBuilder;
 
-    @Mock
-    private WebClient webClient;
+    @Mock private WebClient webClient;
 
     @Test
     void buildMtlsHttpClient_withTrustStorePath_setsTrustManager() throws Exception {
@@ -88,6 +92,7 @@ class EfiWebClientConfigTest {
     void buildMtlsHttpClient_withNonExistentTrustStore_throwsIOException() throws Exception {
         // Given: A non-existent truststore path
         Path tempDir = Files.createTempDirectory("efi-truststore-test");
+
         Path nonExistentTruststore = tempDir.resolve("nonexistent.p12");
 
         EfiProperties props = mock(EfiProperties.class);
@@ -105,7 +110,8 @@ class EfiWebClientConfigTest {
             when(webClientBuilder.clone()).thenReturn(webClientBuilder);
             when(webClientBuilder.baseUrl(anyString())).thenReturn(webClientBuilder);
             when(webClientBuilder.clientConnector(any())).thenReturn(webClientBuilder);
-            when(webClientBuilder.defaultHeader(anyString(), anyString())).thenReturn(webClientBuilder);
+            when(webClientBuilder.defaultHeader(anyString(), anyString()))
+                    .thenReturn(webClientBuilder);
             when(webClientBuilder.build()).thenReturn(webClient);
 
             // When: buildMtlsHttpClient is called with a non-existent truststore
@@ -142,7 +148,8 @@ class EfiWebClientConfigTest {
     }
 
     @Test
-    void buildMtlsHttpClient_withoutTrustStorePassword_throwsIllegalStateException() throws Exception {
+    void buildMtlsHttpClient_withoutTrustStorePassword_throwsIllegalStateException()
+            throws Exception {
         // Given: Truststore path set but no password
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);

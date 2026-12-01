@@ -38,16 +38,16 @@ If the PR is squash-merged, the title becomes the commit message, so it must be 
 
 ## 4. Description: what the template asks and why
 
-| Section | What to write |
-|---|---|
-| **Summary** | One or two sentences: what changes and why now. |
-| **Context / links** | Related ADR(s), `README.md` section, issue. Example: `ADR-003`, "Transfers" section of the README. |
-| **Approach** | The design in brief, and the main alternative rejected. Skip for trivial changes. |
+| Section                | What to write                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Summary**            | One or two sentences: what changes and why now.                                                                                                                           |
+| **Context / links**    | Related ADR(s), `README.md` section, issue. Example: `ADR-003`, "Transfers" section of the README.                                                                        |
+| **Approach**           | The design in brief, and the main alternative rejected. Skip for trivial changes.                                                                                         |
 | **Invariants touched** | Which correctness properties this could affect (idempotency, outbox, transfer lock ordering, optimistic locking, transaction atomicity) and how you know they still hold. |
-| **Tests** | What was added or changed and at which layer (unit, integration, concurrency, E2E). For a bug fix: the test or scenario that now passes. |
-| **Evidence** | Real numbers only: seeds executed, simulated hours, mutation score, benchmark with methodology. Never estimate. |
-| **Risk and rollback** | What could go wrong, blast radius, how to revert. Flag any persisted format or protocol change. |
-| **Docs** | ADR written/updated, README updated, guides updated, `docs/bugs/` entry if a bug was found. |
+| **Tests**              | What was added or changed and at which layer (unit, integration, concurrency, E2E). For a bug fix: the test or scenario that now passes.                                  |
+| **Evidence**           | Real numbers only: seeds executed, simulated hours, mutation score, benchmark with methodology. Never estimate.                                                           |
+| **Risk and rollback**  | What could go wrong, blast radius, how to revert. Flag any persisted format or protocol change.                                                                           |
+| **Docs**               | ADR written/updated, README updated, guides updated, `docs/bugs/` entry if a bug was found.                                                                               |
 
 ---
 
@@ -90,16 +90,16 @@ General:
 
 By area:
 
-| Area | Focus |
-|---|---|
-| `account` | Creation, blocking, unblocking, closing; document validation; idempotency on account opening |
-| `transaction` | Deposit, withdrawal, transfer; ordered pessimistic locking; optimistic locking (`@Version`); history |
-| `pix` | Charges, PIX keys, webhook (IP allowlist, trusted-proxy), mTLS to Efí Bank, expiration |
-| `boleto` | Issuance, payment webhook, expiration scheduling, standardized fault codes |
-| `auth` | RS256 JWT + rotation, JWKS, TOTP MFA, API Keys, RBAC, lockout, rate limiting, fail-closed blacklist, audit log |
-| `compliance` | CPF/CNPJ validation via BrasilAPI |
-| `shared` | Idempotency (`IdempotentOperationExecutor`), outbox (`OutboxProcessor`), global exceptions, observability, config |
-| `docs` / `adr` | Real alternatives; honest negatives; template followed; links resolve |
+| Area           | Focus                                                                                                             |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `account`      | Creation, blocking, unblocking, closing; document validation; idempotency on account opening                      |
+| `transaction`  | Deposit, withdrawal, transfer; ordered pessimistic locking; optimistic locking (`@Version`); history              |
+| `pix`          | Charges, PIX keys, webhook (IP allowlist, trusted-proxy), mTLS to Efí Bank, expiration                            |
+| `boleto`       | Issuance, payment webhook, expiration scheduling, standardized fault codes                                        |
+| `auth`         | RS256 JWT + rotation, JWKS, TOTP MFA, API Keys, RBAC, lockout, rate limiting, fail-closed blacklist, audit log    |
+| `compliance`   | CPF/CNPJ validation via BrasilAPI                                                                                 |
+| `shared`       | Idempotency (`IdempotentOperationExecutor`), outbox (`OutboxProcessor`), global exceptions, observability, config |
+| `docs` / `adr` | Real alternatives; honest negatives; template followed; links resolve                                             |
 
 ---
 

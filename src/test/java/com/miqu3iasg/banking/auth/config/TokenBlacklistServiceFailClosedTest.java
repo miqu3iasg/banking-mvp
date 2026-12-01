@@ -1,22 +1,24 @@
 package com.miqu3iasg.banking.auth.config;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.data.redis.core.StringRedisTemplate;
-
-import java.time.Duration;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+/** Class TokenBlacklistServiceFailClosedTest. */
 class TokenBlacklistServiceFailClosedTest {
 
+    /** The Blacklist Service. */
     private RedisConfig.TokenBlacklistService blacklistService;
+
+    /** The Redis Template. */
     private StringRedisTemplate redisTemplate;
 
     @BeforeEach
-    void setUp () {
+    void setUp() {
         redisTemplate = mock(StringRedisTemplate.class);
 
         AuthProperties authProperties = new AuthProperties();
@@ -28,9 +30,9 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenRedisUnavailable_thenReturnsTrueFailClosed () {
+    void isBlacklisted_whenRedisUnavailable_thenReturnsTrueFailClosed() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti"))
-            .thenThrow(new RuntimeException("Redis connection refused"));
+                .thenThrow(new RuntimeException("Redis connection refused"));
 
         boolean result = blacklistService.isBlacklisted("some-jti");
 
@@ -38,7 +40,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenTokenNotBlacklisted_thenReturnsFalse () {
+    void isBlacklisted_whenTokenNotBlacklisted_thenReturnsFalse() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti")).thenReturn(false);
 
         boolean result = blacklistService.isBlacklisted("some-jti");
@@ -47,7 +49,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenTokenBlacklisted_thenReturnsTrue () {
+    void isBlacklisted_whenTokenBlacklisted_thenReturnsTrue() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti")).thenReturn(true);
 
         boolean result = blacklistService.isBlacklisted("some-jti");
@@ -56,11 +58,14 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void blacklistToken_whenRedisUnavailable_thenLogsWarningAndDoesNotThrow () {
-        when(redisTemplate.opsForValue()).thenThrow(new RuntimeException("Redis connection refused"));
+    void blacklistToken_whenRedisUnavailable_thenLogsWarningAndDoesNotThrow() {
+        when(redisTemplate.opsForValue())
+                .thenThrow(new RuntimeException("Redis connection refused"));
 
-        assertThatNoException().isThrownBy(() ->
-            blacklistService.blacklistToken("some-jti", java.time.Duration.ofSeconds(3600))
-        );
+        assertThatNoException()
+                .isThrownBy(
+                        () ->
+                                blacklistService.blacklistToken(
+                                        "some-jti", java.time.Duration.ofSeconds(3600)));
     }
 }

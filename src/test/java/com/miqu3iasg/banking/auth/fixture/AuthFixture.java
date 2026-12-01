@@ -1,17 +1,13 @@
 package com.miqu3iasg.banking.auth.fixture;
 
 import com.miqu3iasg.banking.auth.domain.*;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 
-/**
- * Test data builder for auth domain objects.
- */
+/** Test data builder for auth domain objects. */
 public class AuthFixture {
 
     private AuthFixture() {}
@@ -157,8 +153,11 @@ public class AuthFixture {
     private static String hash(String input) {
         try {
             return java.util.Base64.getEncoder()
-                    .encodeToString(java.security.MessageDigest.getInstance("SHA-256")
-                            .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    .encodeToString(
+                            java.security.MessageDigest.getInstance("SHA-256")
+                                    .digest(
+                                            input.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new RuntimeException("SHA-256 not available", e);
         }

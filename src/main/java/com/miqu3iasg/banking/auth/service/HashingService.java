@@ -1,18 +1,19 @@
 package com.miqu3iasg.banking.auth.service;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
+/** Class HashingService. */
 @Slf4j
 @Service
 public class HashingService {
 
+    /** The Secure Random. */
     private final SecureRandom secureRandom = new SecureRandom();
 
     public String sha256(String input) {
@@ -58,6 +59,7 @@ public class HashingService {
             return sha256Truncated("unknown:ua", 32);
         }
         String normalized = userAgent.length() > 200 ? userAgent.substring(0, 200) : userAgent;
+
         return sha256Truncated("ua:" + normalized, 32);
     }
 

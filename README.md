@@ -97,42 +97,42 @@ flowchart TD
 
 ### Technical stack
 
-| Layer | Technology | Justification |
-|---|---|---|
-| Runtime | Java 21 | LTS with extended support and virtual threads available |
-| Framework | Spring Boot 4 + Spring MVC | Mature ecosystem; native integration with JPA, Resilience4j, and Actuator |
-| HTTP Client | WebClient (Spring WebFlux) | Superior connection management and timeouts vs `RestTemplate`; **mTLS via PKCS#12** support |
-| Persistence | Spring Data JPA + Hibernate | ORM mapping of domain aggregates |
-| Migrations | Flyway | Deterministic and traceable schema versioning |
-| Database | PostgreSQL 17 | ACID guarantees, JSONB, partial indexes, and CHECK constraints for financial invariants |
-| Cache | Caffeine | Low-latency in-process cache for OAuth tokens and CNPJ lookups |
-| Distributed state | Redis 7 | Atomic rate limiting (Lua script), JWT blacklist, lockout, and TOTP replay protection |
-| Security | Spring Security + JJWT | Asymmetric RS256 JWT with key rotation, JWKS, MFA TOTP (RFC 6238), API Keys, RBAC |
-| Resilience | Resilience4j (Retry) + Spring Retry | Exponential backoff + jitter for PSP; circuit breaker configured (pending activation) |
-| Scheduling | ShedLock (JDBC LockProvider) | Distributed locking for schedulers in multi-instance deployments |
-| Observability | Actuator + Prometheus + Grafana + Jaeger + OpenTelemetry | Per-domain metrics, distributed OTLP tracing, log↔trace correlation |
-| Documentation | Springdoc (OpenAPI 3) | Swagger UI generated from code |
+| Layer             | Technology                                               | Justification                                                                               |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Runtime           | Java 21                                                  | LTS with extended support and virtual threads available                                     |
+| Framework         | Spring Boot 4 + Spring MVC                               | Mature ecosystem; native integration with JPA, Resilience4j, and Actuator                   |
+| HTTP Client       | WebClient (Spring WebFlux)                               | Superior connection management and timeouts vs `RestTemplate`; **mTLS via PKCS#12** support |
+| Persistence       | Spring Data JPA + Hibernate                              | ORM mapping of domain aggregates                                                            |
+| Migrations        | Flyway                                                   | Deterministic and traceable schema versioning                                               |
+| Database          | PostgreSQL 17                                            | ACID guarantees, JSONB, partial indexes, and CHECK constraints for financial invariants     |
+| Cache             | Caffeine                                                 | Low-latency in-process cache for OAuth tokens and CNPJ lookups                              |
+| Distributed state | Redis 7                                                  | Atomic rate limiting (Lua script), JWT blacklist, lockout, and TOTP replay protection       |
+| Security          | Spring Security + JJWT                                   | Asymmetric RS256 JWT with key rotation, JWKS, MFA TOTP (RFC 6238), API Keys, RBAC           |
+| Resilience        | Resilience4j (Retry) + Spring Retry                      | Exponential backoff + jitter for PSP; circuit breaker configured (pending activation)       |
+| Scheduling        | ShedLock (JDBC LockProvider)                             | Distributed locking for schedulers in multi-instance deployments                            |
+| Observability     | Actuator + Prometheus + Grafana + Jaeger + OpenTelemetry | Per-domain metrics, distributed OTLP tracing, log↔trace correlation                         |
+| Documentation     | Springdoc (OpenAPI 3)                                    | Swagger UI generated from code                                                              |
 
 ---
 
 ## Design decisions
 
-| Decision | Motivation | Trade-off |
-|---|---|---|
-| **PostgreSQL 17** | ACID guarantees for financial data; JSONB, partial indexes, and CHECK constraints | Requires explicit connection pool sizing |
-| **Spring MVC + WebClient** | Synchronous REST API with modern HTTP client and mTLS for PSPs | Mixed model requires discipline in `.block()` usage |
-| **Caffeine (local cache)** | Sub-millisecond OAuth tokens, no operational cost of Redis | Cache not shared across instances |
-| **Redis 7 (security)** | Shared security state across instances: atomic rate limiting, JWT blacklist, progressive lockout, and TOTP replay | Adds infrastructure component with configurable fail-open/fail-closed |
-| **JWT RS256 with key rotation** | Asymmetric signature verifiable via JWKS; dual parser (current + previous) on rotation | RSA keys on disk; migration to Vault/KMS recommended in production |
-| **MFA TOTP in-house (RFC 6238)** | AES-256-GCM secret, replay protection per slot in Redis, constant-time comparison | Custom cryptographic code requires rigorous testing (covered) |
-| **Transactional Outbox** | Guaranteed event delivery without distributed transactions; dispatcher registry with exponential retry | Eventual consistency with polling window (5s by default) |
-| **Database-based idempotency** | Safe retries on all mutating operations; claim via `INSERT ... ON CONFLICT DO NOTHING` + polling winner/loser | Additional write per mutating request |
-| **Optimistic locking** | `@Version` on aggregate roots; low cost in low-contention scenarios | Retries under high contention |
-| **Pessimistic locking on transfers** | `SELECT FOR UPDATE` on accounts in ascending UUID order eliminates circular wait | Longer lock retention |
-| **Flyway for entire schema** | Versioned and auditable history of all tables | Schema changes require explicit migration |
-| **Resilience4j (Retry + Circuit Breaker)** | Tolerance to transient failures and PSP failure isolation | Retries increase load on an already degraded PSP |
-| **ShedLock for schedulers** | Safe expiration/cleanup jobs in multi-instance; paginated processing with `REQUIRES_NEW` per item | Dependency on `shedlock` table |
-| **No message broker** | The Outbox replaces Kafka/RabbitMQ, reducing operational complexity | Throughput limited to processor polling |
+| Decision                                   | Motivation                                                                                                        | Trade-off                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **PostgreSQL 17**                          | ACID guarantees for financial data; JSONB, partial indexes, and CHECK constraints                                 | Requires explicit connection pool sizing                              |
+| **Spring MVC + WebClient**                 | Synchronous REST API with modern HTTP client and mTLS for PSPs                                                    | Mixed model requires discipline in `.block()` usage                   |
+| **Caffeine (local cache)**                 | Sub-millisecond OAuth tokens, no operational cost of Redis                                                        | Cache not shared across instances                                     |
+| **Redis 7 (security)**                     | Shared security state across instances: atomic rate limiting, JWT blacklist, progressive lockout, and TOTP replay | Adds infrastructure component with configurable fail-open/fail-closed |
+| **JWT RS256 with key rotation**            | Asymmetric signature verifiable via JWKS; dual parser (current + previous) on rotation                            | RSA keys on disk; migration to Vault/KMS recommended in production    |
+| **MFA TOTP in-house (RFC 6238)**           | AES-256-GCM secret, replay protection per slot in Redis, constant-time comparison                                 | Custom cryptographic code requires rigorous testing (covered)         |
+| **Transactional Outbox**                   | Guaranteed event delivery without distributed transactions; dispatcher registry with exponential retry            | Eventual consistency with polling window (5s by default)              |
+| **Database-based idempotency**             | Safe retries on all mutating operations; claim via `INSERT ... ON CONFLICT DO NOTHING` + polling winner/loser     | Additional write per mutating request                                 |
+| **Optimistic locking**                     | `@Version` on aggregate roots; low cost in low-contention scenarios                                               | Retries under high contention                                         |
+| **Pessimistic locking on transfers**       | `SELECT FOR UPDATE` on accounts in ascending UUID order eliminates circular wait                                  | Longer lock retention                                                 |
+| **Flyway for entire schema**               | Versioned and auditable history of all tables                                                                     | Schema changes require explicit migration                             |
+| **Resilience4j (Retry + Circuit Breaker)** | Tolerance to transient failures and PSP failure isolation                                                         | Retries increase load on an already degraded PSP                      |
+| **ShedLock for schedulers**                | Safe expiration/cleanup jobs in multi-instance; paginated processing with `REQUIRES_NEW` per item                 | Dependency on `shedlock` table                                        |
+| **No message broker**                      | The Outbox replaces Kafka/RabbitMQ, reducing operational complexity                                               | Throughput limited to processor polling                               |
 
 ---
 
@@ -401,7 +401,7 @@ erDiagram
 
 ### Authentication and audit data model
 
-```mermaid
+````mermaid
 erDiagram
     users {
         uuid id PK
@@ -506,7 +506,7 @@ cp .env.example .env.local
 #   - EFI_CLIENT_ID / EFI_CLIENT_SECRET
 #   - EFI_CERT_PATH / EFI_CERT_PASSWORD
 #   - EFI_WEBHOOK_URL (use ngrok or similar in local development)
-```
+````
 
 **2. Start infrastructure**
 
@@ -534,18 +534,18 @@ This starts PostgreSQL 17, Redis 7, Prometheus, Grafana, and Jaeger.
 
 ### Infrastructure endpoints
 
-| Service | Address |
-|---|---|
-| Application | `http://localhost:8085` |
-| PostgreSQL | `localhost:5434` |
-| Redis | `localhost:6379` |
-| Swagger UI | `http://localhost:8085/swagger-ui.html` |
-| Health check | `http://localhost:8085/actuator/health` |
-| Prometheus metrics | `http://localhost:8085/actuator/prometheus` |
-| Prometheus UI | `http://localhost:9090` |
-| Grafana | `http://localhost:3000` |
-| Jaeger UI | `http://localhost:16686` |
-| Jaeger OTLP (traces) | `localhost:4318` |
+| Service              | Address                                     |
+| -------------------- | ------------------------------------------- |
+| Application          | `http://localhost:8085`                     |
+| PostgreSQL           | `localhost:5434`                            |
+| Redis                | `localhost:6379`                            |
+| Swagger UI           | `http://localhost:8085/swagger-ui.html`     |
+| Health check         | `http://localhost:8085/actuator/health`     |
+| Prometheus metrics   | `http://localhost:8085/actuator/prometheus` |
+| Prometheus UI        | `http://localhost:9090`                     |
+| Grafana              | `http://localhost:3000`                     |
+| Jaeger UI            | `http://localhost:16686`                    |
+| Jaeger OTLP (traces) | `localhost:4318`                            |
 
 ---
 
@@ -555,42 +555,42 @@ banking-mvp uses an enterprise-grade, configurable code quality toolchain. The t
 
 ### Toolchain overview
 
-| Tool | Responsibility | Config |
-|------|----------------|--------|
-| Maven Enforcer | Java/Maven version, dependency convergence | `pom.xml` |
-| Maven Compiler | `-Xlint:all` warnings, Java 21 release mode | `pom.xml` |
-| Spotless + Google Java Format | Code formatting (apply + verify) | `pom.xml` |
-| Checkstyle | Naming, imports, whitespace, Javadoc, complexity | `.quality/checkstyle/` |
-| PMD + CPD | Code smells, complexity, copy-paste detection | `.quality/pmd/pmd.xml` |
-| SpotBugs + FindSecBugs | Bytecode defects, null, concurrency, security | `.quality/spotbugs/` |
-| JaCoCo | Test coverage (XML + HTML reports) | `pom.xml` (coverage profile) |
-| Javadoc + DocLint | API documentation generation and validation | `pom.xml` (javadoc profile) |
-| ArchUnit | Layer boundaries, package dependencies | `src/test/java/.../architecture/ArchitectureTest.java` |
-| Revapi | API compatibility (declared, not bound) | `pom.xml` (pluginManagement) |
-| OWASP Dependency-Check | Dependency vulnerability analysis | `.quality/dependency-check/suppressions.xml` |
-| CycloneDX | SBOM generation | `pom.xml` (security profile) |
-| PIT | Mutation testing | `pom.xml` (mutation profile) |
-| SonarQube | Centralized quality layer (external server) | CLI / `sonar-maven-plugin` |
+| Tool                          | Responsibility                                   | Config                                                 |
+| ----------------------------- | ------------------------------------------------ | ------------------------------------------------------ |
+| Maven Enforcer                | Java/Maven version, dependency convergence       | `pom.xml`                                              |
+| Maven Compiler                | `-Xlint:all` warnings, Java 21 release mode      | `pom.xml`                                              |
+| Spotless + Google Java Format | Code formatting (apply + verify)                 | `pom.xml`                                              |
+| Checkstyle                    | Naming, imports, whitespace, Javadoc, complexity | `.quality/checkstyle/`                                 |
+| PMD + CPD                     | Code smells, complexity, copy-paste detection    | `.quality/pmd/pmd.xml`                                 |
+| SpotBugs + FindSecBugs        | Bytecode defects, null, concurrency, security    | `.quality/spotbugs/`                                   |
+| JaCoCo                        | Test coverage (XML + HTML reports)               | `pom.xml` (coverage profile)                           |
+| Javadoc + DocLint             | API documentation generation and validation      | `pom.xml` (javadoc profile)                            |
+| ArchUnit                      | Layer boundaries, package dependencies           | `src/test/java/.../architecture/ArchitectureTest.java` |
+| Revapi                        | API compatibility (declared, not bound)          | `pom.xml` (pluginManagement)                           |
+| OWASP Dependency-Check        | Dependency vulnerability analysis                | `.quality/dependency-check/suppressions.xml`           |
+| CycloneDX                     | SBOM generation                                  | `pom.xml` (security profile)                           |
+| PIT                           | Mutation testing                                 | `pom.xml` (mutation profile)                           |
+| SonarQube                     | Centralized quality layer (external server)      | CLI / `sonar-maven-plugin`                             |
 
 ### Developer commands
 
 All commands run from the repository root using the Maven wrapper (`./mvnw`). Commands marked **report-only** run the analyzers and produce reports without failing on existing legacy violations.
 
-| Command | Purpose | Modifies files? | Generates reports? | Fails on legacy violations? |
-|---------|---------|-----------------|--------------------|-----------------------------|
-| `./mvnw -q compile` | Compile main sources (with `-Xlint:all`) | No | No | No |
-| `./mvnw verify -DskipTests` | Build + Checkstyle (report-only) | No | `target/checkstyle-result.xml` | No |
-| `./mvnw spotless:apply` | Auto-format sources with Google Java Format | **Yes** | No | N/A |
-| `./mvnw spotless:check` | Verify formatting without modifying files | No | Console output | Yes (legacy failures allowed in CI via `|| true`) |
-| `./mvnw pmd:check` | PMD static analysis (report-only) | No | `target/pmd.xml` | No |
-| `./mvnw spotbugs:check` | SpotBugs + FindSecBugs bytecode analysis | No | `target/spotbugs.xml` | No |
-| `./mvnw javadoc:javadoc -Ddoclint=all` | Generate API docs with DocLint | No | `target/site/apidocs/` | No (failOnError=false) |
-| `./mvnw test -Dtest='*ArchitectureTest,*'` | ArchUnit architectural validation | No | Surefire reports | No (rules pass on current code) |
-| `./mvnw -P coverage verify -DskipTests` | JaCoCo coverage report | No | `target/site/jacoco/` | No (20% thresholds) |
-| `./mvnw -P quality verify` | Full quality gate (fail-fast) | No | All analyzer reports | **Yes** (opt-in, post-baseline) |
-| `./mvnw -P security dependency-check:check` | Dependency vulnerability scan | No | `target/dependency-check-report.html` | No |
-| `./mvnw -P security cyclonedx:makeAggregateBom` | Generate CycloneDX SBOM | No | `target/cyclonedx-*` | No |
-| `./mvnw -P mutation org.pitest:pitest-maven:mutationCoverage` | PIT mutation testing (independent) | No | `target/pit-reports/` | No |
+| Command                                                       | Purpose                                     | Modifies files? | Generates reports?                    | Fails on legacy violations?              |
+| ------------------------------------------------------------- | ------------------------------------------- | --------------- | ------------------------------------- | ---------------------------------------- |
+| `./mvnw -q compile`                                           | Compile main sources (with `-Xlint:all`)    | No              | No                                    | No                                       |
+| `./mvnw verify -DskipTests`                                   | Build + Checkstyle (report-only)            | No              | `target/checkstyle-result.xml`        | No                                       |
+| `./mvnw spotless:apply`                                       | Auto-format sources with Google Java Format | **Yes**         | No                                    | N/A                                      |
+| `./mvnw spotless:check`                                       | Verify formatting without modifying files   | No              | Console output                        | Yes (legacy failures allowed in CI via ` |     | true`) |
+| `./mvnw pmd:check`                                            | PMD static analysis (report-only)           | No              | `target/pmd.xml`                      | No                                       |
+| `./mvnw spotbugs:check`                                       | SpotBugs + FindSecBugs bytecode analysis    | No              | `target/spotbugs.xml`                 | No                                       |
+| `./mvnw javadoc:javadoc -Ddoclint=all`                        | Generate API docs with DocLint              | No              | `target/site/apidocs/`                | No (failOnError=false)                   |
+| `./mvnw test -Dtest='*ArchitectureTest,*'`                    | ArchUnit architectural validation           | No              | Surefire reports                      | No (rules pass on current code)          |
+| `./mvnw -P coverage verify -DskipTests`                       | JaCoCo coverage report                      | No              | `target/site/jacoco/`                 | No (20% thresholds)                      |
+| `./mvnw -P quality verify`                                    | Full quality gate (fail-fast)               | No              | All analyzer reports                  | **Yes** (opt-in, post-baseline)          |
+| `./mvnw -P security dependency-check:check`                   | Dependency vulnerability scan               | No              | `target/dependency-check-report.html` | No                                       |
+| `./mvnw -P security cyclonedx:makeAggregateBom`               | Generate CycloneDX SBOM                     | No              | `target/cyclonedx-*`                  | No                                       |
+| `./mvnw -P mutation org.pitest:pitest-maven:mutationCoverage` | PIT mutation testing (independent)          | No              | `target/pit-reports/`                 | No                                       |
 
 > **Note on local execution:** This environment runs JDK 25 while the project targets Java 21. Several bytecode/class-file-based tools (PMD, SpotBugs, JaCoCo report, PIT, Spotless) depend on internal JDK/`javac` APIs that changed between JDK 21 and JDK 25, so they may not execute locally. They are verified to run under JDK 21 in CI. The configuration is valid and version-pinned.
 
@@ -605,6 +605,7 @@ The GitHub Actions workflow (`.github/workflows/ci.yml`) runs these stages:
 5. **Docker build & push** — to GHCR on `main`.
 
 Separate, on-demand workflows:
+
 - `.github/workflows/mutation.yml` — PIT mutation testing (expensive, independent).
 - `.github/workflows/security.yml` — OWASP Dependency-Check + CycloneDX SBOM (expensive, independent).
 
@@ -617,17 +618,17 @@ Separate, on-demand workflows:
 
 ### Reports and artifacts
 
-| Tool | Report location |
-|------|-----------------|
-| Checkstyle | `target/checkstyle-result.xml` |
-| PMD | `target/pmd.xml` |
-| SpotBugs | `target/spotbugs.xml` |
-| JaCoCo (execution data) | `target/jacoco-data/` / `target/site/jacoco/` |
-| Javadoc | `target/site/apidocs/` |
-| Dependency-Check | `target/dependency-check-report.html`, `target/dependency-check.sarif` |
-| CycloneDX SBOM | `target/cyclonedx-*.{json,xml}` |
-| PIT | `target/pit-reports/` |
-| Surefire | `target/surefire-reports/` |
+| Tool                    | Report location                                                        |
+| ----------------------- | ---------------------------------------------------------------------- |
+| Checkstyle              | `target/checkstyle-result.xml`                                         |
+| PMD                     | `target/pmd.xml`                                                       |
+| SpotBugs                | `target/spotbugs.xml`                                                  |
+| JaCoCo (execution data) | `target/jacoco-data/` / `target/site/jacoco/`                          |
+| Javadoc                 | `target/site/apidocs/`                                                 |
+| Dependency-Check        | `target/dependency-check-report.html`, `target/dependency-check.sarif` |
+| CycloneDX SBOM          | `target/cyclonedx-*.{json,xml}`                                        |
+| PIT                     | `target/pit-reports/`                                                  |
+| Surefire                | `target/surefire-reports/`                                             |
 
 ### Technical decisions
 
@@ -653,22 +654,22 @@ Future initiatives should: establish per-tool baselines, enable `failOnViolation
 
 Business endpoints require `Authorization: Bearer <jwt>` or `Authorization: Bearer bk_<api-key>` (API Keys with scopes). Public endpoints: registration, login, password reset, webhooks (IP-restricted) and JWKS. Administrative access to `/actuator/**` requires the `ACTUATOR_ADMIN` role.
 
-| Variable | Required | Example | Purpose |
-|---|---|---|---|
-| `POSTGRES_DB` | Yes | `banking-mvp-db` | Database name |
-| `POSTGRES_USER` | Yes | `banking-mvp` | Database user |
-| `POSTGRES_PASSWORD` | Yes | `<strong-password>` | Database password |
-| `EFI_CLIENT_ID` | Yes | `Client_Id_...` | Efí Bank OAuth client ID |
-| `EFI_CLIENT_SECRET` | Yes | `Client_Secret_...` | Efí Bank OAuth client secret |
-| `EFI_CERT_PATH` | Yes | `file:./certs/cert.p12` | PKCS#12 certificate path |
-| `EFI_CERT_PASSWORD` | No | `<certificate-password>` | Certificate password (empty if none) |
-| `EFI_WEBHOOK_URL` | Yes | `https://<public-host>/v1/pix/webhook` | Public URL for PIX callbacks |
-| `EFI_PIX_KEY` | No | `<pix-key>` | Default PIX key for charge creation |
-| `EFI_BOLETO_NOTIFICATION_URL` | No | `https://<public-host>/v1/boleto/webhook` | Webhook URL for boleto notifications |
-| `JWT_PRIVATE_KEY_PATH` | No | `./keys/private.pem` | Path to RS256 private key |
-| `JWT_PUBLIC_KEY_PATH` | No | `./keys/public.pem` | Path to RS256 public key |
-| `AUTH_ENCRYPTION_KEY` | Yes* | `<base64 of 32 bytes>` | AES-256-GCM key to encrypt TOTP secrets (*required for MFA) |
-| `MANAGEMENT_USER` / `MANAGEMENT_PASSWORD` | Yes | `admin` / `********` | Basic auth for metrics endpoint (`/actuator/prometheus`) |
+| Variable                                  | Required | Example                                   | Purpose                                                     |
+| ----------------------------------------- | -------- | ----------------------------------------- | ----------------------------------------------------------- |
+| `POSTGRES_DB`                             | Yes      | `banking-mvp-db`                          | Database name                                               |
+| `POSTGRES_USER`                           | Yes      | `banking-mvp`                             | Database user                                               |
+| `POSTGRES_PASSWORD`                       | Yes      | `<strong-password>`                       | Database password                                           |
+| `EFI_CLIENT_ID`                           | Yes      | `Client_Id_...`                           | Efí Bank OAuth client ID                                    |
+| `EFI_CLIENT_SECRET`                       | Yes      | `Client_Secret_...`                       | Efí Bank OAuth client secret                                |
+| `EFI_CERT_PATH`                           | Yes      | `file:./certs/cert.p12`                   | PKCS#12 certificate path                                    |
+| `EFI_CERT_PASSWORD`                       | No       | `<certificate-password>`                  | Certificate password (empty if none)                        |
+| `EFI_WEBHOOK_URL`                         | Yes      | `https://<public-host>/v1/pix/webhook`    | Public URL for PIX callbacks                                |
+| `EFI_PIX_KEY`                             | No       | `<pix-key>`                               | Default PIX key for charge creation                         |
+| `EFI_BOLETO_NOTIFICATION_URL`             | No       | `https://<public-host>/v1/boleto/webhook` | Webhook URL for boleto notifications                        |
+| `JWT_PRIVATE_KEY_PATH`                    | No       | `./keys/private.pem`                      | Path to RS256 private key                                   |
+| `JWT_PUBLIC_KEY_PATH`                     | No       | `./keys/public.pem`                       | Path to RS256 public key                                    |
+| `AUTH_ENCRYPTION_KEY`                     | Yes*     | `<base64 of 32 bytes>`                    | AES-256-GCM key to encrypt TOTP secrets (*required for MFA) |
+| `MANAGEMENT_USER` / `MANAGEMENT_PASSWORD` | Yes      | `admin` / `********`                      | Basic auth for metrics endpoint (`/actuator/prometheus`)    |
 
 ---
 
@@ -678,67 +679,70 @@ Business endpoints require `Authorization: Bearer <jwt>` or `Authorization: Bear
 
 ### Authentication
 
-| Method | Path | Description | Public |
-|---|---|---|---|
-| `POST` | `/api/v1/auth/register` | Register user (email verification) | Yes |
-| `POST` | `/api/v1/auth/login` | Login (access + refresh token; MFA when enabled) | Yes |
-| `POST` | `/api/v1/auth/refresh` | Rotate refresh token (reuse revokes the family) | No |
-| `POST` | `/api/v1/auth/logout` | Revoke current session (blacklist by jti in Redis) | No |
-| `POST` | `/api/v1/auth/logout/all` | Revoke all user sessions | No |
-| `POST` | `/api/v1/auth/password/reset` | Request reset (hashed token, TTL 15 min) | Yes |
-| `POST` | `/api/v1/auth/password/reset/confirm` | Confirm reset with token + new password | Yes |
-| `POST` | `/api/v1/auth/password/change` | Change authenticated password (history of 10 passwords) | No |
-| `GET` | `/api/v1/auth/me` | Profile of authenticated user | No |
-| `GET` | `/.well-known/jwks.json` | Public key for JWT verification (JWKS) | Yes |
+| Method | Path                                  | Description                                             | Public |
+| ------ | ------------------------------------- | ------------------------------------------------------- | ------ |
+| `POST` | `/api/v1/auth/register`               | Register user (email verification)                      | Yes    |
+| `POST` | `/api/v1/auth/login`                  | Login (access + refresh token; MFA when enabled)        | Yes    |
+| `POST` | `/api/v1/auth/refresh`                | Rotate refresh token (reuse revokes the family)         | No     |
+| `POST` | `/api/v1/auth/logout`                 | Revoke current session (blacklist by jti in Redis)      | No     |
+| `POST` | `/api/v1/auth/logout/all`             | Revoke all user sessions                                | No     |
+| `POST` | `/api/v1/auth/password/reset`         | Request reset (hashed token, TTL 15 min)                | Yes    |
+| `POST` | `/api/v1/auth/password/reset/confirm` | Confirm reset with token + new password                 | Yes    |
+| `POST` | `/api/v1/auth/password/change`        | Change authenticated password (history of 10 passwords) | No     |
+| `GET`  | `/api/v1/auth/me`                     | Profile of authenticated user                           | No     |
+| `GET`  | `/.well-known/jwks.json`              | Public key for JWT verification (JWKS)                  | Yes    |
 
 ### API Keys
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/api/v1/auth/api-keys` | Create API key (`bk_` + 32 bytes base64url; value displayed only once) |
-| `GET` | `/api/v1/auth/api-keys` | List API keys |
-| `GET` | `/api/v1/auth/api-keys/{id}` | Get API key details |
-| `POST` | `/api/v1/auth/api-keys/{id}/rotate` | Rotate with grace period |
-| `DELETE` | `/api/v1/auth/api-keys/{id}` | Revoke API key |
+| Method   | Path                                | Description                                                            |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| `POST`   | `/api/v1/auth/api-keys`             | Create API key (`bk_` + 32 bytes base64url; value displayed only once) |
+| `GET`    | `/api/v1/auth/api-keys`             | List API keys                                                          |
+| `GET`    | `/api/v1/auth/api-keys/{id}`        | Get API key details                                                    |
+| `POST`   | `/api/v1/auth/api-keys/{id}/rotate` | Rotate with grace period                                               |
+| `DELETE` | `/api/v1/auth/api-keys/{id}`        | Revoke API key                                                         |
 
 ### Accounts
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/accounts` | Open new account |
-| `GET` | `/accounts/{accountId}` | Get account details |
-| `GET` | `/accounts/{accountId}/transactions` | Get account transaction history |
-| `POST` | `/accounts/{accountId}/block` | Block account (`ACTIVE → BLOCKED`) |
-| `POST` | `/accounts/{accountId}/unblock` | Unblock account (`BLOCKED → ACTIVE`) |
-| `POST` | `/accounts/{accountId}/close` | Close account (`ACTIVE/BLOCKED → CLOSED`, requires zero balance) |
+| Method | Path                                 | Description                                                      |
+| ------ | ------------------------------------ | ---------------------------------------------------------------- |
+| `POST` | `/accounts`                          | Open new account                                                 |
+| `GET`  | `/accounts/{accountId}`              | Get account details                                              |
+| `GET`  | `/accounts/{accountId}/transactions` | Get account transaction history                                  |
+| `POST` | `/accounts/{accountId}/block`        | Block account (`ACTIVE → BLOCKED`)                               |
+| `POST` | `/accounts/{accountId}/unblock`      | Unblock account (`BLOCKED → ACTIVE`)                             |
+| `POST` | `/accounts/{accountId}/close`        | Close account (`ACTIVE/BLOCKED → CLOSED`, requires zero balance) |
 
 <details>
 <summary><strong>POST /accounts: example</strong></summary>
 
 **Request:**
+
 ```json
 {
-  "holderName": "Jane Doe",
-  "email": "jane@example.com",
-  "documentNumber": "12345678901",
-  "type": "CHECKING"
+    "holderName": "Jane Doe",
+    "email": "jane@example.com",
+    "documentNumber": "12345678901",
+    "type": "CHECKING"
 }
 ```
 
 **Response `201 Created`:**
+
 ```json
 {
-  "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "accountNumber": "0001-2345",
-  "type": "CHECKING",
-  "holderName": "Jane Doe",
-  "email": "jane@example.com",
-  "status": "ACTIVE",
-  "balance": 0.00,
-  "currency": "BRL",
-  "createdAt": "2024-06-15T09:00:00Z"
+    "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "accountNumber": "0001-2345",
+    "type": "CHECKING",
+    "holderName": "Jane Doe",
+    "email": "jane@example.com",
+    "status": "ACTIVE",
+    "balance": 0.0,
+    "currency": "BRL",
+    "createdAt": "2024-06-15T09:00:00Z"
 }
 ```
+
 </details>
 
 ---
@@ -747,125 +751,134 @@ Business endpoints require `Authorization: Bearer <jwt>` or `Authorization: Bear
 
 All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 
-| Method | Path | Description | Idempotent |
-|---|---|---|---|
-| `POST` | `/transactions/deposit` | Credit funds to account | Yes |
-| `POST` | `/transactions/withdrawal` | Debit funds from account | Yes |
-| `POST` | `/transactions/transfer` | Transfer funds between accounts | Yes |
+| Method | Path                       | Description                     | Idempotent |
+| ------ | -------------------------- | ------------------------------- | ---------- |
+| `POST` | `/transactions/deposit`    | Credit funds to account         | Yes        |
+| `POST` | `/transactions/withdrawal` | Debit funds from account        | Yes        |
+| `POST` | `/transactions/transfer`   | Transfer funds between accounts | Yes        |
 
 <details>
 <summary><strong>POST /transactions/transfer: example</strong></summary>
 
 **Request:**
+
 ```json
 {
-  "originAccountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "destinationAccountId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
-  "amount": 300.00,
-  "currency": "BRL",
-  "description": "Invoice #123 payment"
+    "originAccountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "destinationAccountId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+    "amount": 300.0,
+    "currency": "BRL",
+    "description": "Invoice #123 payment"
 }
 ```
 
 **Response `201 Created`:**
+
 ```json
 {
-  "transactionId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "counterpartAccountId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
-  "type": "TRANSFER_DEBIT",
-  "amount": 300.00,
-  "currency": "BRL",
-  "balanceAfter": 700.00,
-  "status": "COMPLETED",
-  "createdAt": "2024-06-15T12:00:00Z"
+    "transactionId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "counterpartAccountId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+    "type": "TRANSFER_DEBIT",
+    "amount": 300.0,
+    "currency": "BRL",
+    "balanceAfter": 700.0,
+    "status": "COMPLETED",
+    "createdAt": "2024-06-15T12:00:00Z"
 }
 ```
+
 </details>
 
 ---
 
 ### PIX
 
-| Method | Path | Description | Idempotent |
-|---|---|---|---|
-| `POST` | `/pix/accounts/{accountId}/charges` | Create PIX charge (QR Code) | Yes |
-| `GET` | `/pix/accounts/{accountId}/charges/{txid}` | Get PIX charge | n/a |
-| `DELETE` | `/pix/accounts/{accountId}/charges/{txid}` | Cancel pending charge | n/a |
-| `POST` | `/pix/accounts/{accountId}/keys` | Register PIX key | n/a |
-| `GET` | `/pix/accounts/{accountId}/keys` | List PIX keys | n/a |
-| `DELETE` | `/pix/accounts/{accountId}/keys/{keyId}` | Remove PIX key | n/a |
-| `POST` | `/v1/pix/webhook` | Webhook registration probe | n/a |
-| `POST` | `/v1/pix/webhook/pix` | PIX payment notification (IP-restricted) — credits account | n/a |
+| Method   | Path                                       | Description                                                | Idempotent |
+| -------- | ------------------------------------------ | ---------------------------------------------------------- | ---------- |
+| `POST`   | `/pix/accounts/{accountId}/charges`        | Create PIX charge (QR Code)                                | Yes        |
+| `GET`    | `/pix/accounts/{accountId}/charges/{txid}` | Get PIX charge                                             | n/a        |
+| `DELETE` | `/pix/accounts/{accountId}/charges/{txid}` | Cancel pending charge                                      | n/a        |
+| `POST`   | `/pix/accounts/{accountId}/keys`           | Register PIX key                                           | n/a        |
+| `GET`    | `/pix/accounts/{accountId}/keys`           | List PIX keys                                              | n/a        |
+| `DELETE` | `/pix/accounts/{accountId}/keys/{keyId}`   | Remove PIX key                                             | n/a        |
+| `POST`   | `/v1/pix/webhook`                          | Webhook registration probe                                 | n/a        |
+| `POST`   | `/v1/pix/webhook/pix`                      | PIX payment notification (IP-restricted) — credits account | n/a        |
 
 <details>
 <summary><strong>POST /pix/accounts/{accountId}/charges: example</strong></summary>
 
 **Request:**
+
 ```json
 {
-  "amount": 150.00,
-  "payerName": "John Doe",
-  "payerCpfCnpj": "12345678901"
+    "amount": 150.0,
+    "payerName": "John Doe",
+    "payerCpfCnpj": "12345678901"
 }
 ```
 
 **Response `201 Created`:**
+
 ```json
 {
-  "txid": "A1B2C3D4E5F6G7H8I9J0K1L2M3",
-  "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "amount": 150.00,
-  "status": "PENDING",
-  "copyPaste": "00020101021226870014br.gov.bcb.pix...",
-  "expiresAt": "2024-06-15T11:30:00Z",
-  "createdAt": "2024-06-15T11:00:00Z"
+    "txid": "A1B2C3D4E5F6G7H8I9J0K1L2M3",
+    "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "amount": 150.0,
+    "status": "PENDING",
+    "copyPaste": "00020101021226870014br.gov.bcb.pix...",
+    "expiresAt": "2024-06-15T11:30:00Z",
+    "createdAt": "2024-06-15T11:00:00Z"
 }
 ```
+
 </details>
 
 ---
 
 ### Boletos
 
-| Method | Path | Description | Idempotent |
-|---|---|---|---|
-| `POST` | `/boletos` | Issue new boleto | Yes |
-| `GET` | `/boletos/{boletoId}` | Get boleto | n/a |
-| `POST` | `/v1/boleto/webhook` | Webhook registration probe (IP-restricted) | n/a |
-| `POST` | `/v1/boleto/webhook/payment` | Payment notification — re-confirms with provider before crediting | n/a |
+| Method | Path                         | Description                                                       | Idempotent |
+| ------ | ---------------------------- | ----------------------------------------------------------------- | ---------- |
+| `POST` | `/boletos`                   | Issue new boleto                                                  | Yes        |
+| `GET`  | `/boletos/{boletoId}`        | Get boleto                                                        | n/a        |
+| `POST` | `/v1/boleto/webhook`         | Webhook registration probe (IP-restricted)                        | n/a        |
+| `POST` | `/v1/boleto/webhook/payment` | Payment notification — re-confirms with provider before crediting | n/a        |
 
 <details>
 <summary><strong>POST /boletos: example</strong></summary>
 
 **Request:**
+
 ```json
 {
-  "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-  "payerName": "John Doe",
-  "payerDocument": "12345678901",
-  "amount": 500.00,
-  "dueDate": "2024-12-31",
-  "description": "Invoice #12345"
+    "accountId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "payerName": "John Doe",
+    "payerDocument": "12345678901",
+    "amount": 500.0,
+    "dueDate": "2024-12-31",
+    "description": "Invoice #12345"
 }
 ```
 
 **Response `201 Created`:**
+
 ```json
 {
-  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "providerChargeId": 12345678,
-  "payerName": "John Doe",
-  "payerDocument": "12345678901",
-  "amount": 500.00,
-  "dueDate": "2024-12-31",
-  "description": "Invoice #12345",
-  "barcode": "00000.00000 00000.000000 00000.000000 0 00000000000000",
-  "billetLink": "https://boleto.example.com/12345678",
-  "pdfUrl": "https://boleto.example.com/pdf/12345678",
-  "status": "PENDING"
+    "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+    "providerChargeId": 12345678,
+    "payerName": "John Doe",
+    "payerDocument": "12345678901",
+    "amount": 500.0,
+    "dueDate": "2024-12-31",
+    "description": "Invoice #12345",
+    "barcode": "00000.00000 00000.000000 00000.000000 0 00000000000000",
+    "billetLink": "https://boleto.example.com/12345678",
+    "pdfUrl": "https://boleto.example.com/pdf/12345678",
+    "status": "PENDING"
 }
 ```
+
 </details>
 
 ---
@@ -879,11 +892,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Events are written to `outbox_events` in the same transaction as the business operation. The `OutboxProcessor` periodically queries pending events, dispatches each one, and marks it as processed.
 
 **Benefits**
+
 - At-least-once delivery, resilient to JVM failures
 - No distributed transactions or 2PC
 - Consistent audit trail by construction
 
 **Trade-offs**
+
 - Additional latency of up to `interval-ms` (default 5s)
 - Possible duplication: consumers must be idempotent
 - Requires a cleanup routine for old records
@@ -897,11 +912,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Every mutating operation requires the `X-Idempotency-Key` header. The key, operation type, and serialized response are stored in `idempotency_keys` with a 24h TTL. Concurrent requests with the same key follow the claim-winner / await pattern.
 
 **Benefits**
+
 - Exactly-once effect within the TTL window
 - Covers crash-after-commit and crash-before-reply scenarios
 - Replays return the original response
 
 **Trade-offs**
+
 - Additional write per mutating request
 - Concurrent losers wait for the winner, with possible `IdempotencyTimeoutException`
 - Retries after the 24h window are treated as new operations
@@ -915,10 +932,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** `TransferService` acquires `PESSIMISTIC_WRITE` on both accounts, ordered by ascending UUID, before any validation or mutation. Deposits and withdrawals use optimistic locking via `@Version`, with up to 3 attempts on conflict.
 
 **Benefits**
+
 - Deadlock elimination by deterministic lock ordering
 - Guarantee that balance does not change between read and write
 
 **Trade-offs**
+
 - Longer lock retention on transfers
 - Possible serialization on accounts with high concurrent transfer volume
 
@@ -931,10 +950,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Use `WebClient` instead of `RestTemplate`, with explicit `.block()` calls at the MVC boundary.
 
 **Benefits**
+
 - Better connection management and timeout API (`Duration.ofSeconds(10)`)
 - Open path to a reactive evolution
 
 **Trade-offs**
+
 - `.block()` is a bridge between models, not a reactive architecture
 - At scale, requires adequate thread pool sizing
 
@@ -947,10 +968,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Cache access token in Caffeine, with TTL below real expiration and eviction on 401 PSP responses.
 
 **Benefits**
+
 - No additional operational component
 - Token retrieval at sub-millisecond latency
 
 **Trade-offs**
+
 - Each instance maintains its own token
 - Reactive renewal (cache miss or eviction on 401)
 
@@ -963,11 +986,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** After JWT validation in `JwtAuthenticationFilter`, if the user has `requiresMfa=true` and no completed MFA challenge marker exists in the security context, return HTTP 403 before establishing authentication. A new `MfaChallengeService` records a completed TOTP challenge (validated via `MfaService`) as a short-lived Redis-backed marker scoped to the user. Public routes (login, register, password reset) remain unaffected.
 
 **Benefits**
+
 - MFA enforced for all protected endpoints, closing security gap F01
 - Centralized enforcement in a single filter, not scattered across controllers
 - Public authentication routes remain accessible without MFA
 
 **Trade-offs**
+
 - Adds a filter-level check that must be maintained alongside security configuration
 - Users with MFA enabled but no TOTP device are blocked until grace period or admin bypass is provided
 
@@ -980,11 +1005,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** `TokenBlacklistService.isBlacklisted()` returns `true` (rejects) when Redis is unavailable, configured by `auth.redis.fail-open=false` in production. A critical log is emitted when Redis is down. The `blacklistToken` write also logs a warning when Redis is unavailable.
 
 **Benefits**
+
 - Revoked tokens are always rejected, even during Redis outages, closing security gap F03
 - Security takes precedence over availability for revoked tokens
 - Critical log alerts operators to Redis outages affecting security
 
 **Trade-offs**
+
 - During a Redis outage, ALL users are blocked from authentication, including legitimate users with valid non-revoked tokens
 - Requires Redis monitoring and failover to minimize availability impact
 
@@ -997,11 +1024,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Replace hardcoded `EFI_WEBHOOK_IP` with `WEBHOOK_EFI_IPS` environment variable (comma-separated list). Validate `X-Forwarded-For` only when `remoteAddr` is in a configured trusted-proxy list (`auth.security.trusted-proxy-ips`). Webhook signature/certificate validation is enforced at the infrastructure layer (ALB/Nginx per Efí Bank documentation); the application logs a warning if no signature header is present.
 
 **Benefits**
+
 - Resilient to Efí Bank IP delivery changes (F04)
 - Prevents `X-Forwarded-For` spoofing via trusted-proxy check (O05)
 - Configuration-driven, no code change needed when IPs change
 
 **Trade-offs**
+
 - Webhook signature validation deferred to infrastructure layer; application only logs a warning if no signature is present
 - Requires infrastructure team to configure ALB/Nginx for webhook signature validation
 
@@ -1014,10 +1043,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** `PixWebhookController` iterates all payments in the batch independently, catching per-payment exceptions and continuing. It returns 200 if at least one payment was processed; failed payments are published to the Transactional Outbox for retry. Returns 500 only if the entire batch fails to parse.
 
 **Benefits**
+
 - Each payment is processed or retried; no lost credits (O02)
 - Batch isolation: one failing payment does not block others
 
 **Trade-offs**
+
 - Returns 200 even when some payments failed (retry via outbox handles them)
 - Slightly more complex controller logic
 
@@ -1030,10 +1061,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Remove `Propagation.REQUIRES_NEW` from `completeKey` and `markProcessed`. Complete the key within the caller's transaction using `TransactionSynchronization.afterCommit`, so the key is only marked `COMPLETED` after the business transaction commits successfully.
 
 **Benefits**
+
 - Atomicity between business effect and idempotency record (O01)
 - Safe retries: if business transaction rolls back, key completion is also rolled back
 
 **Trade-offs**
+
 - Idempotency key lock held for the duration of the business transaction
 - Slightly longer lock contention on high-contention keys
 
@@ -1046,10 +1079,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Configure `trustManager` in `SslContextBuilder` using the Efí Bank server certificate chain. Client certificate (PKCS#12) remains via `keyManager`.
 
 **Benefits**
+
 - Mutual TLS validates both client and server (O04)
 - Protects against MITM in inspected networks
 
 **Trade-offs**
+
 - Requires managing Efí Bank server certificate truststore
 - Certificate rotation requires truststore update
 
@@ -1062,10 +1097,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** `application.properties` sets `spring.profiles.active=prod`. `application-prod.properties` sets `spring.jpa.hibernate.ddl-auto=validate`, WARN/ERROR logging, `generate_statistics=false`, tracing sampling 0.10. Resilience4j circuit breaker is uncommented and tuned (sliding window 100, failure rate 50%, wait duration 30s).
 
 **Benefits**
+
 - Prevents accidental debug logging and schema drift in production (F02, F06)
 - Circuit breaker protects against PSP failure cascades (O03)
 
 **Trade-offs**
+
 - Dev profile must be explicitly enabled for local development
 - Circuit breaker thresholds require tuning in staging before production
 
@@ -1078,10 +1115,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Remove `data/keys/` from version control (gitignored). In production, JWT RSA keys are supplied via KMS/Vault/HSM referenced by `JWT_PRIVATE_KEY_PATH`/`JWT_PUBLIC_KEY_PATH`. As an interim step, keys are generated at startup if absent, stored with `chmod 600`, and rotation is triggered by a scheduled job with dual-parser window.
 
 **Benefits**
+
 - Limits blast radius of key compromise (F05)
 - Key rotation reduces exposure window
 
 **Trade-offs**
+
 - Interim step still stores keys on disk (less secure than KMS)
 - Requires operational procedures for key backup and rotation
 
@@ -1094,10 +1133,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Refactor `PixService.executeCreateCharge` and `executeWebhookPayment` to use `TransactionTemplate` for atomicity between charge persistence, gateway call outcome, and idempotency completion.
 
 **Benefits**
+
 - Consistency with existing transaction pattern (D01)
 - Atomicity between charge persistence and idempotency
 
 **Trade-offs**
+
 - Refactoring effort; risk of introducing transaction boundary bugs
 
 ---
@@ -1109,10 +1150,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Rename `BANKING_BOLETO_00X` prefixes to `BANKING_BOLETO_XXX` following the `BANKING_<DOM>_<SEQ>` pattern.
 
 **Benefits**
+
 - Uniform error contract across domains (D03)
 - Consistent error handling and metrics
 
 **Trade-offs**
+
 - Breaking change for clients parsing boleto fault codes
 
 ---
@@ -1124,11 +1167,13 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Add Micrometer custom meters (counter, timer, histogram) for auth, payments, idempotency, and outbox flows. Expose via existing `/actuator/prometheus` (Micrometer Prometheus registry already in `pom.xml`).
 
 **Benefits**
+
 - Objective measurement of improvements (O09, G06)
 - SLO validation during load tests
 - Production observability
 
 **Trade-offs**
+
 - Additional metric cardinality to manage
 - Dashboards/alerts deferred to infrastructure change
 
@@ -1141,10 +1186,12 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 **Decision.** Add k6 test scenarios for payment endpoints under high concurrency with defined SLOs (login p95 < 200ms, PIX charge p95 < 500ms, webhook p95 < 100ms, etc.). Run against Testcontainers + WireMock Efí sandbox.
 
 **Benefits**
+
 - Validates system under high concurrency before production (G06)
 - Baseline and before/after metrics tracked in `docs/metrics.md`
 
 **Trade-offs**
+
 - k6 execution time added to CI
 - SLO thresholds require calibration in staging
 
@@ -1154,20 +1201,20 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
 
 ### Cache
 
-| Cache | Key | TTL | Eviction |
-|---|---|---|---|
+| Cache             | Key            | TTL   | Eviction                        |
+| ----------------- | -------------- | ----- | ------------------------------- |
 | `efi-oauth-token` | `access_token` | 3000s | Manual on 401 response from PSP |
-| `cnpj` | CNPJ value | 3000s | Manual |
+| `cnpj`            | CNPJ value     | 3000s | Manual                          |
 
 ### Critical indexes
 
-| Index | Columns | Type | Purpose |
-|---|---|---|---|
-| `idx_transactions_account_created` | `(account_id, created_at DESC)` | B-tree | Transaction history and balance consistency verification |
-| `idx_transactions_idempotency` | `(idempotency_key, type)` | Unique | Prevents duplicate transactions on concurrent retries |
-| `idx_pix_charges_expiration` | `(expires_at) WHERE status = 'PENDING'` | Partial | Expiration job scans only pending charges |
-| `idx_pix_keys_active_value` | `(value) WHERE status = 'ACTIVE'` | Unique partial | Enforces BACEN active PIX key uniqueness rule |
-| `idx_outbox_status_created` | `(status, created_at) WHERE status = 'PENDING'` | Partial | Outbox processor queries only pending events |
+| Index                              | Columns                                         | Type           | Purpose                                                  |
+| ---------------------------------- | ----------------------------------------------- | -------------- | -------------------------------------------------------- |
+| `idx_transactions_account_created` | `(account_id, created_at DESC)`                 | B-tree         | Transaction history and balance consistency verification |
+| `idx_transactions_idempotency`     | `(idempotency_key, type)`                       | Unique         | Prevents duplicate transactions on concurrent retries    |
+| `idx_pix_charges_expiration`       | `(expires_at) WHERE status = 'PENDING'`         | Partial        | Expiration job scans only pending charges                |
+| `idx_pix_keys_active_value`        | `(value) WHERE status = 'ACTIVE'`               | Unique partial | Enforces BACEN active PIX key uniqueness rule            |
+| `idx_outbox_status_created`        | `(status, created_at) WHERE status = 'PENDING'` | Partial        | Outbox processor queries only pending events             |
 
 ### Connection pool
 
@@ -1200,12 +1247,13 @@ The front-end will consume the REST API documented above, leveraging the OpenAPI
 
 ### Known limitations
 
-| Item | Description |
-|---|---|
-| **Circuit breaker** | The Resilience4j circuit breaker is configured in `application-dev.properties`, but commented out. Requires threshold tuning before activation in production. |
-| **Boleto fault code standardization** | `BoletoFaultCode.java` contains a TODO: boleto fault codes use mixed prefixes (`BANKING_BOLETO_00X`) inconsistent with the rest of the codebase. |
-| **Email notification** | Email verification flow and resend cooldown implemented in the backend, but without email provider integration (SMTP/SES) — tokens are generated and persisted, delivery pending. |
-| **JWT keys on disk** | RSA keys persisted in `data/keys` with restricted permissions; migration to Vault/KMS recommended before production. |
+| Item                                  | Description                                                                                                                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Circuit breaker**                   | The Resilience4j circuit breaker is configured in `application-dev.properties`, but commented out. Requires threshold tuning before activation in production.                     |
+| **Boleto fault code standardization** | `BoletoFaultCode.java` contains a TODO: boleto fault codes use mixed prefixes (`BANKING_BOLETO_00X`) inconsistent with the rest of the codebase.                                  |
+| **Email notification**                | Email verification flow and resend cooldown implemented in the backend, but without email provider integration (SMTP/SES) — tokens are generated and persisted, delivery pending. |
+| **JWT keys on disk**                  | RSA keys persisted in `data/keys` with restricted permissions; migration to Vault/KMS recommended before production.                                                              |
 
 ---
+
 ---

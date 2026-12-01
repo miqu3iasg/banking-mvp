@@ -7,12 +7,13 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/** Class PasswordResetRequest. */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class PasswordResetRequest {
-
+    /** The Email. */
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
     private String email;
