@@ -1,6 +1,7 @@
 package com.miqu3iasg.banking.auth.config;
 
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
