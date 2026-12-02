@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.AtomicInteger;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +34,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -52,7 +52,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void cleanDatabase() {
-        accountRepository.deleteAll();
+        getAccountRepository().deleteAll();
     }
 
     @Nested
@@ -69,7 +69,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(response.type()).isEqualTo(AccountType.CHECKING);
             assertThat(response.accountNumber()).hasSize(8).matches("\\d{8}");
 
-            Account raw = accountRepository.findById(response.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(response.id()).orElseThrow();
             assertThat(raw.getBalance().amount()).isZero();
             assertThat(raw.isActive()).isTrue();
             assertThat(raw.getVersion()).isNotNull();
@@ -79,12 +79,12 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName("persists SAVINGS account and assigns correct default currency")
         void savingsAccountIsPersistedWithCorrectCurrency() {
             AccountResponse response =
-                    accountService.openAccount(savingsRequest(CPF_2), TEST_USER_ID);
+                    getAccountService().openAccount(savingsRequest(CPF_2), TEST_USER_ID);
 
             assertThat(response.type()).isEqualTo(AccountType.SAVINGS);
             assertThat(response.status()).isEqualTo(AccountStatus.ACTIVE);
 
-            Account raw = accountRepository.findById(response.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(response.id()).orElseThrow();
             assertThat(raw.getBalance().currency()).isNotNull();
         }
 
@@ -116,8 +116,10 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.openAccount(
-                                            checkingRequest(CPF_1.toLowerCase()), TEST_USER_ID))
+                                    getAccountService()
+                                            .openAccount(
+                                                    checkingRequest(CPF_1.toLowerCase()),
+                                                    TEST_USER_ID))
                     .isInstanceOf(AccountAlreadyExistsException.class);
         }
 
@@ -184,13 +186,14 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                     start.await();
 
                                     AccountResponse response =
-                                            accountService.openAccount(
-                                                    new CreateAccountRequest(
-                                                            "User",
-                                                            doc,
-                                                            AccountType.CHECKING,
-                                                            "u@x.com"),
-                                                    TEST_USER_ID);
+                                            getAccountService()
+                                                    .openAccount(
+                                                            new CreateAccountRequest(
+                                                                    "User",
+                                                                    doc,
+                                                                    AccountType.CHECKING,
+                                                                    "u@x.com"),
+                                                            TEST_USER_ID);
 
                                     numbers.add(response.accountNumber());
                                 } catch (InvalidDocumentException ignored) {
@@ -223,7 +226,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void existingAccountReturnsDtoWithMatchingFields() {
             AccountResponse created = openChecking(CPF_1);
 
-            AccountResponse found = accountService.findById(created.id(), TEST_USER_ID);
+            AccountResponse found = getAccountService().findById(created.id(), TEST_USER_ID);
 
             assertThat(found.id()).isEqualTo(created.id());
             assertThat(found.accountNumber()).isEqualTo(created.accountNumber());
@@ -235,7 +238,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @Test
         @DisplayName("throws AccountNotFoundException for a random UUID")
         void unknownIdThrowsAccountNotFoundException() {
-            assertThatThrownBy(() -> accountService.findById(UUID.randomUUID(), TEST_USER_ID))
+            assertThatThrownBy(() -> getAccountService().findById(UUID.randomUUID(), TEST_USER_ID))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -244,9 +247,9 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "throws AccountNotFoundException after the account has been deleted from DB externally")
         void deletedAccountThrowsAccountNotFoundException() {
             AccountResponse created = openChecking(CPF_1);
-            accountRepository.deleteById(created.id());
+            getAccountRepository().deleteById(created.id());
 
-            assertThatThrownBy(() -> accountService.findById(created.id(), TEST_USER_ID))
+            assertThatThrownBy(() -> getAccountService().findById(created.id(), TEST_USER_ID))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -257,7 +260,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             UUID otherUserId = UUID.randomUUID();
 
-            assertThatThrownBy(() -> accountService.findById(created.id(), otherUserId))
+            assertThatThrownBy(() -> getAccountService().findById(created.id(), otherUserId))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -270,10 +273,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            created.id(),
-                                            otherUserId,
-                                            AccountAction.BLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    created.id(),
+                                                    otherUserId,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -286,10 +290,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            created.id(),
-                                            otherUserId,
-                                            AccountAction.UNBLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    created.id(),
+                                                    otherUserId,
+                                                    AccountAction.UNBLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -302,8 +307,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            created.id(), otherUserId, AccountAction.CLOSE_ACCOUNT))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    created.id(),
+                                                    otherUserId,
+                                                    AccountAction.CLOSE_ACCOUNT))
                     .isInstanceOf(AccountNotFoundException.class);
         }
     }
@@ -318,12 +326,13 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             AccountResponse created = openChecking(CPF_1);
 
             AccountResponse result =
-                    accountService.applyStatusAction(
-                            created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+                    getAccountService()
+                            .applyStatusAction(
+                                    created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
 
             assertThat(result.status()).isEqualTo(AccountStatus.BLOCKED);
 
-            Account raw = accountRepository.findById(created.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(created.id()).orElseThrow();
             assertThat(raw.isBlocked()).isTrue();
             assertThat(raw.getVersion()).isGreaterThan(0L);
         }
@@ -335,10 +344,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            blocked.id(),
-                                            TEST_USER_ID,
-                                            AccountAction.BLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    blocked.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountBlockedException.class);
         }
 
@@ -349,10 +359,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            closed.id(),
-                                            TEST_USER_ID,
-                                            AccountAction.BLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    closed.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountClosedException.class);
         }
 
@@ -361,10 +372,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void unknownIdThrowsAccountNotFoundException() {
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            UUID.randomUUID(),
-                                            TEST_USER_ID,
-                                            AccountAction.BLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    UUID.randomUUID(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -377,10 +389,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            created.id(),
-                                            otherUserId,
-                                            AccountAction.BLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    created.id(),
+                                                    otherUserId,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(AccountNotFoundException.class);
         }
     }
@@ -395,12 +408,15 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             AccountResponse blocked = openThenBlock(CPF_1);
 
             AccountResponse result =
-                    accountService.applyStatusAction(
-                            blocked.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE);
+                    getAccountService()
+                            .applyStatusAction(
+                                    blocked.id(),
+                                    TEST_USER_ID,
+                                    AccountAction.UNBLOCK_ACCOUNT_USAGE);
 
             assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
 
-            Account raw = accountRepository.findById(blocked.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(blocked.id()).orElseThrow();
             assertThat(raw.isActive()).isTrue();
         }
 
@@ -411,10 +427,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            created.id(),
-                                            TEST_USER_ID,
-                                            AccountAction.UNBLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    created.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.UNBLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(BusinessException.class);
         }
 
@@ -425,10 +442,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            closed.id(),
-                                            TEST_USER_ID,
-                                            AccountAction.UNBLOCK_ACCOUNT_USAGE))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    closed.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.UNBLOCK_ACCOUNT_USAGE))
                     .isInstanceOf(BusinessException.class);
         }
     }
@@ -443,12 +461,13 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             AccountResponse created = openChecking(CPF_1);
 
             AccountResponse result =
-                    accountService.applyStatusAction(
-                            created.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
+                    getAccountService()
+                            .applyStatusAction(
+                                    created.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 
             assertThat(result.status()).isEqualTo(AccountStatus.CLOSED);
 
-            Account raw = accountRepository.findById(created.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(created.id()).orElseThrow();
             assertThat(raw.isClosed()).isTrue();
         }
 
@@ -459,10 +478,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            blocked.id(),
-                                            TEST_USER_ID,
-                                            AccountAction.CLOSE_ACCOUNT))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    blocked.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.CLOSE_ACCOUNT))
                     .isInstanceOf(AccountBlockedException.class);
         }
 
@@ -473,8 +493,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            closed.id(), TEST_USER_ID, AccountAction.CLOSE_ACCOUNT))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    closed.id(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.CLOSE_ACCOUNT))
                     .isInstanceOf(BusinessException.class);
         }
 
@@ -483,10 +506,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void unknownIdThrowsAccountNotFoundException() {
             assertThatThrownBy(
                             () ->
-                                    accountService.applyStatusAction(
-                                            UUID.randomUUID(),
-                                            TEST_USER_ID,
-                                            AccountAction.CLOSE_ACCOUNT))
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    UUID.randomUUID(),
+                                                    TEST_USER_ID,
+                                                    AccountAction.CLOSE_ACCOUNT))
                     .isInstanceOf(AccountNotFoundException.class);
         }
     }
@@ -523,13 +547,13 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             Throwable thrown =
                     catchThrowable(
-                            () -> accountService.applyStatusAction(id, TEST_USER_ID, action));
+                            () -> getAccountService().applyStatusAction(id, TEST_USER_ID, action));
 
             assertThat(thrown)
                     .as("Transition '%s' must be rejected by the domain", description)
                     .isInstanceOf(RuntimeException.class);
 
-            Account raw = accountRepository.findById(id).orElseThrow();
+            Account raw = getAccountRepository().findById(id).orElseThrow();
 
             AccountStatus expectedStatus =
                     switch (setup) {
@@ -550,21 +574,21 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             UUID id = openChecking(CPF_1).id();
 
             assertThat(
-                            accountService
+                            getAccountService()
                                     .applyStatusAction(
                                             id, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE)
                                     .status())
                     .isEqualTo(AccountStatus.BLOCKED);
 
             assertThat(
-                            accountService
+                            getAccountService()
                                     .applyStatusAction(
                                             id, TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE)
                                     .status())
                     .isEqualTo(AccountStatus.ACTIVE);
 
             assertThat(
-                            accountService
+                            getAccountService()
                                     .applyStatusAction(
                                             id, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT)
                                     .status())
@@ -577,7 +601,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             UUID id = openChecking(CPF_1).id();
 
             assertThat(
-                            accountService
+                            getAccountService()
                                     .applyStatusAction(
                                             id, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT)
                                     .status())
@@ -594,9 +618,9 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void findByIdIsIdempotent() {
             AccountResponse created = openChecking(CPF_1);
 
-            AccountResponse first = accountService.findById(created.id(), TEST_USER_ID);
+            AccountResponse first = getAccountService().findById(created.id(), TEST_USER_ID);
 
-            AccountResponse second = accountService.findById(created.id(), TEST_USER_ID);
+            AccountResponse second = getAccountService().findById(created.id(), TEST_USER_ID);
 
             assertThat(first).isEqualTo(second);
         }
@@ -640,10 +664,11 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                         ready.countDown();
                                         start.await();
                                         try {
-                                            accountService.applyStatusAction(
-                                                    id,
-                                                    TEST_USER_ID,
-                                                    AccountAction.BLOCK_ACCOUNT_USAGE);
+                                            getAccountService()
+                                                    .applyStatusAction(
+                                                            id,
+                                                            TEST_USER_ID,
+                                                            AccountAction.BLOCK_ACCOUNT_USAGE);
                                             successes.incrementAndGet();
                                         } catch (RuntimeException e) {
                                             caught.add(e);
@@ -665,7 +690,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(caught).hasSize(threads - 1);
             caught.forEach(t -> assertThat(t).isInstanceOf(RuntimeException.class));
 
-            Account raw = accountRepository.findById(id).orElseThrow();
+            Account raw = getAccountRepository().findById(id).orElseThrow();
             assertThat(raw.isBlocked()).isTrue();
         }
 
@@ -678,20 +703,26 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
             Thread t1 =
                     new Thread(
                             () ->
-                                    accountService.applyStatusAction(
-                                            id, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE));
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    id,
+                                                    TEST_USER_ID,
+                                                    AccountAction.BLOCK_ACCOUNT_USAGE));
             t1.start();
             t1.join(5_000);
 
             Thread t2 =
                     new Thread(
                             () ->
-                                    accountService.applyStatusAction(
-                                            id, TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE));
+                                    getAccountService()
+                                            .applyStatusAction(
+                                                    id,
+                                                    TEST_USER_ID,
+                                                    AccountAction.UNBLOCK_ACCOUNT_USAGE));
             t2.start();
             t2.join(5_000);
 
-            Account raw = accountRepository.findById(id).orElseThrow();
+            Account raw = getAccountRepository().findById(id).orElseThrow();
             assertThat(raw.isActive())
                     .as("Account must be ACTIVE after BLOCK then UNBLOCK")
                     .isTrue();
@@ -708,12 +739,12 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void accountNumberUniqueConstraintIsEnforced() {
             AccountResponse created = openChecking(CPF_1);
 
-            Account raw = accountRepository.findById(created.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(created.id()).orElseThrow();
 
             String takenNumber = raw.getAccountNumber();
 
             long count =
-                    accountRepository.findAll().stream()
+                    getAccountRepository().findAll().stream()
                             .filter(a -> a.getAccountNumber().equals(takenNumber))
                             .count();
 
@@ -725,19 +756,21 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void versionColumnIncrementsOnEachStatusChange() {
             AccountResponse created = openChecking(CPF_1);
 
-            Account v0 = accountRepository.findById(created.id()).orElseThrow();
+            Account v0 = getAccountRepository().findById(created.id()).orElseThrow();
 
             long initialVersion = v0.getVersion();
 
-            accountService.applyStatusAction(
-                    created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
-            Account v1 = accountRepository.findById(created.id()).orElseThrow();
+            getAccountService()
+                    .applyStatusAction(
+                            created.id(), TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+            Account v1 = getAccountRepository().findById(created.id()).orElseThrow();
 
             assertThat(v1.getVersion()).isGreaterThan(initialVersion);
 
-            accountService.applyStatusAction(
-                    created.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE);
-            Account v2 = accountRepository.findById(created.id()).orElseThrow();
+            getAccountService()
+                    .applyStatusAction(
+                            created.id(), TEST_USER_ID, AccountAction.UNBLOCK_ACCOUNT_USAGE);
+            Account v2 = getAccountRepository().findById(created.id()).orElseThrow();
 
             assertThat(v2.getVersion()).isGreaterThan(v1.getVersion());
         }
@@ -745,14 +778,14 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @Test
         @DisplayName("countActiveAccounts reflects real-time ACTIVE count across operations")
         void countActiveAccountsTracksStateTransitionsAccurately() {
-            long baseline = accountRepository.countActiveAccounts();
+            long baseline = getAccountRepository().countActiveAccounts();
 
             openChecking(CPF_1);
             openChecking(CPF_2);
-            assertThat(accountRepository.countActiveAccounts()).isEqualTo(baseline + 2);
+            assertThat(getAccountRepository().countActiveAccounts()).isEqualTo(baseline + 2);
 
             openThenBlock(CPF_3);
-            assertThat(accountRepository.countActiveAccounts()).isEqualTo(baseline + 2);
+            assertThat(getAccountRepository().countActiveAccounts()).isEqualTo(baseline + 2);
         }
 
         @Test
@@ -760,7 +793,7 @@ class AccountServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void balanceIsZeroAndStoredWithPrecision() {
             AccountResponse created = openChecking(CPF_1);
 
-            Account raw = accountRepository.findById(created.id()).orElseThrow();
+            Account raw = getAccountRepository().findById(created.id()).orElseThrow();
 
             assertThat(raw.getBalance()).isNotNull();
             assertThat(raw.getBalance().amount()).isZero();

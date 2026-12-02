@@ -27,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -65,11 +66,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @AfterEach
     void cleanDatabase() {
-        transactionRepository.deleteAll();
-        chargeRepository.deleteAll();
-        keyRepository.deleteAll();
-        idempotencyKeyRepository.deleteAll();
-        accountRepository.deleteAll();
+        getTransactionRepository().deleteAll();
+        getChargeRepository().deleteAll();
+        getKeyRepository().deleteAll();
+        getIdempotencyKeyRepository().deleteAll();
+        getAccountRepository().deleteAll();
         clearAllCaches();
     }
 
@@ -84,12 +85,12 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             TransactionResponse response = transfer(STANDARD);
 
             List<Transaction> originDebits =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .toList();
 
             List<Transaction> destinationCredits =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .toList();
 
@@ -167,7 +168,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             Instant after = Instant.now();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow(
@@ -193,13 +194,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -217,7 +218,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(AMOUNT_100, "ref-key-2");
 
             List<Transaction> allDebits =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .toList();
 
@@ -234,19 +235,21 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void descriptionIsStoredVerbatimOnBothLegs() {
             String description = "Rent split; March 2025";
 
-            transferService.transfer(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new TransferRequest(originId, destinationId, STANDARD, BRL, description));
+            getTransferService()
+                    .transfer(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new TransferRequest(
+                                    originId, destinationId, STANDARD, BRL, description));
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -258,19 +261,20 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @Test
         @DisplayName("null description is tolerated and stored as null on both legs")
         void nullDescriptionIsStoredAsNullOnBothLegs() {
-            transferService.transfer(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new TransferRequest(originId, destinationId, STANDARD, BRL, null));
+            getTransferService()
+                    .transfer(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new TransferRequest(originId, destinationId, STANDARD, BRL, null));
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -286,7 +290,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
 
             List<Transaction> transferRows =
-                    transactionRepository.findAll().stream()
+                    getTransactionRepository().findAll().stream()
                             .filter(
                                     tx ->
                                             tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -331,16 +335,21 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationBefore = balanceOf(destinationId);
 
             TransactionResponse response =
-                    transferService.transfer(
-                            key,
-                            TEST_USER_ID,
-                            new TransferRequest(
-                                    originId, destinationId, amount, BRL, "precision probe"));
+                    getTransferService()
+                            .transfer(
+                                    key,
+                                    TEST_USER_ID,
+                                    new TransferRequest(
+                                            originId,
+                                            destinationId,
+                                            amount,
+                                            BRL,
+                                            "precision probe"));
 
             Transaction debit = requireTransaction(response.transactionId(), "transfer");
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .filter(tx -> debit.getReferenceId().equals(tx.getReferenceId()))
                             .findFirst()
@@ -528,15 +537,15 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             } catch (RuntimeException ignored) {
             }
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -555,8 +564,8 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             } catch (RuntimeException ignored) {
             }
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().startsWith("transfer:"))
                     .isEmpty();
         }
@@ -577,15 +586,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationBefore = balanceOf(destinationId);
 
             TransactionResponse response =
-                    transferService.transfer(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new TransferRequest(
-                                    originId,
-                                    destinationId,
-                                    correctAmount,
-                                    BRL,
-                                    "corrected retry"));
+                    getTransferService()
+                            .transfer(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new TransferRequest(
+                                            originId,
+                                            destinationId,
+                                            correctAmount,
+                                            BRL,
+                                            "corrected retry"));
 
             assertThat(response.transactionId()).isNotNull();
             assertThat(response.amount()).isEqualByComparingTo(correctAmount);
@@ -593,11 +603,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationId))
                     .isEqualByComparingTo(destinationBefore.add(correctAmount));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(1);
         }
@@ -613,15 +623,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void selfTransferIsRejected() {
             assertThatThrownBy(
                             () ->
-                                    transferService.transfer(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    originId,
-                                                    STANDARD,
-                                                    BRL,
-                                                    "self-transfer")))
+                                    getTransferService()
+                                            .transfer(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            originId,
+                                                            STANDARD,
+                                                            BRL,
+                                                            "self-transfer")))
                     .isInstanceOf(RuntimeException.class);
         }
 
@@ -630,30 +641,32 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "no transaction row and no idempotency record are written on a self-transfer rejection")
         void selfTransferLeavesNoSideEffects() {
             try {
-                transferService.transfer(
-                        idempotencyKey,
-                        TEST_USER_ID,
-                        new TransferRequest(originId, originId, STANDARD, BRL, "self-transfer"));
+                getTransferService()
+                        .transfer(
+                                idempotencyKey,
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        originId, originId, STANDARD, BRL, "self-transfer"));
             } catch (RuntimeException ignored) {
             }
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
                                             || tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
                                             || tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .isEmpty();
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().startsWith("transfer:"))
                     .isEmpty();
         }
@@ -664,10 +677,12 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal before = balanceOf(originId);
 
             try {
-                transferService.transfer(
-                        idempotencyKey,
-                        TEST_USER_ID,
-                        new TransferRequest(originId, originId, STANDARD, BRL, "self-transfer"));
+                getTransferService()
+                        .transfer(
+                                idempotencyKey,
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        originId, originId, STANDARD, BRL, "self-transfer"));
             } catch (RuntimeException ignored) {
             }
 
@@ -703,15 +718,15 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
             transfer(STANDARD);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -745,25 +760,26 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationAfterOriginal = balanceOf(destinationId);
 
             TransactionResponse replayed =
-                    transferService.transfer(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new TransferRequest(
-                                    originId,
-                                    destinationId,
-                                    new BigDecimal("999.99"),
-                                    BRL,
-                                    "replay-tamper"));
+                    getTransferService()
+                            .transfer(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new TransferRequest(
+                                            originId,
+                                            destinationId,
+                                            new BigDecimal("999.99"),
+                                            BRL,
+                                            "replay-tamper"));
 
             assertThat(replayed.amount()).isEqualByComparingTo(AMOUNT_100);
             assertThat(balanceOf(originId)).isEqualByComparingTo(originAfterOriginal);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationAfterOriginal);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(1);
         }
@@ -815,12 +831,12 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(r1.transactionId()).isNotEqualTo(r2.transactionId());
 
             List<Transaction> debits =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .toList();
 
             List<Transaction> credits =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .toList();
 
@@ -850,11 +866,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
             transfer(STANDARD);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().startsWith("transfer:"))
                     .hasSize(1);
         }
@@ -883,15 +899,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    transferService.transfer(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    phantom,
-                                                    destinationId,
-                                                    STANDARD,
-                                                    BRL,
-                                                    "ghost-origin")))
+                                    getTransferService()
+                                            .transfer(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            phantom,
+                                                            destinationId,
+                                                            STANDARD,
+                                                            BRL,
+                                                            "ghost-origin")))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -903,15 +920,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    transferService.transfer(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    phantom,
-                                                    STANDARD,
-                                                    BRL,
-                                                    "ghost-dest")))
+                                    getTransferService()
+                                            .transfer(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            phantom,
+                                                            STANDARD,
+                                                            BRL,
+                                                            "ghost-dest")))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -926,15 +944,17 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationBefore = balanceOf(destinationId);
 
             try {
-                transferService.transfer(
-                        idempotencyKey,
-                        TEST_USER_ID,
-                        new TransferRequest(phantom, destinationId, STANDARD, BRL, "ghost-origin"));
+                getTransferService()
+                        .transfer(
+                                idempotencyKey,
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        phantom, destinationId, STANDARD, BRL, "ghost-origin"));
             } catch (AccountNotFoundException ignored) {
             }
 
-            assertThat(transactionRepository.findByAccountId(phantom)).isEmpty();
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findByAccountId(phantom)).isEmpty();
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -942,7 +962,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     .isEmpty();
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationBefore);
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
@@ -956,18 +976,20 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationBefore = balanceOf(destinationId);
 
             try {
-                transferService.transfer(
-                        idempotencyKey,
-                        TEST_USER_ID,
-                        new TransferRequest(originId, phantom, STANDARD, BRL, "ghost-dest"));
+                getTransferService()
+                        .transfer(
+                                idempotencyKey,
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        originId, phantom, STANDARD, BRL, "ghost-dest"));
             } catch (AccountNotFoundException ignored) {
             }
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -975,7 +997,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     .isEmpty();
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationBefore);
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
@@ -983,11 +1005,12 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "client can retry with the same key after correcting a phantom origin; both balances reflect only the corrected transfer")
         void retryAfterPhantomOriginSucceedsWithSameKey() {
             try {
-                transferService.transfer(
-                        idempotencyKey,
-                        TEST_USER_ID,
-                        new TransferRequest(
-                                UUID.randomUUID(), destinationId, STANDARD, BRL, "ghost"));
+                getTransferService()
+                        .transfer(
+                                idempotencyKey,
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        UUID.randomUUID(), destinationId, STANDARD, BRL, "ghost"));
             } catch (AccountNotFoundException ignored) {
             }
 
@@ -996,11 +1019,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal destinationBefore = balanceOf(destinationId);
 
             TransactionResponse response =
-                    transferService.transfer(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new TransferRequest(
-                                    originId, destinationId, STANDARD, BRL, "corrected retry"));
+                    getTransferService()
+                            .transfer(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new TransferRequest(
+                                            originId,
+                                            destinationId,
+                                            STANDARD,
+                                            BRL,
+                                            "corrected retry"));
 
             assertThat(response.transactionId()).isNotNull();
             assertThat(response.amount()).isEqualByComparingTo(STANDARD);
@@ -1008,11 +1036,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationId))
                     .isEqualByComparingTo(destinationBefore.add(STANDARD));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(1);
         }
@@ -1021,8 +1049,8 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "transfer from a BLOCKED origin account is rejected; no rows written, no idempotency record, both balances unchanged")
         void blockedOriginAccountRejectsTransferWithNoSideEffects() {
-            accountService.applyStatusAction(
-                    originId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+            getAccountService()
+                    .applyStatusAction(originId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
             BigDecimal originBefore = balanceOf(originId);
 
             BigDecimal destinationBefore = balanceOf(destinationId);
@@ -1032,20 +1060,21 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationBefore);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getIdempotencyKey().equals(idempotencyKey))
                     .isEmpty();
 
-            assertThat(transactionRepository.findByAccountId(destinationId)).isEmpty();
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getTransactionRepository().findByAccountId(destinationId)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
         @DisplayName(
                 "transfer to a BLOCKED destination account is rejected; no rows written on either leg, no idempotency record, both balances unchanged")
         void blockedDestinationAccountRejectsTransferWithNoSideEffects() {
-            accountService.applyStatusAction(
-                    destinationId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+            getAccountService()
+                    .applyStatusAction(
+                            destinationId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
             BigDecimal originBefore = balanceOf(originId);
 
             BigDecimal destinationBefore = balanceOf(destinationId);
@@ -1055,28 +1084,30 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationBefore);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .isEmpty();
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
         @DisplayName(
                 "transfer from a CLOSED origin account is rejected; no rows written, no idempotency record, both balances unchanged")
         void closedOriginAccountRejectsTransferWithNoSideEffects() {
-            transferService.transfer(
-                    "drain-before-close",
-                    TEST_USER_ID,
-                    new TransferRequest(
-                            originId, destinationId, balanceOf(originId), BRL, "drain"));
+            getTransferService()
+                    .transfer(
+                            "drain-before-close",
+                            TEST_USER_ID,
+                            new TransferRequest(
+                                    originId, destinationId, balanceOf(originId), BRL, "drain"));
 
-            accountService.applyStatusAction(originId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
+            getAccountService()
+                    .applyStatusAction(originId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 
             BigDecimal originBefore = balanceOf(originId);
 
@@ -1087,11 +1118,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
             assertThat(balanceOf(destinationId)).isEqualByComparingTo(destinationBefore);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getIdempotencyKey().equals(idempotencyKey))
                     .isEmpty();
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
     }
 
@@ -1159,13 +1190,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             Account destination = loadAccount(destinationId);
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -1183,27 +1214,32 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal originBefore = balanceOf(originId);
 
             try {
-                transferService.transfer(
-                        "rollback-key",
-                        TEST_USER_ID,
-                        new TransferRequest(
-                                originId, UUID.randomUUID(), STANDARD, BRL, "phantom-dest"));
+                getTransferService()
+                        .transfer(
+                                "rollback-key",
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        originId,
+                                        UUID.randomUUID(),
+                                        STANDARD,
+                                        BRL,
+                                        "phantom-dest"));
             } catch (AccountNotFoundException ignored) {
             }
 
             assertThat(balanceOf(originId)).isEqualByComparingTo(originBefore);
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .isEmpty();
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
                                             || tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .isEmpty();
-            assertThat(idempotencyKeyRepository.findByKey("rollback-key")).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey("rollback-key")).isEmpty();
         }
 
         @Test
@@ -1240,11 +1276,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void uniqueConstraintOnIdempotencyKeyIsEnforced() {
             transfer(STANDARD);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(tx -> idempotencyKey.equals(tx.getIdempotencyKey()))
                     .hasSize(2);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
@@ -1259,7 +1295,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
@@ -1268,7 +1304,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(debit.getCounterpartAccountId()).isNotNull().isEqualTo(destinationId);
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -1285,13 +1321,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(fourDecimal);
 
             Transaction debit =
-                    transactionRepository.findByAccountId(originId).stream()
+                    getTransactionRepository().findByAccountId(originId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                             .findFirst()
                             .orElseThrow();
 
             Transaction credit =
-                    transactionRepository.findByAccountId(destinationId).stream()
+                    getTransactionRepository().findByAccountId(destinationId).stream()
                             .filter(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                             .findFirst()
                             .orElseThrow();
@@ -1310,12 +1346,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(new BigDecimal("222.22"), "stmt-key-2");
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            originId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_DEBIT,
-                            PageRequest.of(0, 10, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    originId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_DEBIT,
+                                    PageRequest.of(0, 10, Sort.by("createdAt").descending()));
 
             assertThat(page.getContent())
                     .hasSize(2)
@@ -1334,8 +1371,8 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            originId, null, null, null, PageRequest.of(0, 20));
+                    getTransactionRepository()
+                            .findStatement(originId, null, null, null, PageRequest.of(0, 20));
 
             assertThat(page.getContent())
                     .isNotEmpty()
@@ -1350,20 +1387,22 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             transfer(STANDARD);
 
             Page<Transaction> creditPage =
-                    transactionRepository.findStatement(
-                            destinationId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_CREDIT,
-                            PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    destinationId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_CREDIT,
+                                    PageRequest.of(0, 10));
 
             Page<Transaction> debitPage =
-                    transactionRepository.findStatement(
-                            destinationId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_DEBIT,
-                            PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    destinationId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_DEBIT,
+                                    PageRequest.of(0, 10));
 
             assertThat(creditPage.getContent())
                     .hasSize(1)
@@ -1381,20 +1420,22 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             UUID freshId = openChecking(CPF_3).id();
 
             Page<Transaction> debitPage =
-                    transactionRepository.findStatement(
-                            freshId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_DEBIT,
-                            PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    freshId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_DEBIT,
+                                    PageRequest.of(0, 10));
 
             Page<Transaction> creditPage =
-                    transactionRepository.findStatement(
-                            freshId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_CREDIT,
-                            PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    freshId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_CREDIT,
+                                    PageRequest.of(0, 10));
 
             assertThat(debitPage.getContent()).isEmpty();
             assertThat(debitPage.getTotalElements()).isZero();
@@ -1411,20 +1452,22 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             }
 
             Page<Transaction> firstPage =
-                    transactionRepository.findStatement(
-                            originId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_DEBIT,
-                            PageRequest.of(0, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    originId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_DEBIT,
+                                    PageRequest.of(0, 3, Sort.by("createdAt").descending()));
 
             Page<Transaction> secondPage =
-                    transactionRepository.findStatement(
-                            originId,
-                            null,
-                            null,
-                            TransactionType.TRANSFER_DEBIT,
-                            PageRequest.of(1, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    originId,
+                                    null,
+                                    null,
+                                    TransactionType.TRANSFER_DEBIT,
+                                    PageRequest.of(1, 3, Sort.by("createdAt").descending()));
 
             assertThat(firstPage.getContent()).hasSize(3);
             assertThat(secondPage.getContent()).hasSize(2);
@@ -1461,15 +1504,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             CONCURRENT_THREADS,
                             i ->
-                                    transferService.transfer(
-                                            "concurrent-distinct-" + i,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    destinationId,
-                                                    amountEach,
-                                                    BRL,
-                                                    "load-" + i)));
+                                    getTransferService()
+                                            .transfer(
+                                                    "concurrent-distinct-" + i,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            destinationId,
+                                                            amountEach,
+                                                            BRL,
+                                                            "load-" + i)));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(CONCURRENT_THREADS);
@@ -1482,13 +1526,13 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationId))
                     .isEqualByComparingTo(destinationBaseline.add(totalTransferred));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(CONCURRENT_THREADS)
                     .allMatch(tx -> tx.getAccountId().equals(originId))
                     .allMatch(tx -> tx.getStatus() == TransactionStatus.COMPLETED);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(CONCURRENT_THREADS)
                     .allMatch(tx -> tx.getAccountId().equals(destinationId))
@@ -1513,15 +1557,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             RACING_THREADS,
                             i ->
-                                    transferService.transfer(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    destinationId,
-                                                    AMOUNT_100,
-                                                    BRL,
-                                                    "race")));
+                                    getTransferService()
+                                            .transfer(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            destinationId,
+                                                            AMOUNT_100,
+                                                            BRL,
+                                                            "race")));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(RACING_THREADS);
@@ -1531,22 +1576,22 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationId))
                     .isEqualByComparingTo(destinationBaseline.add(AMOUNT_100));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(
                             tx ->
                                     tx.getType() == TransactionType.TRANSFER_DEBIT
                                             || tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(2);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
@@ -1579,25 +1624,27 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                             2,
                             i -> {
                                 if (i == 0) {
-                                    transferService.transfer(
-                                            "pair-A-key",
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    destinationId,
-                                                    amountA,
-                                                    BRL,
-                                                    "pair-A"));
+                                    getTransferService()
+                                            .transfer(
+                                                    "pair-A-key",
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            destinationId,
+                                                            amountA,
+                                                            BRL,
+                                                            "pair-A"));
                                 } else {
-                                    transferService.transfer(
-                                            "pair-B-key",
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originBId,
-                                                    destinationBId,
-                                                    amountB,
-                                                    BRL,
-                                                    "pair-B"));
+                                    getTransferService()
+                                            .transfer(
+                                                    "pair-B-key",
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originBId,
+                                                            destinationBId,
+                                                            amountB,
+                                                            BRL,
+                                                            "pair-B"));
                                 }
                             });
 
@@ -1611,11 +1658,11 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationBId))
                     .isEqualByComparingTo(baseDestinationB.add(amountB));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
 
-            assertThat(transactionRepository.findByAccountId(originBId))
+            assertThat(getTransactionRepository().findByAccountId(originBId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(1);
         }
@@ -1648,25 +1695,27 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                             totalThreads,
                             i -> {
                                 if (i < uniqueThreads) {
-                                    transferService.transfer(
-                                            "mixed-unique-" + i,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    destinationId,
-                                                    uniqueAmount,
-                                                    BRL,
-                                                    "unique-" + i));
+                                    getTransferService()
+                                            .transfer(
+                                                    "mixed-unique-" + i,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            destinationId,
+                                                            uniqueAmount,
+                                                            BRL,
+                                                            "unique-" + i));
                                 } else {
-                                    transferService.transfer(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new TransferRequest(
-                                                    originId,
-                                                    destinationId,
-                                                    racingAmount,
-                                                    BRL,
-                                                    "racing"));
+                                    getTransferService()
+                                            .transfer(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new TransferRequest(
+                                                            originId,
+                                                            destinationId,
+                                                            racingAmount,
+                                                            BRL,
+                                                            "racing"));
                                 }
                             });
 
@@ -1682,12 +1731,12 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(balanceOf(destinationId))
                     .isEqualByComparingTo(destinationBaseline.add(expectedDebit));
 
-            assertThat(transactionRepository.findByAccountId(originId))
+            assertThat(getTransactionRepository().findByAccountId(originId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_DEBIT)
                     .hasSize(expectedRows)
                     .allMatch(tx -> tx.getStatus() == TransactionStatus.COMPLETED);
 
-            assertThat(transactionRepository.findByAccountId(destinationId))
+            assertThat(getTransactionRepository().findByAccountId(destinationId))
                     .filteredOn(tx -> tx.getType() == TransactionType.TRANSFER_CREDIT)
                     .hasSize(expectedRows)
                     .allMatch(tx -> tx.getStatus() == TransactionStatus.COMPLETED);
@@ -1698,17 +1747,18 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     sumTransactionAmountsByType(destinationId, TransactionType.TRANSFER_CREDIT);
             assertThat(debitSum).isEqualByComparingTo(creditSum);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
     }
 
     private TransactionResponse transfer(BigDecimal amount) {
-        return transferService.transfer(
-                idempotencyKey,
-                TEST_USER_ID,
-                new TransferRequest(originId, destinationId, amount, BRL, "test transfer"));
+        return getTransferService()
+                .transfer(
+                        idempotencyKey,
+                        TEST_USER_ID,
+                        new TransferRequest(originId, destinationId, amount, BRL, "test transfer"));
     }
 
     @Test
@@ -1719,15 +1769,16 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
         assertThatThrownBy(
                         () ->
-                                transferService.transfer(
-                                        UUID.randomUUID().toString(),
-                                        otherUserId,
-                                        new TransferRequest(
-                                                originId,
-                                                destinationId,
-                                                STANDARD,
-                                                BRL,
-                                                "cross-user transfer")))
+                                getTransferService()
+                                        .transfer(
+                                                UUID.randomUUID().toString(),
+                                                otherUserId,
+                                                new TransferRequest(
+                                                        originId,
+                                                        destinationId,
+                                                        STANDARD,
+                                                        BRL,
+                                                        "cross-user transfer")))
                 .isInstanceOf(AccountNotFoundException.class);
     }
 
@@ -1744,31 +1795,38 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
                         "999.999.999-99",
                         "other@example.com");
         otherUserAccount.setCreatedBy(UUID.randomUUID());
-        Account saved = accountRepository.save(otherUserAccount);
+        Account saved = getAccountRepository().save(otherUserAccount);
 
         // Transfer from our origin account to the other user's account - should succeed
         TransactionResponse response =
-                transferService.transfer(
-                        UUID.randomUUID().toString(),
-                        TEST_USER_ID,
-                        new TransferRequest(
-                                originId, saved.getId(), STANDARD, BRL, "cross-user transfer"));
+                getTransferService()
+                        .transfer(
+                                UUID.randomUUID().toString(),
+                                TEST_USER_ID,
+                                new TransferRequest(
+                                        originId,
+                                        saved.getId(),
+                                        STANDARD,
+                                        BRL,
+                                        "cross-user transfer"));
 
         assertThat(response).isNotNull();
         assertThat(response.status()).isEqualTo(TransactionStatus.COMPLETED);
     }
 
     private TransactionResponse transfer(BigDecimal amount, String key) {
-        return transferService.transfer(
-                key,
-                TEST_USER_ID,
-                new TransferRequest(originId, destinationId, amount, BRL, "test transfer"));
+        return getTransferService()
+                .transfer(
+                        key,
+                        TEST_USER_ID,
+                        new TransferRequest(originId, destinationId, amount, BRL, "test transfer"));
     }
 
     private void fund(BigDecimal amount, UUID targetId) {
-        depositService.deposit(
-                "fund:" + UUID.randomUUID(),
-                TEST_USER_ID,
-                new DepositRequest(targetId, amount, BRL, "fund"));
+        getDepositService()
+                .deposit(
+                        "fund:" + UUID.randomUUID(),
+                        TEST_USER_ID,
+                        new DepositRequest(targetId, amount, BRL, "fund"));
     }
 }

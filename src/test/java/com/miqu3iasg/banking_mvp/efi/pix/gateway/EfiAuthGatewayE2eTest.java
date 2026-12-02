@@ -16,7 +16,7 @@ class EfiAuthGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "A valid credential set must return an opaque, non-blank token with no whitespace and a plausible length.")
     void getAccessTokenReturnsValidOpaqueTokenOnFirstCall() {
-        String token = efiPixAuthGateway.getAccessToken();
+        String token = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(token).isNotBlank().doesNotContainAnyWhitespaces().hasSizeGreaterThan(20);
     }
@@ -25,9 +25,9 @@ class EfiAuthGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "Subsequent calls within the TTL window must return the same cached token without triggering a new network round-trip.")
     void getAccessTokenReturnsSameTokenOnSubsequentCallWithinTtl() {
-        String first = efiPixAuthGateway.getAccessToken();
+        String first = getEfiPixAuthGateway().getAccessToken();
 
-        String second = efiPixAuthGateway.getAccessToken();
+        String second = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(second).isEqualTo(first);
     }
@@ -36,13 +36,13 @@ class EfiAuthGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "After manual cache eviction, the gateway must obtain a fresh token without throwing and store it back in the cache.")
     void getAccessTokenObtainsFreshTokenAfterCacheEvictionAndRepopulatesCache() {
-        Cache tokenCache = cacheManager.getCache("efi-oauth-token");
+        Cache tokenCache = getCacheManager().getCache("efi-oauth-token");
         assertThat(tokenCache).isNotNull();
         tokenCache.evict("access_token");
 
         assertThat(tokenCache.get("access_token")).isNull();
 
-        String refreshed = efiPixAuthGateway.getAccessToken();
+        String refreshed = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(refreshed).isNotBlank().doesNotContainAnyWhitespaces().hasSizeGreaterThan(20);
 
@@ -55,12 +55,12 @@ class EfiAuthGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "A stale token placed manually in the cache must be replaced with a valid one after the next successful fetch.")
     void getAccessTokenReplacesStaleCachedTokenWithFreshOne() {
-        Cache tokenCache = cacheManager.getCache("efi-oauth-token");
+        Cache tokenCache = getCacheManager().getCache("efi-oauth-token");
         assertThat(tokenCache).isNotNull();
 
         tokenCache.put("access_token", "deliberately-stale-token");
 
-        String returned = efiPixAuthGateway.getAccessToken();
+        String returned = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(returned).isNotBlank().doesNotContainAnyWhitespaces();
     }

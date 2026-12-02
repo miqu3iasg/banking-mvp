@@ -1,5 +1,6 @@
 package com.miqu3iasg.banking.auth.fixture;
 
+import com.miqu3iasg.banking.auth.domain.AccountStatus;
 import com.miqu3iasg.banking.auth.domain.ApiKey;
 import com.miqu3iasg.banking.auth.domain.AuditLog;
 import com.miqu3iasg.banking.auth.domain.EmailVerificationToken;

@@ -196,7 +196,7 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
     void getChargeStatusReturnsWaitingForFreshlyIssuedCharge() {
         BoletoIssuanceResponse issued = issue(STANDARD);
 
-        String status = efiBoletoGateway.getChargeStatus(issued.providerChargeId());
+        String status = getEfiBoletoGateway().getChargeStatus(issued.providerChargeId());
 
         assertThat(status).isNotBlank().isEqualTo(EFI_BOLETO_ONE_STEP_INITIAL_STATUS_WAITING);
     }
@@ -207,9 +207,9 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
     void getChargeStatusIsStableAcrossConsecutiveCalls() {
         BoletoIssuanceResponse issued = issue(STANDARD);
 
-        String first = efiBoletoGateway.getChargeStatus(issued.providerChargeId());
+        String first = getEfiBoletoGateway().getChargeStatus(issued.providerChargeId());
 
-        String second = efiBoletoGateway.getChargeStatus(issued.providerChargeId());
+        String second = getEfiBoletoGateway().getChargeStatus(issued.providerChargeId());
 
         assertThat(second).isEqualTo(first).isEqualTo(EFI_BOLETO_ONE_STEP_INITIAL_STATUS_WAITING);
     }
@@ -222,7 +222,7 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
         // an exception is intentional, as opposed to returning an empty Optional.
         long nonExistentId = Long.MAX_VALUE;
 
-        assertThatThrownBy(() -> efiBoletoGateway.getChargeStatus(nonExistentId))
+        assertThatThrownBy(() -> getEfiBoletoGateway().getChargeStatus(nonExistentId))
                 .isInstanceOf(BoletoGatewayException.class)
                 .hasMessageContaining("404", "not found", "getChargeStatus");
     }
@@ -245,7 +245,7 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "getAccessToken must return a valid opaque non-blank string with no whitespace on the first call")
     void getAccessTokenReturnsValidOpaqueTokenOnFirstCall() {
-        String token = efiBoletoAuthGateway.getAccessToken();
+        String token = getEfiBoletoAuthGateway().getAccessToken();
 
         assertThat(token).isNotBlank().doesNotContainAnyWhitespaces().hasSizeGreaterThan(20);
     }
@@ -254,9 +254,9 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "subsequent calls within the TTL window must return the cached token without a new network round-trip")
     void getAccessTokenReturnsSameTokenOnSubsequentCallsWithinTtl() {
-        String first = efiBoletoAuthGateway.getAccessToken();
+        String first = getEfiBoletoAuthGateway().getAccessToken();
 
-        String second = efiBoletoAuthGateway.getAccessToken();
+        String second = getEfiBoletoAuthGateway().getAccessToken();
 
         assertThat(second).isEqualTo(first).isNotBlank();
     }
@@ -333,15 +333,15 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
                         amount,
                         DUE_DATE,
                         DESCRIPTION,
-                        boletoProperties.notificationUrl());
+                        getBoletoProperties().notificationUrl());
 
-        BoletoIssuanceResponse response = efiBoletoGateway.issue(request);
+        BoletoIssuanceResponse response = getEfiBoletoGateway().issue(request);
         issuedChargeIds.add(response.providerChargeId());
         return response;
     }
 
     private Cache requireBoletoTokenCache() {
-        Cache cache = cacheManager.getCache("efi-cobrancas-oauth-token");
+        Cache cache = getCacheManager().getCache("efi-cobrancas-oauth-token");
         assertThat(cache)
                 .as("Cache 'efi-cobrancas-oauth-token' must be configured in CacheManager")
                 .isNotNull();

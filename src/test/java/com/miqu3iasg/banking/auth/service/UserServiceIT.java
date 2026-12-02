@@ -3,6 +3,7 @@ package com.miqu3iasg.banking.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.miqu3iasg.banking.auth.domain.AccountStatus;
 import com.miqu3iasg.banking.auth.domain.User;
 import com.miqu3iasg.banking.auth.exception.PasswordException;
 import com.miqu3iasg.banking.auth.exception.RegistrationException;

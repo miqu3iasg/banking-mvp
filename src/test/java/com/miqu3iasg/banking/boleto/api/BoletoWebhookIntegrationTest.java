@@ -1,17 +1,15 @@
 package com.miqu3iasg.banking.boleto.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.account.domain.Account;
-import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.boleto.domain.Address;
 import com.miqu3iasg.banking.boleto.domain.Boleto;
 import com.miqu3iasg.banking.boleto.domain.BoletoStatus;
 import com.miqu3iasg.banking.boleto.gateway.BoletoGateway;
 import com.miqu3iasg.banking.boleto.repository.BoletoRepository;
-import com.miqu3iasg.banking.shared.idempotency.IdempotencyKeyRepository;
-import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -36,15 +34,6 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     /** The Account. */
     @Autowired private BoletoRepository boletoRepository;
 
-    /** The accountRepository. */
-    @Autowired private AccountRepository accountRepository;
-
-    /** The transactionRepository. */
-    @Autowired private TransactionRepository transactionRepository;
-
-    /** The idempotencyKeyRepository. */
-    @Autowired private IdempotencyKeyRepository idempotencyKeyRepository;
-
     /** The boletoGateway. */
     @MockitoBean private BoletoGateway boletoGateway;
 
@@ -61,10 +50,10 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     void setUp() {
         webTestClient = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
 
-        transactionRepository.deleteAll();
+        getTransactionRepository().deleteAll();
         boletoRepository.deleteAll();
-        accountRepository.deleteAll();
-        idempotencyKeyRepository.deleteAll();
+        getAccountRepository().deleteAll();
+        getIdempotencyKeyRepository().deleteAll();
 
         var accountResponse = openChecking(CPF_1);
         this.accountId = accountResponse.id();
@@ -88,7 +77,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     void processPaymentCreditsAccountWhenProviderConfirmsPaid() {
         long chargeId = boleto.getProviderChargeId();
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
 
         when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
@@ -110,11 +99,11 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
         Boleto updatedBoleto = boletoRepository.findById(boleto.getId()).get();
         assertThat(updatedBoleto.getStatus()).isEqualTo(BoletoStatus.PAID);
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount())
                 .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
 
-        assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+        assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
     }
 
     @Test
@@ -124,7 +113,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
         boletoRepository.save(boleto);
 
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
         long chargeId = boleto.getProviderChargeId();
 
         String payload =
@@ -142,9 +131,9 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                 .expectStatus()
                 .isOk();
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount()).isEqualByComparingTo(balanceBefore);
-        assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
+        assertThat(getTransactionRepository().findByAccountId(accountId)).isEmpty();
     }
 
     @Test
@@ -152,7 +141,7 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     void processPaymentIsIdempotentWhenSameWebhookReceivedTwice() {
         long chargeId = boleto.getProviderChargeId();
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
 
         when(boletoGateway.getChargeStatus(anyLong())).thenReturn("paid");
 
@@ -181,10 +170,10 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                 .expectStatus()
                 .isOk();
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount())
                 .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
 
-        assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+        assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
     }
 }

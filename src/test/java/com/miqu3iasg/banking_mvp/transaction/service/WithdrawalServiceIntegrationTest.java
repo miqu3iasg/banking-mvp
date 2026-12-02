@@ -22,7 +22,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.AtomicInteger;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -36,6 +35,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -70,11 +70,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @AfterEach
     void cleanDatabase() {
-        transactionRepository.deleteAll();
-        chargeRepository.deleteAll();
-        keyRepository.deleteAll();
-        idempotencyKeyRepository.deleteAll();
-        accountRepository.deleteAll();
+        getTransactionRepository().deleteAll();
+        getChargeRepository().deleteAll();
+        getKeyRepository().deleteAll();
+        getIdempotencyKeyRepository().deleteAll();
+        getAccountRepository().deleteAll();
         clearAllCaches();
     }
 
@@ -126,10 +126,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "description provided in the request is preserved verbatim on the transaction row")
         void descriptionIsStoredVerbatim() {
             String description = "Rent payment; March 2025";
-            withdrawalService.withdraw(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new WithdrawalRequest(accountId, STANDARD, BRL, description));
+            getWithdrawalService()
+                    .withdraw(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new WithdrawalRequest(accountId, STANDARD, BRL, description));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isEqualTo(description);
@@ -138,10 +139,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @Test
         @DisplayName("null description is tolerated and stored as null")
         void nullDescriptionIsStoredAsNull() {
-            withdrawalService.withdraw(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new WithdrawalRequest(accountId, STANDARD, BRL, null));
+            getWithdrawalService()
+                    .withdraw(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new WithdrawalRequest(accountId, STANDARD, BRL, null));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isNull();
@@ -151,10 +153,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "empty-string description is stored verbatim; empty string is a valid, distinct value from null")
         void emptyDescriptionIsStoredVerbatim() {
-            withdrawalService.withdraw(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new WithdrawalRequest(accountId, STANDARD, BRL, ""));
+            getWithdrawalService()
+                    .withdraw(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new WithdrawalRequest(accountId, STANDARD, BRL, ""));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isEmpty();
@@ -178,10 +181,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void monetaryPrecisionIsPreservedEndToEnd(String raw) {
             // Ensure balance covers the withdrawal amount
             String fundKey = "precision-fund:" + raw;
-            depositService.deposit(
-                    fundKey,
-                    TEST_USER_ID,
-                    new DepositRequest(accountId, new BigDecimal("1000.00"), BRL, "extra fund"));
+            getDepositService()
+                    .deposit(
+                            fundKey,
+                            TEST_USER_ID,
+                            new DepositRequest(
+                                    accountId, new BigDecimal("1000.00"), BRL, "extra fund"));
 
             BigDecimal amount = new BigDecimal(raw);
 
@@ -190,10 +195,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal balanceBefore = loadBalance();
 
             TransactionResponse response =
-                    withdrawalService.withdraw(
-                            key,
-                            TEST_USER_ID,
-                            new WithdrawalRequest(accountId, amount, BRL, "precision probe"));
+                    getWithdrawalService()
+                            .withdraw(
+                                    key,
+                                    TEST_USER_ID,
+                                    new WithdrawalRequest(
+                                            accountId, amount, BRL, "precision probe"));
 
             Transaction tx = requireTransaction(response.transactionId());
 
@@ -264,10 +271,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "large high-precision withdrawal is stored without overflow or rounding in the balance column")
         void largeHighPrecisionWithdrawalStoredWithoutOverflow() {
             // Fund beyond the large amount
-            depositService.deposit(
-                    "overflow-fund",
-                    TEST_USER_ID,
-                    new DepositRequest(accountId, new BigDecimal("1000.00"), BRL, "extra"));
+            getDepositService()
+                    .deposit(
+                            "overflow-fund",
+                            TEST_USER_ID,
+                            new DepositRequest(accountId, new BigDecimal("1000.00"), BRL, "extra"));
 
             BigDecimal baseline = loadBalance();
 
@@ -280,10 +288,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "withdrawal of exactly 1.00 BRL decrements a fractional baseline balance correctly")
         void withdrawalDecrementsFractionalBaseline() {
-            depositService.deposit(
-                    "frac-fund",
-                    TEST_USER_ID,
-                    new DepositRequest(accountId, AMOUNT_123_45, BRL, "frac fund"));
+            getDepositService()
+                    .deposit(
+                            "frac-fund",
+                            TEST_USER_ID,
+                            new DepositRequest(accountId, AMOUNT_123_45, BRL, "frac fund"));
 
             BigDecimal baseline = loadBalance();
 
@@ -340,7 +349,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             } catch (RuntimeException ignored) {
             }
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .isEmpty();
         }
@@ -356,7 +365,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             } catch (RuntimeException ignored) {
             }
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
@@ -371,11 +380,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             BigDecimal correctAmount = loadBalance();
             TransactionResponse response =
-                    withdrawalService.withdraw(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new WithdrawalRequest(
-                                    accountId, correctAmount, BRL, "corrected retry"));
+                    getWithdrawalService()
+                            .withdraw(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new WithdrawalRequest(
+                                            accountId, correctAmount, BRL, "corrected retry"));
 
             assertThat(response.transactionId()).isNotNull();
             assertThat(loadBalance()).isEqualByComparingTo(BigDecimal.ZERO);
@@ -409,7 +419,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             withdraw(STANDARD);
             withdraw(STANDARD);
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .hasSize(1);
         }
@@ -433,16 +443,20 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal balanceAfterOriginal = loadBalance();
 
             TransactionResponse replayed =
-                    withdrawalService.withdraw(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new WithdrawalRequest(
-                                    accountId, new BigDecimal("999.99"), BRL, "replay-tamper"));
+                    getWithdrawalService()
+                            .withdraw(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new WithdrawalRequest(
+                                            accountId,
+                                            new BigDecimal("999.99"),
+                                            BRL,
+                                            "replay-tamper"));
 
             assertThat(replayed.amount()).isEqualByComparingTo(AMOUNT_100);
             assertThat(loadBalance()).isEqualByComparingTo(balanceAfterOriginal);
             assertThat(
-                            transactionRepository.findByAccountId(accountId).stream()
+                            getTransactionRepository().findByAccountId(accountId).stream()
                                     .filter(tx -> tx.getType() == TransactionType.DEBIT)
                                     .count())
                     .isEqualTo(1);
@@ -487,7 +501,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(r1.transactionId()).isNotEqualTo(r2.transactionId());
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .hasSize(2)
                     .extracting(Transaction::getId)
@@ -505,7 +519,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             withdraw(STANDARD);
             withdraw(STANDARD);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
@@ -531,10 +545,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    withdrawalService.withdraw(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new WithdrawalRequest(phantom, STANDARD, BRL, "ghost")))
+                                    getWithdrawalService()
+                                            .withdraw(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new WithdrawalRequest(
+                                                            phantom, STANDARD, BRL, "ghost")))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -545,7 +561,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             tryWithdraw(phantom);
 
-            assertThat(transactionRepository.findByAccountId(phantom)).isEmpty();
+            assertThat(getTransactionRepository().findByAccountId(phantom)).isEmpty();
         }
 
         @Test
@@ -557,10 +573,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal balanceBefore = loadBalance();
 
             TransactionResponse response =
-                    withdrawalService.withdraw(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new WithdrawalRequest(accountId, STANDARD, BRL, "corrected retry"));
+                    getWithdrawalService()
+                            .withdraw(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new WithdrawalRequest(
+                                            accountId, STANDARD, BRL, "corrected retry"));
 
             assertThat(response.transactionId()).isNotNull();
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore.subtract(STANDARD));
@@ -570,7 +588,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "throws AccountNotFoundException when the account is deleted between request receipt and the DB lookup")
         void throwsWhenAccountDeletedBeforeProcessing() {
-            accountRepository.deleteById(accountId);
+            getAccountRepository().deleteById(accountId);
 
             assertThatThrownBy(() -> withdraw(STANDARD))
                     .isInstanceOf(AccountNotFoundException.class);
@@ -580,13 +598,15 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "withdrawal from a BLOCKED account is rejected; balance, transaction table and idempotency table must remain untouched")
         void blockedAccountRejectsWithdrawalAndLeavesNoSideEffects() {
-            withdrawalService.withdraw(
-                    "drain-before-close",
-                    TEST_USER_ID,
-                    new WithdrawalRequest(accountId, loadBalance(), BRL, "drain before close"));
+            getWithdrawalService()
+                    .withdraw(
+                            "drain-before-close",
+                            TEST_USER_ID,
+                            new WithdrawalRequest(
+                                    accountId, loadBalance(), BRL, "drain before close"));
 
-            accountService.applyStatusAction(
-                    accountId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+            getAccountService()
+                    .applyStatusAction(accountId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
             BigDecimal balanceBefore = loadBalance();
 
             assertThatThrownBy(() -> withdraw(STANDARD)).isInstanceOf(RuntimeException.class);
@@ -594,24 +614,27 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
 
             assertThat(
-                            transactionRepository.findByAccountId(accountId).stream()
+                            getTransactionRepository().findByAccountId(accountId).stream()
                                     .filter(tx -> tx.getIdempotencyKey().equals(idempotencyKey))
                                     .toList())
                     .isEmpty();
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
         @DisplayName(
                 "withdrawal from a CLOSED account is rejected; balance, transaction table and idempotency table must remain untouched")
         void closedAccountRejectsWithdrawalAndLeavesNoSideEffects() {
-            withdrawalService.withdraw(
-                    "drain-before-close",
-                    TEST_USER_ID,
-                    new WithdrawalRequest(accountId, loadBalance(), BRL, "drain before close"));
+            getWithdrawalService()
+                    .withdraw(
+                            "drain-before-close",
+                            TEST_USER_ID,
+                            new WithdrawalRequest(
+                                    accountId, loadBalance(), BRL, "drain before close"));
 
-            accountService.applyStatusAction(accountId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
+            getAccountService()
+                    .applyStatusAction(accountId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
 
             BigDecimal balanceBefore = loadBalance();
 
@@ -619,11 +642,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getIdempotencyKey().equals(idempotencyKey))
                     .isEmpty();
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
     }
 
@@ -675,16 +698,17 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal balanceBefore = loadBalance();
 
             try {
-                withdrawalService.withdraw(
-                        "rollback-key",
-                        TEST_USER_ID,
-                        new WithdrawalRequest(UUID.randomUUID(), STANDARD, BRL, "phantom"));
+                getWithdrawalService()
+                        .withdraw(
+                                "rollback-key",
+                                TEST_USER_ID,
+                                new WithdrawalRequest(UUID.randomUUID(), STANDARD, BRL, "phantom"));
             } catch (AccountNotFoundException ignored) {
             }
 
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
             assertThat(
-                            transactionRepository.findByAccountId(accountId).stream()
+                            getTransactionRepository().findByAccountId(accountId).stream()
                                     .filter(tx -> tx.getType() == TransactionType.DEBIT)
                                     .toList())
                     .isEmpty();
@@ -715,7 +739,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void uniqueConstraintOnIdempotencyKeyIsEnforced() {
             withdraw(STANDARD);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(tx -> idempotencyKey.equals(tx.getIdempotencyKey()))
                     .hasSize(1);
         }
@@ -751,12 +775,13 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             withdraw(new BigDecimal("222.22"), "stmt-key-2");
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            TransactionType.DEBIT,
-                            PageRequest.of(0, 10, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 10, Sort.by("createdAt").descending()));
 
             assertThat(page.getContent())
                     .hasSize(2)
@@ -773,23 +798,35 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             withdraw(STANDARD);
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId, null, null, TransactionType.CREDIT, PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.CREDIT,
+                                    PageRequest.of(0, 10));
 
             UUID freshId = openChecking(CPF_2).id();
-            depositService.deposit(
-                    "credit-seed",
-                    TEST_USER_ID,
-                    new DepositRequest(freshId, AMOUNT_100, BRL, "seed"));
+            getDepositService()
+                    .deposit(
+                            "credit-seed",
+                            TEST_USER_ID,
+                            new DepositRequest(freshId, AMOUNT_100, BRL, "seed"));
 
-            withdrawalService.withdraw(
-                    "debit-only",
-                    TEST_USER_ID,
-                    new WithdrawalRequest(freshId, AMOUNT_100, BRL, "drain"));
+            getWithdrawalService()
+                    .withdraw(
+                            "debit-only",
+                            TEST_USER_ID,
+                            new WithdrawalRequest(freshId, AMOUNT_100, BRL, "drain"));
 
             Page<Transaction> freshPage =
-                    transactionRepository.findStatement(
-                            freshId, null, null, TransactionType.DEBIT, PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    freshId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 10));
 
             assertThat(freshPage.getContent())
                     .allMatch(tx -> tx.getType() == TransactionType.DEBIT);
@@ -801,21 +838,28 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void statementQueryDoesNotLeakTransactionsFromOtherAccounts() {
             AccountResponse other = openChecking(CPF_2);
 
-            depositService.deposit(
-                    "other-fund",
-                    TEST_USER_ID,
-                    new DepositRequest(other.id(), AMOUNT_500, BRL, "other fund"));
+            getDepositService()
+                    .deposit(
+                            "other-fund",
+                            TEST_USER_ID,
+                            new DepositRequest(other.id(), AMOUNT_500, BRL, "other fund"));
 
-            withdrawalService.withdraw(
-                    "other-withdrawal",
-                    TEST_USER_ID,
-                    new WithdrawalRequest(other.id(), AMOUNT_100, BRL, "other withdrawal"));
+            getWithdrawalService()
+                    .withdraw(
+                            "other-withdrawal",
+                            TEST_USER_ID,
+                            new WithdrawalRequest(other.id(), AMOUNT_100, BRL, "other withdrawal"));
 
             withdraw(AMOUNT_100);
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId, null, null, TransactionType.DEBIT, PageRequest.of(0, 20));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 20));
 
             assertThat(page.getContent()).allMatch(tx -> tx.getAccountId().equals(accountId));
         }
@@ -827,8 +871,13 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             UUID freshId = openChecking(CPF_2).id();
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            freshId, null, null, TransactionType.DEBIT, PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    freshId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 10));
 
             assertThat(page.getContent()).isEmpty();
             assertThat(page.getTotalElements()).isZero();
@@ -843,20 +892,22 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
             }
 
             Page<Transaction> firstPage =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            TransactionType.DEBIT,
-                            PageRequest.of(0, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 3, Sort.by("createdAt").descending()));
 
             Page<Transaction> secondPage =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            TransactionType.DEBIT,
-                            PageRequest.of(1, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(1, 3, Sort.by("createdAt").descending()));
 
             assertThat(firstPage.getContent()).hasSize(3);
             assertThat(secondPage.getContent()).hasSize(2);
@@ -882,14 +933,15 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void concurrentDistinctKeyWithdrawalsAllSucceedAndBalanceIsExact() throws Exception {
             BigDecimal amountEach = AMOUNT_100;
 
-            depositService.deposit(
-                    "pre-fund-concurrent",
-                    TEST_USER_ID,
-                    new DepositRequest(
-                            accountId,
-                            amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
-                            BRL,
-                            "pre-fund"));
+            getDepositService()
+                    .deposit(
+                            "pre-fund-concurrent",
+                            TEST_USER_ID,
+                            new DepositRequest(
+                                    accountId,
+                                    amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
+                                    BRL,
+                                    "pre-fund"));
 
             BigDecimal baseline = loadBalance();
 
@@ -897,11 +949,15 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             CONCURRENT_THREADS,
                             i ->
-                                    withdrawalService.withdraw(
-                                            "distinct-key-" + i,
-                                            TEST_USER_ID,
-                                            new WithdrawalRequest(
-                                                    accountId, amountEach, BRL, "load-" + i)));
+                                    getWithdrawalService()
+                                            .withdraw(
+                                                    "distinct-key-" + i,
+                                                    TEST_USER_ID,
+                                                    new WithdrawalRequest(
+                                                            accountId,
+                                                            amountEach,
+                                                            BRL,
+                                                            "load-" + i)));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(CONCURRENT_THREADS);
@@ -911,7 +967,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(loadBalance()).isEqualByComparingTo(expectedBalance);
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .hasSize(CONCURRENT_THREADS)
                     .allMatch(tx -> tx.getAccountId().equals(accountId));
@@ -927,21 +983,22 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             RACING_THREADS,
                             i ->
-                                    withdrawalService.withdraw(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new WithdrawalRequest(
-                                                    accountId, AMOUNT_100, BRL, "race")));
+                                    getWithdrawalService()
+                                            .withdraw(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new WithdrawalRequest(
+                                                            accountId, AMOUNT_100, BRL, "race")));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(RACING_THREADS);
 
             assertThat(loadBalance()).isEqualByComparingTo(baseline.subtract(AMOUNT_100));
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .hasSize(1);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
@@ -958,8 +1015,11 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             BigDecimal amountB = new BigDecimal("200.00");
 
-            depositService.deposit(
-                    "fund-B", TEST_USER_ID, new DepositRequest(idB, AMOUNT_500, BRL, "fund B"));
+            getDepositService()
+                    .deposit(
+                            "fund-B",
+                            TEST_USER_ID,
+                            new DepositRequest(idB, AMOUNT_500, BRL, "fund B"));
 
             BigDecimal baseA = loadBalance();
 
@@ -979,11 +1039,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                     try {
                                         start.await();
 
-                                        withdrawalService.withdraw(
-                                                "key-A",
-                                                TEST_USER_ID,
-                                                new WithdrawalRequest(
-                                                        accountId, amountA, BRL, "A"));
+                                        getWithdrawalService()
+                                                .withdraw(
+                                                        "key-A",
+                                                        TEST_USER_ID,
+                                                        new WithdrawalRequest(
+                                                                accountId, amountA, BRL, "A"));
                                     } catch (Exception e) {
                                         errors.add(e);
                                     }
@@ -997,10 +1058,12 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                     try {
                                         start.await();
 
-                                        withdrawalService.withdraw(
-                                                "key-B",
-                                                TEST_USER_ID,
-                                                new WithdrawalRequest(idB, amountB, BRL, "B"));
+                                        getWithdrawalService()
+                                                .withdraw(
+                                                        "key-B",
+                                                        TEST_USER_ID,
+                                                        new WithdrawalRequest(
+                                                                idB, amountB, BRL, "B"));
                                     } catch (Exception e) {
                                         errors.add(e);
                                     }
@@ -1032,16 +1095,17 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             BigDecimal racingAmount = AMOUNT_100;
 
-            depositService.deposit(
-                    "mixed-pre-fund",
-                    TEST_USER_ID,
-                    new DepositRequest(
-                            accountId,
-                            uniqueAmount
-                                    .multiply(BigDecimal.valueOf(uniqueThreads))
-                                    .add(racingAmount),
-                            BRL,
-                            "mixed pre-fund"));
+            getDepositService()
+                    .deposit(
+                            "mixed-pre-fund",
+                            TEST_USER_ID,
+                            new DepositRequest(
+                                    accountId,
+                                    uniqueAmount
+                                            .multiply(BigDecimal.valueOf(uniqueThreads))
+                                            .add(racingAmount),
+                                    BRL,
+                                    "mixed pre-fund"));
 
             BigDecimal baseline = loadBalance();
 
@@ -1065,7 +1129,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
                                                                     try {
                                                                         if (i < uniqueThreads) {
-                                                                            withdrawalService
+                                                                            getWithdrawalService()
                                                                                     .withdraw(
                                                                                             "mixed-unique-"
                                                                                                     + i,
@@ -1077,7 +1141,7 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                                                                                     "unique-"
                                                                                                             + i));
                                                                         } else {
-                                                                            withdrawalService
+                                                                            getWithdrawalService()
                                                                                     .withdraw(
                                                                                             idempotencyKey,
                                                                                             TEST_USER_ID,
@@ -1111,46 +1175,50 @@ class WithdrawalServiceIntegrationTest extends AbstractIntegrationTestSupport {
                             .subtract(racingAmount); // racing threads share a single debit
 
             assertThat(loadBalance()).isEqualByComparingTo(expectedBalance);
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .filteredOn(tx -> tx.getType() == TransactionType.DEBIT)
                     .hasSize(uniqueThreads + 1);
         }
     }
 
     private TransactionResponse withdraw(BigDecimal amount) {
-        return withdrawalService.withdraw(
-                idempotencyKey,
-                TEST_USER_ID,
-                new WithdrawalRequest(accountId, amount, BRL, "test withdrawal"));
+        return getWithdrawalService()
+                .withdraw(
+                        idempotencyKey,
+                        TEST_USER_ID,
+                        new WithdrawalRequest(accountId, amount, BRL, "test withdrawal"));
     }
 
     private TransactionResponse withdraw(BigDecimal amount, String key) {
-        return withdrawalService.withdraw(
-                key,
-                TEST_USER_ID,
-                new WithdrawalRequest(accountId, amount, BRL, "test withdrawal"));
+        return getWithdrawalService()
+                .withdraw(
+                        key,
+                        TEST_USER_ID,
+                        new WithdrawalRequest(accountId, amount, BRL, "test withdrawal"));
     }
 
     private void tryWithdraw(UUID targetAccountId) {
         try {
-            withdrawalService.withdraw(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new WithdrawalRequest(targetAccountId, STANDARD, BRL, "ghost"));
+            getWithdrawalService()
+                    .withdraw(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new WithdrawalRequest(targetAccountId, STANDARD, BRL, "ghost"));
         } catch (AccountNotFoundException ignored) {
         }
     }
 
     private void fund(BigDecimal amount) {
-        depositService.deposit(
-                "fund:" + UUID.randomUUID(),
-                TEST_USER_ID,
-                new DepositRequest(accountId, amount, BRL, "initial fund"));
+        getDepositService()
+                .deposit(
+                        "fund:" + UUID.randomUUID(),
+                        TEST_USER_ID,
+                        new DepositRequest(accountId, amount, BRL, "initial fund"));
     }
 
     private void fund(BigDecimal amount, UUID targetId, String key) {
-        depositService.deposit(
-                key, TEST_USER_ID, new DepositRequest(targetId, amount, BRL, "fund"));
+        getDepositService()
+                .deposit(key, TEST_USER_ID, new DepositRequest(targetId, amount, BRL, "fund"));
     }
 
     private BigDecimal loadBalance() {
