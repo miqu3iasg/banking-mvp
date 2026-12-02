@@ -55,17 +55,12 @@ public class Address {
             String zipcode,
             String city,
             String state) {
-        if (street == null || street.isBlank())
-            throw new IllegalArgumentException("street is required");
-        if (number == null || number.isBlank())
-            throw new IllegalArgumentException("number is required");
-        if (neighborhood == null || neighborhood.isBlank())
-            throw new IllegalArgumentException("neighborhood is required");
-        if (zipcode == null || zipcode.isBlank())
-            throw new IllegalArgumentException("zipcode is required");
-        if (city == null || city.isBlank()) throw new IllegalArgumentException("city is required");
-        if (state == null || state.isBlank())
-            throw new IllegalArgumentException("state is required");
+        requireNotBlank(street, "street");
+        requireNotBlank(number, "number");
+        requireNotBlank(neighborhood, "neighborhood");
+        requireNotBlank(zipcode, "zipcode");
+        requireNotBlank(city, "city");
+        requireNotBlank(state, "state");
 
         var address = new Address();
         address.street = street;
@@ -75,5 +70,11 @@ public class Address {
         address.city = city;
         address.state = state;
         return address;
+    }
+
+    private static void requireNotBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
     }
 }
