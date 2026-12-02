@@ -1,6 +1,17 @@
 package com.miqu3iasg.banking.auth.fixture;
 
-import com.miqu3iasg.banking.auth.domain.*;
+import com.miqu3iasg.banking.auth.domain.ApiKey;
+import com.miqu3iasg.banking.auth.domain.AuditLog;
+import com.miqu3iasg.banking.auth.domain.EmailVerificationToken;
+import com.miqu3iasg.banking.auth.domain.LoginAttempt;
+import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
+import com.miqu3iasg.banking.auth.domain.PasswordHistory;
+import com.miqu3iasg.banking.auth.domain.PasswordResetToken;
+import com.miqu3iasg.banking.auth.domain.Permission;
+import com.miqu3iasg.banking.auth.domain.RefreshToken;
+import com.miqu3iasg.banking.auth.domain.Role;
+import com.miqu3iasg.banking.auth.domain.RoleEntity;
+import com.miqu3iasg.banking.auth.domain.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
