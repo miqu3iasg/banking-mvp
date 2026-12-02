@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response from the provider for a PIX charge creation.
+ *
  * @param txid the txid.
  * @param location the location.
  * @param copyPaste the copyPaste.

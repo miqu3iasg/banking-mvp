@@ -73,13 +73,11 @@ public class TransactionMetrics implements RetryMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-/**
- *
- * Constructs TransactionMetrics with the given meter registry.
- *
- *
- * @param registryValue the registryValue.
- */
+    /**
+     * Constructs TransactionMetrics with the given meter registry.
+     *
+     * @param registryValue the registryValue.
+     */
     public TransactionMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
     }
@@ -94,63 +92,51 @@ public class TransactionMetrics implements RetryMetrics {
                 .increment();
     }
 
-/**
- * /**
- * /**
- * Times a deposit operation.
- * /
- * /
- * @param <T> the type parameter T.
- * @param currency the currency tag..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a deposit operation. / /
+     *
+     * @param <T> the type parameter T.
+     * @param currency the currency tag..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeDeposit(String currency, Supplier<T> operation) {
         return timeTransaction(OperationType.DEPOSIT, currency, operation);
     }
 
-/**
- * /**
- * /**
- * Times a withdrawal operation.
- * /
- * /
- * @param <T> the type parameter T.
- * @param currency the currency tag..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a withdrawal operation. / /
+     *
+     * @param <T> the type parameter T.
+     * @param currency the currency tag..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeWithdrawal(String currency, Supplier<T> operation) {
         return timeTransaction(OperationType.WITHDRAWAL, currency, operation);
     }
 
-/**
- * /**
- * /**
- * Times a transfer operation.
- * /
- * /
- * @param <T> the type parameter T.
- * @param currency the currency tag..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a transfer operation. / /
+     *
+     * @param <T> the type parameter T.
+     * @param currency the currency tag..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeTransfer(String currency, Supplier<T> operation) {
         return timeTransaction(OperationType.TRANSFER, currency, operation);
     }
 
-/**
- * /**
- * /**
- * Times a transaction operation end-to-end.
- * /
- * /
- * @param <T> the type parameter T.
- * @param type the operation type..
- * @param currency the currency tag..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a transaction operation end-to-end. / /
+     *
+     * @param <T> the type parameter T.
+     * @param type the operation type..
+     * @param currency the currency tag..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeTransaction(OperationType type, String currency, Supplier<T> operation) {
         Timer timer =
                 Timer.builder(TRANSACTION_DURATION)

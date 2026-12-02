@@ -6,6 +6,7 @@ import lombok.SneakyThrows;
 
 /**
  * JSON payload for account status change audit entries.
+ *
  * @param accountNumber the accountNumber.
  * @param status the status.
  * @param reason the reason.

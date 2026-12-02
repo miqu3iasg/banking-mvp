@@ -23,16 +23,16 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     /** The Charge Repository. */
     @Autowired private PixChargeRepository chargeRepository;
 
-/** The accountRepository. */
+    /** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
-/** The scheduler. */
+    /** The scheduler. */
     @Autowired private PixExpirationScheduler scheduler;
 
-/** The jdbcTemplate. */
+    /** The jdbcTemplate. */
     @Autowired private JdbcTemplate jdbcTemplate;
 
-/** The entityManager. */
+    /** The entityManager. */
     @Autowired private EntityManager entityManager;
 
     @BeforeEach

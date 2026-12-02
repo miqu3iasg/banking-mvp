@@ -33,7 +33,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class TransactionHistoryIT {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -57,13 +57,13 @@ class TransactionHistoryIT {
     /** The Port. */
     @LocalServerPort private int port;
 
-/** The jwtService. */
+    /** The jwtService. */
     @Autowired private JwtService jwtService;
 
-/** The accountRepository. */
+    /** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
-/** The transactionRepository. */
+    /** The transactionRepository. */
     @Autowired private TransactionRepository transactionRepository;
 
     /** The Web Test Client. */

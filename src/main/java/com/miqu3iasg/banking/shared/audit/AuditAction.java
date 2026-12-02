@@ -9,25 +9,25 @@ import com.miqu3iasg.banking.transaction.domain.TransactionType;
  * <p>Provides a mapping from transaction type and status to the corresponding audit action.
  */
 public enum AuditAction {
-/** The CREATE. */
+    /** The CREATE. */
     CREATE,
-/** The UPDATE. */
+    /** The UPDATE. */
     UPDATE,
-/** The DELETE. */
+    /** The DELETE. */
     DELETE,
-/** The STATUS_CHANGE. */
+    /** The STATUS_CHANGE. */
     STATUS_CHANGE,
-/** The DEPOSIT. */
+    /** The DEPOSIT. */
     DEPOSIT,
-/** The WITHDRAWAL. */
+    /** The WITHDRAWAL. */
     WITHDRAWAL,
-/** The TRANSFER. */
+    /** The TRANSFER. */
     TRANSFER,
-/** The PIX. */
+    /** The PIX. */
     PIX,
-/** The BOLETO_PAYMENT. */
+    /** The BOLETO_PAYMENT. */
     BOLETO_PAYMENT,
-/** The REVERSAL. */
+    /** The REVERSAL. */
     REVERSAL;
 
     /**

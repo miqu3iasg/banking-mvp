@@ -25,19 +25,19 @@ class RateLimitingFilterTest {
     /** The Filter. */
     @Mock private RedisRateLimiter redisRateLimiter;
 
-/** The authProperties. */
+    /** The authProperties. */
     @Mock private AuthProperties authProperties;
 
-/** The request. */
+    /** The request. */
     @Mock private HttpServletRequest request;
 
-/** The response. */
+    /** The response. */
     @Mock private HttpServletResponse response;
 
-/** The filterChain. */
+    /** The filterChain. */
     @Mock private FilterChain filterChain;
 
-/** The filter. */
+    /** The filter. */
     private RateLimitingFilter filter;
 
     /** The String Writer. */

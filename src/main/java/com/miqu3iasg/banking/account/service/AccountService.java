@@ -53,18 +53,16 @@ public class AccountService {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-/**
- *
- * Constructs an AccountService.
- *
- *
- * @param accountRepositoryValue the accountRepositoryValue.
- * @param metricsValue the metricsValue.
- * @param documentValidatorValue the documentValidatorValue.
- * @param accountStateTransitionsValue the accountStateTransitionsValue.
- * @param accountNumberGeneratorValue the accountNumberGeneratorValue.
- * @param retryTemplateValue the retryTemplateValue.
- */
+    /**
+     * Constructs an AccountService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param documentValidatorValue the documentValidatorValue.
+     * @param accountStateTransitionsValue the accountStateTransitionsValue.
+     * @param accountNumberGeneratorValue the accountNumberGeneratorValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     */
     public AccountService(
             AccountRepository accountRepositoryValue,
             AccountMetrics metricsValue,

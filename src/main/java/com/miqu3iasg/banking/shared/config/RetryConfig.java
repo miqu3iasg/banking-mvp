@@ -30,7 +30,7 @@ import org.springframework.retry.support.RetryTemplate;
 @EnableConfigurationProperties(RetryProperties.class)
 public class RetryConfig {
 
-/** The OPTIMISTIC_LOCK_EXCEPTIONS. */
+    /** The OPTIMISTIC_LOCK_EXCEPTIONS. */
     private static final Map<Class<? extends Throwable>, Boolean> OPTIMISTIC_LOCK_EXCEPTIONS =
             Map.of(
                     OptimisticLockException.class, true,

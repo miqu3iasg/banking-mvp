@@ -42,16 +42,14 @@ public class WebhookRegistrationService {
     /** The Web Client. */
     private final WebClient webClient;
 
-/**
- *
- * Constructs a WebhookRegistrationService.
- *
- *
- * @param keyRepositoryValue the keyRepositoryValue.
- * @param efiPixAuthGatewayValue the efiPixAuthGatewayValue.
- * @param propsValue the propsValue.
- * @param webClientValue the webClientValue.
- */
+    /**
+     * Constructs a WebhookRegistrationService.
+     *
+     * @param keyRepositoryValue the keyRepositoryValue.
+     * @param efiPixAuthGatewayValue the efiPixAuthGatewayValue.
+     * @param propsValue the propsValue.
+     * @param webClientValue the webClientValue.
+     */
     public WebhookRegistrationService(
             PixKeyRepository keyRepositoryValue,
             EfiPixAuthGateway efiPixAuthGatewayValue,
@@ -154,13 +152,12 @@ public class WebhookRegistrationService {
         log.info("Webhook registered for PIX key={} url={}", pixKeyValue, props.webhookUrl());
     }
 
-/**
- *
- * Request body for PUT /v2/webhook/:chave. Official doc example: {@code { "webhookUrl":
- * "https://exemplo-pix/webhook?ignorar=" } }
- *
- * @param webhookUrl the webhookUrl.
- * @return the result.
- */
+    /**
+     * Request body for PUT /v2/webhook/:chave. Official doc example: {@code { "webhookUrl":
+     * "https://exemplo-pix/webhook?ignorar=" } }
+     *
+     * @param webhookUrl the webhookUrl.
+     * @return the result.
+     */
     private record WebhookRegistrationRequest(@JsonProperty("webhookUrl") String webhookUrl) {}
 }

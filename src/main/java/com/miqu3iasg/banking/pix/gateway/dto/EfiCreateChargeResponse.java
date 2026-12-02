@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Record EfiCreateChargeResponse.
+ *
  * @param txid the txid.
  * @param revision the revision.
  * @param status the status.

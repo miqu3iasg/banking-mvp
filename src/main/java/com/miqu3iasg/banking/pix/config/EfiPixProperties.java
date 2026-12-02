@@ -9,7 +9,9 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Configuration properties for Efí PIX integration.
+ *
  * <p>All fields are bound from the {@code efi.pix.*} configuration prefix.
+ *
  * @param clientId the clientId.
  * @param clientSecret the clientSecret.
  * @param certificatePath the certificatePath.

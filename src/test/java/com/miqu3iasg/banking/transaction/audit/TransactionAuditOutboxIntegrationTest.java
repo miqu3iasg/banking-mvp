@@ -55,7 +55,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Class TransactionAuditOutboxIntegrationTest. */
 public class TransactionAuditOutboxIntegrationTest {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -67,16 +67,16 @@ public class TransactionAuditOutboxIntegrationTest {
     /** The Outbox Processor. */
     @Autowired private OutboxProcessor outboxProcessor;
 
-/** The outboxRepository. */
+    /** The outboxRepository. */
     @Autowired private OutboxRepository outboxRepository;
 
-/** The auditLogRepository. */
+    /** The auditLogRepository. */
     @Autowired private AuditLogRepository auditLogRepository;
 
-/** The objectMapper. */
+    /** The objectMapper. */
     @Autowired private ObjectMapper objectMapper;
 
-/** The transactionAuditService. */
+    /** The transactionAuditService. */
     @MockitoBean private TransactionAuditService transactionAuditService;
 
     @DynamicPropertySource

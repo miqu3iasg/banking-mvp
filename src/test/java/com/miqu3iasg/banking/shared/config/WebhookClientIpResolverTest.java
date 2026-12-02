@@ -27,10 +27,10 @@ class WebhookClientIpResolverTest {
     /** The Auth Properties. */
     @Mock private AuthProperties authProperties;
 
-/** The security. */
+    /** The security. */
     @Mock private AuthProperties.Security security;
 
-/** The request. */
+    /** The request. */
     @Mock private HttpServletRequest request;
 
     private WebhookClientIpResolver resolver(List<String> trustedProxyIps) {

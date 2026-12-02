@@ -38,7 +38,7 @@ public class JwtService {
     /** The Auth Properties. */
     private final AuthProperties authProperties;
 
-/** The TokenBlacklistService. */
+    /** The TokenBlacklistService. */
     private final com.miqu3iasg.banking.auth.config.RedisConfig.TokenBlacklistService
             tokenBlacklistService;
 

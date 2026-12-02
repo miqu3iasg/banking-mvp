@@ -31,16 +31,16 @@ class JwtServiceTest {
     /** The Key Provider. */
     @Mock private JwtKeyProvider keyProvider;
 
-/** The authProperties. */
+    /** The authProperties. */
     @Mock private AuthProperties authProperties;
 
-/** The tokenBlacklistService. */
+    /** The tokenBlacklistService. */
     @Mock private TokenBlacklistService tokenBlacklistService;
 
-/** The jwtService. */
+    /** The jwtService. */
     @InjectMocks private JwtService jwtService;
 
-/** The userId. */
+    /** The userId. */
     private final UUID userId = UUID.randomUUID();
 
     /** The Email. */

@@ -59,7 +59,7 @@ public class Account extends AuditableEntity {
     @Column(nullable = false)
     private AccountStatus status;
 
-/** The Embedded. */
+    /** The Embedded. */
     @Embedded
     @AttributeOverrides({
         @AttributeOverride(

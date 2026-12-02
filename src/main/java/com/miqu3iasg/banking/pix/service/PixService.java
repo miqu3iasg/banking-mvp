@@ -89,22 +89,20 @@ public class PixService {
     /** The Pix Webhook Timer. */
     private final Timer pixWebhookTimer;
 
-/**
- *
- * Constructs a PixService.
- *
- *
- * @param chargeRepositoryValue the chargeRepositoryValue.
- * @param keyRepositoryValue the keyRepositoryValue.
- * @param accountRepositoryValue the accountRepositoryValue.
- * @param transactionRepositoryValue the transactionRepositoryValue.
- * @param pixGatewayValue the pixGatewayValue.
- * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
- * @param transactionEventPublisherValue the transactionEventPublisherValue.
- * @param metricsValue the metricsValue.
- * @param transactionManager the platform transaction manager
- * @param efiPixPropertiesValue the Efi Pix properties.
- */
+    /**
+     * Constructs a PixService.
+     *
+     * @param chargeRepositoryValue the chargeRepositoryValue.
+     * @param keyRepositoryValue the keyRepositoryValue.
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param pixGatewayValue the pixGatewayValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionManager the platform transaction manager
+     * @param efiPixPropertiesValue the Efi Pix properties.
+     */
     public PixService(
             PixChargeRepository chargeRepositoryValue,
             PixKeyRepository keyRepositoryValue,
@@ -159,14 +157,15 @@ public class PixService {
                 () -> executeCreateCharge(accountId, userId, request, idempotencyKey));
     }
 
-/**
- * Internal execution of charge creation within a transaction template.
- * @param accountId the accountId.
- * @param userId the userId.
- * @param request the request.
- * @param idempotencyKey the idempotencyKey.
- * @return the result.
- */
+    /**
+     * Internal execution of charge creation within a transaction template.
+     *
+     * @param accountId the accountId.
+     * @param userId the userId.
+     * @param request the request.
+     * @param idempotencyKey the idempotencyKey.
+     * @return the result.
+     */
     PixChargeResponse executeCreateCharge(
             UUID accountId, UUID userId, CreatePixChargeRequest request, String idempotencyKey) {
         Timer.Sample sample = Timer.start();
@@ -326,12 +325,13 @@ public class PixService {
                 () -> executeWebhookPayment(txid, paidAt));
     }
 
-/**
- * Internal execution of webhook payment processing within a transaction.
- * @param txid the txid.
- * @param paidAt the paidAt.
- * @return the result.
- */
+    /**
+     * Internal execution of webhook payment processing within a transaction.
+     *
+     * @param txid the txid.
+     * @param paidAt the paidAt.
+     * @return the result.
+     */
     PixChargeResponse executeWebhookPayment(String txid, Instant paidAt) {
         Timer.Sample sample = Timer.start();
         log.debug("executeWebhookPayment called: txid={}", txid);

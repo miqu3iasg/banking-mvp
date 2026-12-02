@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Interface PixChargeRepository.
+ *
  * @return the result.
  */
 @Repository
@@ -35,12 +36,13 @@ AND c.expiresAt < :now
 """)
     List<PixCharge> findExpiredPendingCharges(@Param("now") Instant now);
 
-/**
- * Paginated query for expired pending charges to avoid memory issues.
- * @param now the now.
- * @param pageable the pageable.
- * @return the result.
- */
+    /**
+     * Paginated query for expired pending charges to avoid memory issues.
+     *
+     * @param now the now.
+     * @param pageable the pageable.
+     * @return the result.
+     */
     @Query(
             """
 SELECT c

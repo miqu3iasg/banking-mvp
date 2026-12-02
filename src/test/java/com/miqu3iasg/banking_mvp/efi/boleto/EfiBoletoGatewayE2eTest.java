@@ -36,16 +36,18 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
     /** The Description. */
     private static final String DESCRIPTION = "E2E Boleto Test";
 
-/**
- * The Due Date.
- * @return the result.
- */
+    /**
+     * The Due Date.
+     *
+     * @return the result.
+     */
     private static final LocalDate DUE_DATE = LocalDate.now().plusDays(3);
 
-/**
- * The Issued Charge Ids.
- * @return the result.
- */
+    /**
+     * The Issued Charge Ids.
+     *
+     * @return the result.
+     */
     private final List<Long> issuedChargeIds = new ArrayList<>();
 
     @Test
@@ -346,16 +348,15 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
         return cache;
     }
 
-/**
- *
- * Raw Efí JSON body for direct sandbox HTTP assertions. Must match Efí's one-step schema
- * exactly (not our internal DTOs) because these tests exist precisely to catch drift between
- * the two.
- *
- * @param amount the amount.
- * @param cpf the cpf.
- * @return the result.
- */
+    /**
+     * Raw Efí JSON body for direct sandbox HTTP assertions. Must match Efí's one-step schema
+     * exactly (not our internal DTOs) because these tests exist precisely to catch drift between
+     * the two.
+     *
+     * @param amount the amount.
+     * @param cpf the cpf.
+     * @return the result.
+     */
     private String efiBoletoJson(BigDecimal amount, String cpf) {
         int amountInCents =
                 amount.multiply(BigDecimal.valueOf(100))

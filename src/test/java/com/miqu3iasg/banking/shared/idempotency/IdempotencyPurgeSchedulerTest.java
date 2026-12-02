@@ -15,7 +15,7 @@ class IdempotencyPurgeSchedulerTest {
     /** The Scheduler. */
     @Mock private IdempotencyService idempotencyService;
 
-/** The scheduler. */
+    /** The scheduler. */
     private IdempotencyPurgeScheduler scheduler;
 
     @BeforeEach

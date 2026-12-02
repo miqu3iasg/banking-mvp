@@ -17,13 +17,11 @@ public class WebhookClientIpResolver {
     /** The Auth Properties. */
     private final AuthProperties authProperties;
 
-/**
- *
- * Constructs a WebhookClientIpResolver.
- *
- *
- * @param authPropertiesValue the authPropertiesValue.
- */
+    /**
+     * Constructs a WebhookClientIpResolver.
+     *
+     * @param authPropertiesValue the authPropertiesValue.
+     */
     public WebhookClientIpResolver(AuthProperties authPropertiesValue) {
         this.authProperties = authPropertiesValue;
     }

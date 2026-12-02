@@ -23,16 +23,16 @@ public class TestDataFactory {
 
     // ---- Builders -------------------------------------------------------
     public static class UserBuilder {
-/** The id. */
+        /** The id. */
         private UUID id = UUID.randomUUID();
 
-/** The email. */
+        /** The email. */
         private String email = "user@example.com";
 
-/** The passwordHash. */
+        /** The passwordHash. */
         private String passwordHash = "hash"; // assume already hashed
 
-/** The status. */
+        /** The status. */
         private AccountStatus status = AccountStatus.ACTIVE;
 
         public UserBuilder idValue(UUID idValue) {
@@ -66,16 +66,16 @@ public class TestDataFactory {
     }
 
     public static class RefreshTokenBuilder {
-/** The id. */
+        /** The id. */
         private UUID id = UUID.randomUUID();
 
-/** The userId. */
+        /** The userId. */
         private UUID userId = UUID.randomUUID();
 
-/** The tokenHash. */
+        /** The tokenHash. */
         private String tokenHash = java.util.UUID.randomUUID().toString();
 
-/** The expiresAt. */
+        /** The expiresAt. */
         private Instant expiresAt = Instant.now().plusSeconds(3600);
 
         public RefreshTokenBuilder idValue(UUID idValue) {
@@ -109,16 +109,16 @@ public class TestDataFactory {
     }
 
     public static class MfaBackupCodeBuilder {
-/** The id. */
+        /** The id. */
         private UUID id = UUID.randomUUID();
 
-/** The userId. */
+        /** The userId. */
         private UUID userId = UUID.randomUUID();
 
-/** The codeHash. */
+        /** The codeHash. */
         private String codeHash = java.util.UUID.randomUUID().toString();
 
-/** The used. */
+        /** The used. */
         private boolean used = false;
 
         public MfaBackupCodeBuilder idValue(UUID idValue) {

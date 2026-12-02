@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class AuditLogServiceIT {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -35,7 +35,7 @@ class AuditLogServiceIT {
     /** The Audit Log Service. */
     @Autowired private AuditLogService auditLogService;
 
-/** The auditLogRepository. */
+    /** The auditLogRepository. */
     @Autowired private AuditLogRepository auditLogRepository;
 
     @DynamicPropertySource

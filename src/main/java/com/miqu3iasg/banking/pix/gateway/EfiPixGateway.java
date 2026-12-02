@@ -63,18 +63,16 @@ public class EfiPixGateway implements PixGateway {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-/**
- *
- * Constructs an EfiPixGateway.
- *
- *
- * @param webClientValue the webClientValue.
- * @param authGatewayValue the authGatewayValue.
- * @param metricsValue the metricsValue.
- * @param cacheManagerValue the cacheManagerValue.
- * @param propsValue the propsValue.
- * @param retryTemplateValue the retryTemplateValue.
- */
+    /**
+     * Constructs an EfiPixGateway.
+     *
+     * @param webClientValue the webClientValue.
+     * @param authGatewayValue the authGatewayValue.
+     * @param metricsValue the metricsValue.
+     * @param cacheManagerValue the cacheManagerValue.
+     * @param propsValue the propsValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     */
     public EfiPixGateway(
             @Qualifier("efiPixWebClient") WebClient webClientValue,
             EfiPixAuthGateway authGatewayValue,

@@ -31,13 +31,13 @@ public class RedisConfig {
 
     public static class TokenBlacklistService {
 
-/** The BLACKLIST_PREFIX. */
+        /** The BLACKLIST_PREFIX. */
         private static final String BLACKLIST_PREFIX = "auth:token:blacklist:";
 
-/** The redisTemplate. */
+        /** The redisTemplate. */
         private final RedisTemplate<String, String> redisTemplate;
 
-/** The failOpen. */
+        /** The failOpen. */
         private final boolean failOpen;
 
         public TokenBlacklistService(

@@ -25,13 +25,11 @@ public class BrasilApiComplianceGateway implements ComplianceGateway {
     /** The Web Client. */
     private final WebClient webClient;
 
-/**
- *
- * Constructs a BrasilApiComplianceGateway.
- *
- *
- * @param webClientValue the webClientValue.
- */
+    /**
+     * Constructs a BrasilApiComplianceGateway.
+     *
+     * @param webClientValue the webClientValue.
+     */
     public BrasilApiComplianceGateway(@Qualifier("brasilApiWebClient") WebClient webClientValue) {
         this.webClient = webClientValue;
     }

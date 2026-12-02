@@ -15,31 +15,31 @@ import com.miqu3iasg.banking.shared.exception.FaultCode;
  * }</pre>
  */
 public enum AccountFaultCode implements FaultCode {
-/** The ACCOUNT_NOT_FOUND. */
+    /** The ACCOUNT_NOT_FOUND. */
     ACCOUNT_NOT_FOUND("BANKING_ACC_001", "Account not found", 404),
-/** The ACCOUNT_HOLDER_NOT_FOUND. */
+    /** The ACCOUNT_HOLDER_NOT_FOUND. */
     ACCOUNT_HOLDER_NOT_FOUND("BANKING_ACC_002", "Account holder not found", 404),
 
-/** The ACCOUNT_ALREADY_EXISTS. */
+    /** The ACCOUNT_ALREADY_EXISTS. */
     ACCOUNT_ALREADY_EXISTS("BANKING_ACC_010", "Account already exists for this customer", 409),
 
-/** The ACCOUNT_INACTIVE. */
+    /** The ACCOUNT_INACTIVE. */
     ACCOUNT_INACTIVE("BANKING_ACC_020", "Account is inactive", 422),
-/** The ACCOUNT_BLOCKED. */
+    /** The ACCOUNT_BLOCKED. */
     ACCOUNT_BLOCKED("BANKING_ACC_021", "Account is blocked due to suspicious activity", 403),
-/** The ACCOUNT_NOT_BLOCKED. */
+    /** The ACCOUNT_NOT_BLOCKED. */
     ACCOUNT_NOT_BLOCKED("BANKING_ACC_022", "Account is not blocked", 422),
-/** The ACCOUNT_FROZEN. */
+    /** The ACCOUNT_FROZEN. */
     ACCOUNT_FROZEN("BANKING_ACC_023", "Account is frozen by court order", 403),
-/** The ACCOUNT_CLOSED. */
+    /** The ACCOUNT_CLOSED. */
     ACCOUNT_CLOSED("BANKING_ACC_024", "Account has been permanently closed", 422),
 
-/** The INSUFFICIENT_FUNDS. */
+    /** The INSUFFICIENT_FUNDS. */
     INSUFFICIENT_FUNDS("BANKING_ACC_030", "Insufficient funds to complete the operation", 422),
-/** The ACCOUNT_HAS_POSITIVE_BALANCE. */
+    /** The ACCOUNT_HAS_POSITIVE_BALANCE. */
     ACCOUNT_HAS_POSITIVE_BALANCE(
             "BANKING_ACC_031", "Account has a positive balance and cannot be closed", 422),
-/** The BALANCE_BELOW_MINIMUM. */
+    /** The BALANCE_BELOW_MINIMUM. */
     BALANCE_BELOW_MINIMUM("BANKING_ACC_032", "Balance would fall below required minimum", 422);
 
     /** The Code. */

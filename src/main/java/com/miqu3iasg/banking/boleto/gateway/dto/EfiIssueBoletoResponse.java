@@ -5,9 +5,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response body from {@code POST /v1/charge/one-step} (Efí Bank Cobranças API).
+ *
  * <p>The outer wrapper has {@code code} and {@code data}. We deserialize directly into the {@code
  * data} object after extracting it.
+ *
  * <p>Example successful response:
+ *
  * <pre>{@code
  * {
  * "code": 200,
@@ -20,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * }
  * }
  * }</pre>
+ *
  * @param code the code.
  * @param data the data.
  */

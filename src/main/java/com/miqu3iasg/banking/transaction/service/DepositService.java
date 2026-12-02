@@ -29,10 +29,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class DepositService {
 
-/**
- * The Operation Deposit.
- * @return the result.
- */
+    /**
+     * The Operation Deposit.
+     *
+     * @return the result.
+     */
     private static final String OPERATION_DEPOSIT = OperationType.DEPOSIT.name();
 
     /** The Account Repository. */
@@ -56,19 +57,17 @@ public class DepositService {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-/**
- *
- * Constructs a DepositService.
- *
- *
- * @param accountRepositoryValue the accountRepositoryValue.
- * @param transactionRepositoryValue the transactionRepositoryValue.
- * @param metricsValue the metricsValue.
- * @param transactionEventPublisherValue the transactionEventPublisherValue.
- * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
- * @param transactionTemplateValue the transactionTemplateValue.
- * @param retryTemplateValue the retryTemplateValue.
- */
+    /**
+     * Constructs a DepositService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param transactionTemplateValue the transactionTemplateValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     */
     public DepositService(
             AccountRepository accountRepositoryValue,
             TransactionRepository transactionRepositoryValue,

@@ -9,14 +9,17 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * Configuration for Efí Bank's Cobranças API (boleto, cartão, etc.).
+ *
  * <p>Implements {@link EfiProperties} so that {@link
  * com.miqu3iasg.banking.shared.config.EfiWebClientConfig} can build the {@code efiBoletoWebClient}
  * bean using the same mTLS factory as the PIX client. The certificate fields mirror those in {@link
  * com.miqu3iasg.banking.pix.config.EfiPixProperties} — Efí Bank issues one PKCS#12 certificate per
  * account, but each environment profile may reference the same or a different file path depending
  * on deployment.
+ *
  * <p>Sandbox base URL: {@code https://cobrancas-h.api.efipay.com.br} Production base URL: {@code
  * https://cobrancas.api.efipay.com.br}
+ *
  * @param clientId the clientId.
  * @param clientSecret the clientSecret.
  * @param certificatePath the certificatePath.

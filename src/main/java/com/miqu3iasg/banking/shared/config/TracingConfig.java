@@ -72,8 +72,7 @@ public class TracingConfig {
     private void enrichEfiBoleto(Observation.Context context, String httpUrl) {
         if (httpUrl.contains("/v1/charge/")) {
             context.addHighCardinalityKeyValue(
-                    KeyValue.of(
-                            TracingAttributes.OPERATION, extractEfiBoletoOperation(httpUrl)));
+                    KeyValue.of(TracingAttributes.OPERATION, extractEfiBoletoOperation(httpUrl)));
         }
     }
 

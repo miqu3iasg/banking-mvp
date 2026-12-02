@@ -46,31 +46,31 @@ class PixWebhookControllerTest {
     /** The Pix Service. */
     @Mock private PixService pixService;
 
-/** The pixMetrics. */
+    /** The pixMetrics. */
     @Mock private PixMetrics pixMetrics;
 
-/** The objectMapper. */
+    /** The objectMapper. */
     @Mock private ObjectMapper objectMapper;
 
-/** The request. */
+    /** The request. */
     @Mock private HttpServletRequest request;
 
-/** The authProperties. */
+    /** The authProperties. */
     @Mock private AuthProperties authProperties;
 
-/** The security. */
+    /** The security. */
     @Mock private AuthProperties.Security security;
 
-/** The webhookIpAllowlist. */
+    /** The webhookIpAllowlist. */
     @Mock private WebhookIpAllowlist webhookIpAllowlist;
 
-/** The webhookClientIpResolver. */
+    /** The webhookClientIpResolver. */
     @Mock private WebhookClientIpResolver webhookClientIpResolver;
 
-/** The controller. */
+    /** The controller. */
     @InjectMocks private PixWebhookController controller;
 
-/** The TRUSTED_PROXY_IP. */
+    /** The TRUSTED_PROXY_IP. */
     private final String TRUSTED_PROXY_IP = "10.0.0.1";
 
     /** The Untrusted Ip. */

@@ -35,7 +35,7 @@ public abstract class AuditableEntity implements Serializable {
     /** The Serial Version Uid. */
     @Serial private static final long serialVersionUID = 1L;
 
-/** The Id. */
+    /** The Id. */
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(updatable = false, nullable = false)
@@ -72,13 +72,11 @@ public abstract class AuditableEntity implements Serializable {
     @Column(nullable = false)
     private Long version = 0L;
 
-/**
- *
- * Sets the createdBy principal. Used for test setup and backfilling.
- *
- *
- * @param createdByValue the createdByValue.
- */
+    /**
+     * Sets the createdBy principal. Used for test setup and backfilling.
+     *
+     * @param createdByValue the createdByValue.
+     */
     public void setCreatedBy(UUID createdByValue) {
         this.createdBy = createdByValue;
     }

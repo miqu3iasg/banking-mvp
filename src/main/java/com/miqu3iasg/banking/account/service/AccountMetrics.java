@@ -77,22 +77,19 @@ public class AccountMetrics implements RetryMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-/**
- *
- * Cache of DB-write timers keyed by action name. Built once per action, reused on every
- * subsequent call — no builder allocation in the hot path.
- *
- * @return the result.
- */
+    /**
+     * Cache of DB-write timers keyed by action name. Built once per action, reused on every
+     * subsequent call — no builder allocation in the hot path.
+     *
+     * @return the result.
+     */
     private final ConcurrentHashMap<String, Timer> dbWriteTimers = new ConcurrentHashMap<>();
 
-/**
- *
- * Constructs AccountMetrics with the given meter registry.
- *
- *
- * @param registryValue the registryValue.
- */
+    /**
+     * Constructs AccountMetrics with the given meter registry.
+     *
+     * @param registryValue the registryValue.
+     */
     public AccountMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
     }
@@ -107,17 +104,14 @@ public class AccountMetrics implements RetryMetrics {
                 .increment();
     }
 
-/**
- * /**
- * /**
- * Times an account opening operation and records the result.
- * /
- * /
- * @param <T> the type parameter T.
- * @param type the account type tag..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times an account opening operation and records the result. / /
+     *
+     * @param <T> the type parameter T.
+     * @param type the account type tag..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeAccountOpening(AccountType type, Supplier<T> operation) {
         Timer timer =
                 Timer.builder(OPEN_DURATION)
@@ -141,18 +135,15 @@ public class AccountMetrics implements RetryMetrics {
         }
     }
 
-/**
- * /**
- * /**
- * Times a status transition end-to-end.
- * /
- * /
- * @param <T> the type parameter T.
- * @param action the lifecycle action name..
- * @param accountType the account type, or {@code null}..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a status transition end-to-end. / /
+     *
+     * @param <T> the type parameter T.
+     * @param action the lifecycle action name..
+     * @param accountType the account type, or {@code null}..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeStatusTransition(
             String action, AccountType accountType, Supplier<T> operation) {
         String accountTypeTag = accountType != null ? accountType.name().toLowerCase() : "unknown";
@@ -182,41 +173,39 @@ public class AccountMetrics implements RetryMetrics {
         }
     }
 
-/**
- * /**
- * /**
- * Times a status transition end-to-end without an account type tag.
- * /
- * /
- * @param <T> the type parameter T.
- * @param action the lifecycle action name..
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a status transition end-to-end without an account type tag. / /
+     *
+     * @param <T> the type parameter T.
+     * @param action the lifecycle action name..
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeStatusTransition(String action, Supplier<T> operation) {
         return timeStatusTransition(action, null, operation);
     }
 
-/**
- * /**
- * /**
- * Times the DB-layer write of a status transition: lock acquisition, mutation, and flush.
- * <p>This is intentionally distinct from {@link #timeStatusTransition(String, Supplier)}, which
- * times the full end-to-end transition including idempotency checks and outbox persistence. The
- * delta between the two surfaces DB write latency in isolation — critical for separating a slow
- * database from a slow application layer at scale.
- * <p>Timers are built once per action name and cached — no Micrometer builder is allocated
- * inside the hot path.
- * <p>SLOs are tighter than the end-to-end transition SLOs: the DB write alone should complete
- * within 150ms under normal conditions. A breach of the 500ms bucket is a signal to investigate
- * lock contention or DB degradation.
- * /
- * /
- * @param <T> the type parameter T.
- * @param action the lifecycle action name, used as a low-cardinality tag..
- * @param operation the DB write operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times the DB-layer write of a status transition: lock acquisition, mutation, and
+     * flush.
+     *
+     * <p>This is intentionally distinct from {@link #timeStatusTransition(String, Supplier)}, which
+     * times the full end-to-end transition including idempotency checks and outbox persistence. The
+     * delta between the two surfaces DB write latency in isolation — critical for separating a slow
+     * database from a slow application layer at scale.
+     *
+     * <p>Timers are built once per action name and cached — no Micrometer builder is allocated
+     * inside the hot path.
+     *
+     * <p>SLOs are tighter than the end-to-end transition SLOs: the DB write alone should complete
+     * within 150ms under normal conditions. A breach of the 500ms bucket is a signal to investigate
+     * lock contention or DB degradation. / /
+     *
+     * @param <T> the type parameter T.
+     * @param action the lifecycle action name, used as a low-cardinality tag..
+     * @param operation the DB write operation to time..
+     * @return the timed result.
+     */
     public <T> T timeTransitionDbWrite(String action, Supplier<T> operation) {
         String actionKey = action.toLowerCase();
 
@@ -244,16 +233,13 @@ public class AccountMetrics implements RetryMetrics {
         }
     }
 
-/**
- * /**
- * /**
- * Times an account lookup by ID.
- * /
- * /
- * @param <T> the type parameter T.
- * @param operation the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times an account lookup by ID. / /
+     *
+     * @param <T> the type parameter T.
+     * @param operation the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeLookup(Supplier<T> operation) {
         return Timer.builder(LOOKUP_DURATION)
                 .description("Time taken to look up an account by ID")

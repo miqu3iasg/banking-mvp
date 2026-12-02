@@ -16,13 +16,11 @@ public class WebhookIpAllowlist {
     /** The Allowed Ips. */
     private final List<String> allowedIps;
 
-/**
- *
- * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
- *
- *
- * @param allowedIpsValue the allowedIpsValue.
- */
+    /**
+     * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
+     *
+     * @param allowedIpsValue the allowedIpsValue.
+     */
     public WebhookIpAllowlist(String allowedIpsValue) {
         this.allowedIps = new ArrayList<>();
         if (allowedIpsValue == null || allowedIpsValue.isBlank()) {

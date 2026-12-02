@@ -44,10 +44,11 @@ public class EfiBoletoGateway implements BoletoGateway {
     /** The Cnpj Length. */
     private static final int CNPJ_LENGTH = 14;
 
-/**
- * The Date Format.
- * @return the result.
- */
+    /**
+     * The Date Format.
+     *
+     * @return the result.
+     */
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /** The Web Client. */
@@ -71,19 +72,17 @@ public class EfiBoletoGateway implements BoletoGateway {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-/**
- *
- * Constructs an EfiBoletoGateway.
- *
- *
- * @param webClientValue the webClientValue.
- * @param authGatewayValue the authGatewayValue.
- * @param propsValue the propsValue.
- * @param metricsValue the metricsValue.
- * @param cacheManagerValue the cacheManagerValue.
- * @param retryPropsValue the retryPropsValue.
- * @param retryTemplateValue the retryTemplateValue.
- */
+    /**
+     * Constructs an EfiBoletoGateway.
+     *
+     * @param webClientValue the webClientValue.
+     * @param authGatewayValue the authGatewayValue.
+     * @param propsValue the propsValue.
+     * @param metricsValue the metricsValue.
+     * @param cacheManagerValue the cacheManagerValue.
+     * @param retryPropsValue the retryPropsValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     */
     public EfiBoletoGateway(
             @Qualifier("efiBoletoWebClient") WebClient webClientValue,
             EfiBoletoAuthGateway authGatewayValue,

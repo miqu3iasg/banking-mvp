@@ -7,6 +7,7 @@ import java.util.Locale;
 
 /**
  * Record EfiCreateChargeRequest.
+ *
  * @param schedule the schedule.
  * @param payer the payer.
  * @param amount the amount.
@@ -21,19 +22,21 @@ public record EfiCreateChargeRequest(
         @JsonProperty("chave") String key,
         @JsonProperty("solicitacaoPagador") String payerRequest) {
 
-/**
- * Charge expiry window.
- * @param expiration the expiration.
- */
+    /**
+     * Charge expiry window.
+     *
+     * @param expiration the expiration.
+     */
     public record Schedule(@JsonProperty("expiracao") int expiration) {}
 
-/**
- * Payer identification. Mutually exclusive CPF / CNPJ fields. Use the static factories below —
- * never construct directly.
- * @param cpf the cpf.
- * @param cnpj the cnpj.
- * @param name the name.
- */
+    /**
+     * Payer identification. Mutually exclusive CPF / CNPJ fields. Use the static factories below —
+     * never construct directly.
+     *
+     * @param cpf the cpf.
+     * @param cnpj the cnpj.
+     * @param name the name.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Payer(String cpf, String cnpj, @JsonProperty("nome") String name) {
 
@@ -48,14 +51,17 @@ public record EfiCreateChargeRequest(
         }
     }
 
-/**
- * Charge amount. "original" must be a string with exactly 2 decimal places per BACEN spec.
- * <p>{@link Money} stores amounts at scale 4 internally, so {@code toPlainString()} would
- * produce {@code "100.0000"} — invalid per BACEN. The format call here reduces to exactly 2
- * decimal places on serialization only; the value object itself is not mutated.
- * <p>Example: {@code Money.brl("123.456")} → {@code "123.46"}
- * @param original the original.
- */
+    /**
+     * Charge amount. "original" must be a string with exactly 2 decimal places per BACEN spec.
+     *
+     * <p>{@link Money} stores amounts at scale 4 internally, so {@code toPlainString()} would
+     * produce {@code "100.0000"} — invalid per BACEN. The format call here reduces to exactly 2
+     * decimal places on serialization only; the value object itself is not mutated.
+     *
+     * <p>Example: {@code Money.brl("123.456")} → {@code "123.46"}
+     *
+     * @param original the original.
+     */
     public record Amount(@JsonProperty("original") String original) {
         public static Amount of(Money amount) {
             return new Amount(String.format(Locale.US, "%.2f", amount.amount()));

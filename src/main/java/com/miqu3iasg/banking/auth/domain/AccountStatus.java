@@ -2,14 +2,14 @@ package com.miqu3iasg.banking.auth.domain;
 
 /** Enum AccountStatus. */
 public enum AccountStatus {
-/** The PENDING_VERIFICATION. */
+    /** The PENDING_VERIFICATION. */
     PENDING_VERIFICATION,
-/** The ACTIVE. */
+    /** The ACTIVE. */
     ACTIVE,
-/** The LOCKED. */
+    /** The LOCKED. */
     LOCKED,
-/** The SUSPENDED. */
+    /** The SUSPENDED. */
     SUSPENDED,
-/** The DELETED. */
+    /** The DELETED. */
     DELETED
 }

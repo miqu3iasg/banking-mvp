@@ -25,16 +25,16 @@ class ApiKeyAuthenticationFilterTest {
     /** The Key Service. */
     @Mock private ApiKeyService apiKeyService;
 
-/** The request. */
+    /** The request. */
     @Mock private HttpServletRequest request;
 
-/** The response. */
+    /** The response. */
     @Mock private HttpServletResponse response;
 
-/** The filterChain. */
+    /** The filterChain. */
     @Mock private jakarta.servlet.FilterChain filterChain;
 
-/** The filter. */
+    /** The filter. */
     @InjectMocks private ApiKeyAuthenticationFilter filter;
 
     @BeforeEach

@@ -105,7 +105,8 @@ public class PixCharge extends AuditableEntity {
         return charge;
     }
 
-    public void enrichWithProviderData(String txidValue, String qrCodeValue, String copyPasteValue) {
+    public void enrichWithProviderData(
+            String txidValue, String qrCodeValue, String copyPasteValue) {
         this.txid = txidValue;
         this.qrCode = qrCodeValue;
         this.copyPaste = copyPasteValue;

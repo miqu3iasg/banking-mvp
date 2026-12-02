@@ -2,10 +2,10 @@ package com.miqu3iasg.banking.shared.outbox;
 
 /** Delivery status of an outbox event. */
 public enum OutboxStatus {
-/** The PENDING. */
+    /** The PENDING. */
     PENDING,
-/** The PROCESSED. */
+    /** The PROCESSED. */
     PROCESSED,
-/** The FAILED. */
+    /** The FAILED. */
     FAILED;
 }

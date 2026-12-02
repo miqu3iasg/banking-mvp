@@ -32,16 +32,15 @@ public class EfiBoletoAuthGateway {
     /** The Props. */
     private final EfiBoletoProperties props;
 
-/**
- *
- * Constructs an EfiBoletoAuthGateway.
- *
- *
- * @param webClientValue the webClientValue.
- * @param propsValue the propsValue.
- */
+    /**
+     * Constructs an EfiBoletoAuthGateway.
+     *
+     * @param webClientValue the webClientValue.
+     * @param propsValue the propsValue.
+     */
     public EfiBoletoAuthGateway(
-            @Qualifier("efiBoletoWebClient") WebClient webClientValue, EfiBoletoProperties propsValue) {
+            @Qualifier("efiBoletoWebClient") WebClient webClientValue,
+            EfiBoletoProperties propsValue) {
         this.webClient = webClientValue;
         this.props = propsValue;
     }

@@ -58,22 +58,21 @@ public class BoletoMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-/**
- * The gatewayTimers.
- * @return the result.
- */
+    /**
+     * The gatewayTimers.
+     *
+     * @return the result.
+     */
     private final ConcurrentHashMap<String, Timer> gatewayTimers = new ConcurrentHashMap<>();
 
     /** The Issuance Timer. */
     private final Timer issuanceTimer;
 
-/**
- *
- * Constructs BoletoMetrics with the given meter registry.
- *
- *
- * @param registryValue the registryValue.
- */
+    /**
+     * Constructs BoletoMetrics with the given meter registry.
+     *
+     * @param registryValue the registryValue.
+     */
     public BoletoMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
         this.issuanceTimer =
@@ -84,18 +83,15 @@ public class BoletoMetrics {
                         .register(registryValue);
     }
 
-/**
- * /**
- * /**
- * Wraps an individual Efí Bank Cobranças API call with timing and error recording. Uses {@link
- * ConcurrentHashMap} to avoid Timer builder allocation on every call.
- * /
- * /
- * @param <T> the type parameter T.
- * @param operation the operation name tag..
- * @param supplier the call to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Wraps an individual Efí Bank Cobranças API call with timing and error recording. Uses
+     * {@link ConcurrentHashMap} to avoid Timer builder allocation on every call. / /
+     *
+     * @param <T> the type parameter T.
+     * @param operation the operation name tag..
+     * @param supplier the call to time..
+     * @return the timed result.
+     */
     public <T> T timeGatewayCall(String operation, Supplier<T> supplier) {
         var timer =
                 gatewayTimers.computeIfAbsent(
@@ -120,16 +116,13 @@ public class BoletoMetrics {
         }
     }
 
-/**
- * /**
- * /**
- * Times a boleto issuance operation.
- * /
- * /
- * @param <T> the type parameter T.
- * @param supplier the operation to time..
- * @return the timed result.
- */
+    /**
+     * /** /** Times a boleto issuance operation. / /
+     *
+     * @param <T> the type parameter T.
+     * @param supplier the operation to time..
+     * @return the timed result.
+     */
     public <T> T timeBoletoIssuance(Supplier<T> supplier) {
         return issuanceTimer.record(supplier);
     }
