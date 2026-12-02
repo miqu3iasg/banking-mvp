@@ -3,14 +3,11 @@ package com.miqu3iasg.banking.pix.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.miqu3iasg.banking.account.domain.Account;
-import com.miqu3iasg.banking.account.repository.AccountRepository;
+import com.miqu3iasg.banking.boleto.gateway.BoletoGateway;
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.domain.PixChargeStatus;
 import com.miqu3iasg.banking.pix.domain.PixKey;
 import com.miqu3iasg.banking.pix.domain.PixKeyType;
-import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
-import com.miqu3iasg.banking.pix.repository.PixKeyRepository;
-import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,9 +15,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** Class PixWebhookIntegrationTest. */
@@ -31,17 +28,8 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     /** The webTestClient. */
     private WebTestClient webTestClient;
 
-    /** The Account. */
-    @Autowired private AccountRepository accountRepository;
-
-    /** The transactionRepository. */
-    @Autowired private TransactionRepository transactionRepository;
-
-    /** The chargeRepository. */
-    @Autowired private PixChargeRepository chargeRepository;
-
-    /** The keyRepository. */
-    @Autowired private PixKeyRepository keyRepository;
+    /** The boletoGateway. */
+    @MockitoBean private BoletoGateway boletoGateway;
 
     /** The accountId. */
     private UUID accountId;
@@ -57,17 +45,17 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
         System.out.println("DEBUG PORT: " + port);
         webTestClient = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
 
-        transactionRepository.deleteAll();
-        chargeRepository.deleteAll();
-        keyRepository.deleteAll();
-        accountRepository.deleteAll();
+        getTransactionRepository().deleteAll();
+        getChargeRepository().deleteAll();
+        getKeyRepository().deleteAll();
+        getAccountRepository().deleteAll();
 
         var accountResponse = openChecking(CPF_1);
         this.accountId = accountResponse.id();
 
         PixKey key =
                 PixKey.register(accountId, PixKeyType.RANDOM, "test-pix-key-" + UUID.randomUUID());
-        keyRepository.save(key);
+        getKeyRepository().save(key);
 
         pixCharge =
                 PixCharge.create(
@@ -78,7 +66,7 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                         "test-txid-12345",
                         3600);
         pixCharge.enrichWithProviderData("test-txid-12345", "test-qr-code", "test-copy-paste");
-        pixCharge = chargeRepository.save(pixCharge);
+        pixCharge = getChargeRepository().save(pixCharge);
     }
 
     @Test
@@ -88,7 +76,7 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 
         String endToEndId = "E12345678901234567890123456789-" + UUID.randomUUID();
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
 
         String payload =
                 String.format(
@@ -105,15 +93,15 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                 .expectStatus()
                 .isOk();
 
-        PixCharge updatedCharge = chargeRepository.findByTxid(txid).orElseThrow();
+        PixCharge updatedCharge = getChargeRepository().findByTxid(txid).orElseThrow();
         assertThat(updatedCharge.getStatus()).isEqualTo(PixChargeStatus.PAID);
         assertThat(updatedCharge.getPaidAt()).isNotNull();
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount())
                 .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
 
-        var transactions = transactionRepository.findByAccountId(accountId);
+        var transactions = getTransactionRepository().findByAccountId(accountId);
         assertThat(transactions).hasSize(1);
         assertThat(transactions.get(0).getAmount().amount())
                 .isEqualByComparingTo(new BigDecimal("100.00"));
@@ -123,10 +111,10 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     @DisplayName("processPayment_ignores_whenChargeAlreadyPaid")
     void processPaymentIgnoresWhenChargeAlreadyPaid() {
         pixCharge.markAsPaid(Instant.now());
-        chargeRepository.save(pixCharge);
+        getChargeRepository().save(pixCharge);
 
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
         String txid = pixCharge.getTxid();
 
         String endToEndId = "E12345678901234567890123456789-" + UUID.randomUUID();
@@ -146,9 +134,9 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                 .expectStatus()
                 .isOk();
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount()).isEqualByComparingTo(balanceBefore);
-        assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
+        assertThat(getTransactionRepository().findByAccountId(accountId)).isEmpty();
     }
 
     @Test
@@ -158,7 +146,7 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
 
         String endToEndId = "E12345678901234567890123456789-IDEM";
         BigDecimal balanceBefore =
-                accountRepository.findById(accountId).get().getBalance().amount();
+                getAccountRepository().findById(accountId).get().getBalance().amount();
 
         String payload =
                 String.format(
@@ -185,10 +173,10 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
                 .expectStatus()
                 .isOk();
 
-        Account updatedAccount = accountRepository.findById(accountId).get();
+        Account updatedAccount = getAccountRepository().findById(accountId).get();
         assertThat(updatedAccount.getBalance().amount())
                 .isEqualByComparingTo(balanceBefore.add(new BigDecimal("100.00")));
 
-        assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+        assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
     }
 }

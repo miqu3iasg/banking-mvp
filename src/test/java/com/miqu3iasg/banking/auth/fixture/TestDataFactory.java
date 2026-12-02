@@ -1,5 +1,6 @@
 package com.miqu3iasg.banking.auth.fixture;
 
+import com.miqu3iasg.banking.auth.domain.AccountStatus;
 import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
 import com.miqu3iasg.banking.auth.domain.RefreshToken;
 import com.miqu3iasg.banking.auth.domain.User;

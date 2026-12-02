@@ -2,10 +2,8 @@ package com.miqu3iasg.banking.pix.scheduler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.domain.PixChargeStatus;
-import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
@@ -20,12 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** Class PixExpirationSchedulerIT. */
 class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
-    /** The Charge Repository. */
-    @Autowired private PixChargeRepository chargeRepository;
-
-    /** The accountRepository. */
-    @Autowired private AccountRepository accountRepository;
-
     /** The scheduler. */
     @Autowired private PixExpirationScheduler scheduler;
 
@@ -37,8 +29,8 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void cleanUp() {
-        chargeRepository.deleteAll();
-        accountRepository.deleteAll();
+        getChargeRepository().deleteAll();
+        getAccountRepository().deleteAll();
         jdbcTemplate.execute("DELETE FROM shedlock");
     }
 
@@ -58,7 +50,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
                         txid,
                         3600);
         charge.enrichWithProviderData(txid, "qr-code", "copy-paste");
-        charge = chargeRepository.save(charge);
+        charge = getChargeRepository().save(charge);
 
         jdbcTemplate.update(
                 "UPDATE pix_charges SET expires_at = ? WHERE id = ?",
@@ -83,7 +75,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
                         txid,
                         86400);
         charge.enrichWithProviderData(txid, "qr-code", "copy-paste");
-        charge = chargeRepository.save(charge);
+        charge = getChargeRepository().save(charge);
 
         return charge.getId();
     }
@@ -94,7 +86,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
     }
 
@@ -104,7 +96,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(validChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(validChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.PENDING);
     }
 
@@ -115,7 +107,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
         scheduler.expirePendingCharges();
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
 
         Long expiredCount =

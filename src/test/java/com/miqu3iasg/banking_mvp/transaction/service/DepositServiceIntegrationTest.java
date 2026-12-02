@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.AtomicInteger;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +34,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -65,11 +65,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @AfterEach
     void cleanDatabase() {
-        transactionRepository.deleteAll();
-        chargeRepository.deleteAll();
-        keyRepository.deleteAll();
-        idempotencyKeyRepository.deleteAll();
-        accountRepository.deleteAll();
+        getTransactionRepository().deleteAll();
+        getChargeRepository().deleteAll();
+        getKeyRepository().deleteAll();
+        getIdempotencyKeyRepository().deleteAll();
+        getAccountRepository().deleteAll();
         clearAllCaches();
     }
 
@@ -121,10 +121,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "description provided in the request is preserved verbatim on the transaction row")
         void descriptionIsStoredVerbatim() {
             String description = "Salary credit; March 2025";
-            depositService.deposit(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new DepositRequest(accountId, STANDARD, BRL, description));
+            getDepositService()
+                    .deposit(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new DepositRequest(accountId, STANDARD, BRL, description));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isEqualTo(description);
@@ -134,10 +135,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "null description is tolerated and stored as null; it is not a mandatory audit field for a deposit")
         void nullDescriptionIsStoredAsNull() {
-            depositService.deposit(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new DepositRequest(accountId, STANDARD, BRL, null));
+            getDepositService()
+                    .deposit(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new DepositRequest(accountId, STANDARD, BRL, null));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isNull();
@@ -147,8 +149,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "empty-string description is stored verbatim; empty string is a valid, distinct value from null")
         void emptyDescriptionIsStoredVerbatim() {
-            depositService.deposit(
-                    idempotencyKey, TEST_USER_ID, new DepositRequest(accountId, STANDARD, BRL, ""));
+            getDepositService()
+                    .deposit(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new DepositRequest(accountId, STANDARD, BRL, ""));
 
             Transaction tx = requireTransactionByKey(idempotencyKey);
             assertThat(tx.getDescription()).isEmpty();
@@ -176,10 +181,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             String key = "precision-key:" + raw;
 
             TransactionResponse response =
-                    depositService.deposit(
-                            key,
-                            TEST_USER_ID,
-                            new DepositRequest(accountId, amount, BRL, "precision probe"));
+                    getDepositService()
+                            .deposit(
+                                    key,
+                                    TEST_USER_ID,
+                                    new DepositRequest(accountId, amount, BRL, "precision probe"));
 
             Transaction tx = requireTransaction(response.transactionId());
 
@@ -301,7 +307,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             deposit(STANDARD);
             deposit(STANDARD);
 
-            assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+            assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
         }
 
         @Test
@@ -326,7 +332,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(replayed.amount()).isEqualByComparingTo(AMOUNT_100);
             assertThat(loadBalance()).isEqualByComparingTo(balanceAfterOriginal);
-            assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+            assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
         }
 
         @Test
@@ -368,7 +374,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(r1.transactionId()).isNotEqualTo(r2.transactionId());
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .hasSize(2)
                     .extracting(Transaction::getId)
                     .containsExactlyInAnyOrder(r1.transactionId(), r2.transactionId());
@@ -385,7 +391,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             deposit(STANDARD);
             deposit(STANDARD);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
@@ -412,10 +418,12 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThatThrownBy(
                             () ->
-                                    depositService.deposit(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new DepositRequest(phantom, STANDARD, BRL, "ghost")))
+                                    getDepositService()
+                                            .deposit(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new DepositRequest(
+                                                            phantom, STANDARD, BRL, "ghost")))
                     .isInstanceOf(AccountNotFoundException.class);
         }
 
@@ -425,7 +433,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void noTransactionRowWrittenWhenAccountNotFound() {
             tryDeposit(UUID.randomUUID());
 
-            assertThat(transactionRepository.findAll()).isEmpty();
+            assertThat(getTransactionRepository().findAll()).isEmpty();
         }
 
         @Test
@@ -434,7 +442,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void noIdempotencyRecordWrittenWhenAccountNotFound() {
             tryDeposit(UUID.randomUUID());
 
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
@@ -444,10 +452,12 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             tryDeposit(UUID.randomUUID());
 
             TransactionResponse response =
-                    depositService.deposit(
-                            idempotencyKey,
-                            TEST_USER_ID,
-                            new DepositRequest(accountId, STANDARD, BRL, "corrected retry"));
+                    getDepositService()
+                            .deposit(
+                                    idempotencyKey,
+                                    TEST_USER_ID,
+                                    new DepositRequest(
+                                            accountId, STANDARD, BRL, "corrected retry"));
 
             assertThat(response.transactionId()).isNotNull();
             assertThat(loadBalance()).isEqualByComparingTo(STANDARD);
@@ -457,7 +467,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "throws AccountNotFoundException when the account is deleted between request receipt and the DB lookup")
         void throwsWhenAccountDeletedBeforeProcessing() {
-            accountRepository.deleteById(accountId);
+            getAccountRepository().deleteById(accountId);
 
             assertThatThrownBy(() -> deposit(STANDARD))
                     .isInstanceOf(AccountNotFoundException.class);
@@ -467,29 +477,30 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "deposit to a BLOCKED account is rejected; balance, transaction table and idempotency table must remain untouched")
         void blockedAccountRejectsDepositAndLeavesNoSideEffects() {
-            accountService.applyStatusAction(
-                    accountId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
+            getAccountService()
+                    .applyStatusAction(accountId, TEST_USER_ID, AccountAction.BLOCK_ACCOUNT_USAGE);
             BigDecimal balanceBefore = loadBalance();
 
             assertThatThrownBy(() -> deposit(STANDARD)).isInstanceOf(RuntimeException.class);
 
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
-            assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getTransactionRepository().findByAccountId(accountId)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
 
         @Test
         @DisplayName(
                 "deposit to a CLOSED account is rejected; balance, transaction table and idempotency table must remain untouched")
         void closedAccountRejectsDepositAndLeavesNoSideEffects() {
-            accountService.applyStatusAction(accountId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
+            getAccountService()
+                    .applyStatusAction(accountId, TEST_USER_ID, AccountAction.CLOSE_ACCOUNT);
             BigDecimal balanceBefore = loadBalance();
 
             assertThatThrownBy(() -> deposit(STANDARD)).isInstanceOf(RuntimeException.class);
 
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
-            assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
-            assertThat(idempotencyKeyRepository.findByKey(idempotencyKey)).isEmpty();
+            assertThat(getTransactionRepository().findByAccountId(accountId)).isEmpty();
+            assertThat(getIdempotencyKeyRepository().findByKey(idempotencyKey)).isEmpty();
         }
     }
 
@@ -537,15 +548,16 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             BigDecimal balanceBefore = loadBalance();
 
             try {
-                depositService.deposit(
-                        "rollback-key",
-                        TEST_USER_ID,
-                        new DepositRequest(UUID.randomUUID(), STANDARD, BRL, "phantom"));
+                getDepositService()
+                        .deposit(
+                                "rollback-key",
+                                TEST_USER_ID,
+                                new DepositRequest(UUID.randomUUID(), STANDARD, BRL, "phantom"));
             } catch (AccountNotFoundException ignored) {
             }
 
             assertThat(loadBalance()).isEqualByComparingTo(balanceBefore);
-            assertThat(transactionRepository.findByAccountId(accountId)).isEmpty();
+            assertThat(getTransactionRepository().findByAccountId(accountId)).isEmpty();
         }
 
         @Test
@@ -569,7 +581,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void uniqueConstraintOnIdempotencyKeyIsEnforced() {
             deposit(STANDARD);
 
-            assertThat(transactionRepository.findAll())
+            assertThat(getTransactionRepository().findAll())
                     .filteredOn(tx -> idempotencyKey.equals(tx.getIdempotencyKey()))
                     .hasSize(1);
         }
@@ -605,12 +617,13 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             deposit(new BigDecimal("222.22"), "stmt-key-2");
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            TransactionType.CREDIT,
-                            PageRequest.of(0, 10, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.CREDIT,
+                                    PageRequest.of(0, 10, Sort.by("createdAt").descending()));
 
             assertThat(page.getContent())
                     .hasSize(2)
@@ -627,8 +640,13 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             deposit(STANDARD);
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId, null, null, TransactionType.DEBIT, PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    TransactionType.DEBIT,
+                                    PageRequest.of(0, 10));
 
             assertThat(page.getContent()).isEmpty();
         }
@@ -638,16 +656,17 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                 "statement query scoped by accountId does not return transactions belonging to other accounts")
         void statementQueryDoesNotLeakTransactionsFromOtherAccounts() {
             AccountResponse other = openChecking(CPF_2);
-            depositService.deposit(
-                    "other-key",
-                    TEST_USER_ID,
-                    new DepositRequest(other.id(), STANDARD, BRL, "other account"));
+            getDepositService()
+                    .deposit(
+                            "other-key",
+                            TEST_USER_ID,
+                            new DepositRequest(other.id(), STANDARD, BRL, "other account"));
 
             deposit(new BigDecimal("50.00"));
 
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId, null, null, null, PageRequest.of(0, 20));
+                    getTransactionRepository()
+                            .findStatement(accountId, null, null, null, PageRequest.of(0, 20));
 
             assertThat(page.getContent())
                     .hasSize(1)
@@ -659,8 +678,8 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName("statement query returns zero results for an account that has no transactions")
         void statementQueryReturnsEmptyForAccountWithNoTransactions() {
             Page<Transaction> page =
-                    transactionRepository.findStatement(
-                            accountId, null, null, null, PageRequest.of(0, 10));
+                    getTransactionRepository()
+                            .findStatement(accountId, null, null, null, PageRequest.of(0, 10));
 
             assertThat(page.getContent()).isEmpty();
             assertThat(page.getTotalElements()).isZero();
@@ -675,20 +694,22 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
             }
 
             Page<Transaction> firstPage =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            null,
-                            PageRequest.of(0, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    null,
+                                    PageRequest.of(0, 3, Sort.by("createdAt").descending()));
 
             Page<Transaction> secondPage =
-                    transactionRepository.findStatement(
-                            accountId,
-                            null,
-                            null,
-                            null,
-                            PageRequest.of(1, 3, Sort.by("createdAt").descending()));
+                    getTransactionRepository()
+                            .findStatement(
+                                    accountId,
+                                    null,
+                                    null,
+                                    null,
+                                    PageRequest.of(1, 3, Sort.by("createdAt").descending()));
 
             assertThat(firstPage.getContent()).hasSize(3);
             assertThat(secondPage.getContent()).hasSize(2);
@@ -720,11 +741,15 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             CONCURRENT_THREADS,
                             i ->
-                                    depositService.deposit(
-                                            "distinct-key-" + i,
-                                            TEST_USER_ID,
-                                            new DepositRequest(
-                                                    accountId, amountEach, BRL, "load-" + i)));
+                                    getDepositService()
+                                            .deposit(
+                                                    "distinct-key-" + i,
+                                                    TEST_USER_ID,
+                                                    new DepositRequest(
+                                                            accountId,
+                                                            amountEach,
+                                                            BRL,
+                                                            "load-" + i)));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(CONCURRENT_THREADS);
@@ -734,7 +759,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
             assertThat(loadBalance()).isEqualByComparingTo(expectedBalance);
 
-            assertThat(transactionRepository.findByAccountId(accountId))
+            assertThat(getTransactionRepository().findByAccountId(accountId))
                     .hasSize(CONCURRENT_THREADS)
                     .allMatch(tx -> tx.getType() == TransactionType.CREDIT)
                     .allMatch(tx -> tx.getAccountId().equals(accountId));
@@ -752,19 +777,20 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                     runConcurrent(
                             RACING_THREADS,
                             i ->
-                                    depositService.deposit(
-                                            idempotencyKey,
-                                            TEST_USER_ID,
-                                            new DepositRequest(
-                                                    accountId, AMOUNT_500, BRL, "race")));
+                                    getDepositService()
+                                            .deposit(
+                                                    idempotencyKey,
+                                                    TEST_USER_ID,
+                                                    new DepositRequest(
+                                                            accountId, AMOUNT_500, BRL, "race")));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(RACING_THREADS);
 
             assertThat(loadBalance()).isEqualByComparingTo(baseline.add(AMOUNT_500));
-            assertThat(transactionRepository.findByAccountId(accountId)).hasSize(1);
+            assertThat(getTransactionRepository().findByAccountId(accountId)).hasSize(1);
 
-            assertThat(idempotencyKeyRepository.findAll())
+            assertThat(getIdempotencyKeyRepository().findAll())
                     .filteredOn(r -> r.getKey().equals(idempotencyKey))
                     .hasSize(1);
         }
@@ -799,10 +825,12 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                     try {
                                         start.await();
 
-                                        depositService.deposit(
-                                                "key-A",
-                                                TEST_USER_ID,
-                                                new DepositRequest(accountId, amountA, BRL, "A"));
+                                        getDepositService()
+                                                .deposit(
+                                                        "key-A",
+                                                        TEST_USER_ID,
+                                                        new DepositRequest(
+                                                                accountId, amountA, BRL, "A"));
 
                                     } catch (Exception e) {
                                         errors.add(e);
@@ -817,10 +845,11 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                                     try {
                                         start.await();
 
-                                        depositService.deposit(
-                                                "key-B",
-                                                TEST_USER_ID,
-                                                new DepositRequest(idB, amountB, BRL, "B"));
+                                        getDepositService()
+                                                .deposit(
+                                                        "key-B",
+                                                        TEST_USER_ID,
+                                                        new DepositRequest(idB, amountB, BRL, "B"));
 
                                     } catch (Exception e) {
                                         errors.add(e);
@@ -875,25 +904,27 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
                                                                     try {
                                                                         if (i < uniqueThreads) {
-                                                                            depositService.deposit(
-                                                                                    "mixed-unique-"
-                                                                                            + i,
-                                                                                    TEST_USER_ID,
-                                                                                    new DepositRequest(
-                                                                                            accountId,
-                                                                                            uniqueAmount,
-                                                                                            BRL,
-                                                                                            "unique-"
-                                                                                                    + i));
+                                                                            getDepositService()
+                                                                                    .deposit(
+                                                                                            "mixed-unique-"
+                                                                                                    + i,
+                                                                                            TEST_USER_ID,
+                                                                                            new DepositRequest(
+                                                                                                    accountId,
+                                                                                                    uniqueAmount,
+                                                                                                    BRL,
+                                                                                                    "unique-"
+                                                                                                            + i));
                                                                         } else {
-                                                                            depositService.deposit(
-                                                                                    idempotencyKey,
-                                                                                    TEST_USER_ID,
-                                                                                    new DepositRequest(
-                                                                                            accountId,
-                                                                                            racingAmount,
-                                                                                            BRL,
-                                                                                            "racing"));
+                                                                            getDepositService()
+                                                                                    .deposit(
+                                                                                            idempotencyKey,
+                                                                                            TEST_USER_ID,
+                                                                                            new DepositRequest(
+                                                                                                    accountId,
+                                                                                                    racingAmount,
+                                                                                                    BRL,
+                                                                                                    "racing"));
                                                                         }
 
                                                                         successes.incrementAndGet();
@@ -919,7 +950,8 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                             .add(racingAmount);
 
             assertThat(loadBalance()).isEqualByComparingTo(expectedBalance);
-            assertThat(transactionRepository.findByAccountId(accountId)).hasSize(uniqueThreads + 1);
+            assertThat(getTransactionRepository().findByAccountId(accountId))
+                    .hasSize(uniqueThreads + 1);
         }
 
         @RepeatedTest(3)
@@ -928,24 +960,29 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void concurrentDepositsRespectLatencySlo() throws Exception {
             BigDecimal amountEach = AMOUNT_100;
 
-            depositService.deposit(
-                    "pre-fund-latency",
-                    TEST_USER_ID,
-                    new DepositRequest(
-                            accountId,
-                            amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
-                            BRL,
-                            "pre-fund"));
+            getDepositService()
+                    .deposit(
+                            "pre-fund-latency",
+                            TEST_USER_ID,
+                            new DepositRequest(
+                                    accountId,
+                                    amountEach.multiply(BigDecimal.valueOf(CONCURRENT_THREADS)),
+                                    BRL,
+                                    "pre-fund"));
 
             ConcurrentTimedResult result =
                     runConcurrentTimed(
                             CONCURRENT_THREADS,
                             i ->
-                                    depositService.deposit(
-                                            "latency-key-" + i,
-                                            TEST_USER_ID,
-                                            new DepositRequest(
-                                                    accountId, amountEach, BRL, "latency-" + i)));
+                                    getDepositService()
+                                            .deposit(
+                                                    "latency-key-" + i,
+                                                    TEST_USER_ID,
+                                                    new DepositRequest(
+                                                            accountId,
+                                                            amountEach,
+                                                            BRL,
+                                                            "latency-" + i)));
 
             assertThat(result.failures()).isEmpty();
             assertThat(result.successes()).isEqualTo(CONCURRENT_THREADS);
@@ -961,23 +998,28 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
     }
 
     private TransactionResponse deposit(BigDecimal amount) {
-        return depositService.deposit(
-                idempotencyKey,
-                TEST_USER_ID,
-                new DepositRequest(accountId, amount, BRL, "test deposit"));
+        return getDepositService()
+                .deposit(
+                        idempotencyKey,
+                        TEST_USER_ID,
+                        new DepositRequest(accountId, amount, BRL, "test deposit"));
     }
 
     private TransactionResponse deposit(BigDecimal amount, String key) {
-        return depositService.deposit(
-                key, TEST_USER_ID, new DepositRequest(accountId, amount, BRL, "test deposit"));
+        return getDepositService()
+                .deposit(
+                        key,
+                        TEST_USER_ID,
+                        new DepositRequest(accountId, amount, BRL, "test deposit"));
     }
 
     private void tryDeposit(UUID targetAccountId) {
         try {
-            depositService.deposit(
-                    idempotencyKey,
-                    TEST_USER_ID,
-                    new DepositRequest(targetAccountId, STANDARD, BRL, "ghost"));
+            getDepositService()
+                    .deposit(
+                            idempotencyKey,
+                            TEST_USER_ID,
+                            new DepositRequest(targetAccountId, STANDARD, BRL, "ghost"));
         } catch (AccountNotFoundException ignored) {
         }
     }

@@ -58,7 +58,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
         activeTxid = generateTxid();
 
         PixChargeCreationResponse response =
-                efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
+                getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
 
         assertThat(response.txid())
                 .isNotBlank()
@@ -73,7 +73,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
         activeTxid = generateTxid();
 
         PixChargeCreationResponse response =
-                efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
+                getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
 
         assertThat(response.copyPaste())
                 .isNotBlank()
@@ -134,9 +134,9 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
             "Fetching an existing charge must return a present Optional containing the correct txid, a valid status, and a non-blank copy-paste.")
     void getChargeReturnsPresentOptionalWithEmbeddedTxidInCopyPasteForExistingCharge() {
         activeTxid = generateTxid();
-        efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
+        getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
 
-        Optional<PixChargeResponse> result = efiPixGateway.getCharge(activeTxid);
+        Optional<PixChargeResponse> result = getEfiPixGateway().getCharge(activeTxid);
         assertThat(result).isPresent();
 
         PixChargeResponse charge = result.get();
@@ -154,7 +154,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
         // Callers poll getCharge() without knowing whether creation succeeded;
         // throwing here would force every caller to catch PixGatewayException for a normal
         // condition.
-        Optional<PixChargeResponse> result = efiPixGateway.getCharge(generateTxid());
+        Optional<PixChargeResponse> result = getEfiPixGateway().getCharge(generateTxid());
 
         assertThat(result).isEmpty();
     }
@@ -164,9 +164,10 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
             "Cancelling an active charge must complete without throwing and the sandbox must confirm the REMOVIDA status.")
     void cancelChargeDoesNotThrowAndSandboxConfirmsRemovalForActiveCharge() {
         activeTxid = generateTxid();
-        efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_STAYS_ACTIVE));
+        getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_STAYS_ACTIVE));
 
-        assertThatCode(() -> efiPixGateway.cancelCharge(activeTxid)).doesNotThrowAnyException();
+        assertThatCode(() -> getEfiPixGateway().cancelCharge(activeTxid))
+                .doesNotThrowAnyException();
 
         await().atMost(5, TimeUnit.SECONDS)
                 .pollInterval(500, TimeUnit.MILLISECONDS)
@@ -189,25 +190,27 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
     void cancelChargeIsIdempotentDoesNotThrowOnDoubleCancel() {
         activeTxid = generateTxid();
 
-        efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_STAYS_ACTIVE));
+        getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_STAYS_ACTIVE));
 
-        efiPixGateway.cancelCharge(activeTxid);
+        getEfiPixGateway().cancelCharge(activeTxid);
 
-        assertThatCode(() -> efiPixGateway.cancelCharge(activeTxid)).doesNotThrowAnyException();
+        assertThatCode(() -> getEfiPixGateway().cancelCharge(activeTxid))
+                .doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName(
             "Cancelling a non-existent charge must not throw; the gateway absorbs the Efí 404 gracefully.")
     void cancelChargeDoesNotThrowForNonExistentTxid() {
-        assertThatCode(() -> efiPixGateway.cancelCharge(generateTxid())).doesNotThrowAnyException();
+        assertThatCode(() -> getEfiPixGateway().cancelCharge(generateTxid()))
+                .doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName(
             "The first call to obtain an access token must return a valid opaque non-blank string with no whitespace.")
     void getAccessTokenReturnsValidOpaqueTokenOnFirstCall() {
-        String token = efiPixAuthGateway.getAccessToken();
+        String token = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(token).isNotBlank().doesNotContainAnyWhitespaces().hasSizeGreaterThan(20);
     }
@@ -216,9 +219,9 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "Subsequent calls within the TTL window must return the same cached token without triggering a new network round-trip.")
     void getAccessTokenReturnsSameTokenOnSubsequentCallWithinTtl() {
-        String first = efiPixAuthGateway.getAccessToken();
+        String first = getEfiPixAuthGateway().getAccessToken();
 
-        String second = efiPixAuthGateway.getAccessToken();
+        String second = getEfiPixAuthGateway().getAccessToken();
 
         assertThat(second).isEqualTo(first);
     }
@@ -227,7 +230,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
     @DisplayName(
             "Verifies that a stale cached token is evicted and the request transparently recovers after receiving a 401 response from Efí.")
     void createChargeEvictsStaleCachedTokenAndRecoversTransparentlyAfter401() {
-        Cache tokenCache = cacheManager.getCache("efi-oauth-token");
+        Cache tokenCache = getCacheManager().getCache("efi-oauth-token");
         assertThat(tokenCache).isNotNull();
 
         tokenCache.put("access_token", "deliberately-invalid-token");
@@ -235,7 +238,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
         activeTxid = generateTxid();
 
         PixChargeCreationResponse response =
-                efiPixGateway.createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
+                getEfiPixGateway().createCharge(chargeRequest(activeTxid, AMOUNT_AUTO_CONFIRMED));
 
         assertThat(response).isNotNull();
 
@@ -268,7 +271,7 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
     void cancelActiveCharge() {
         if (activeTxid == null) return;
         try {
-            efiPixGateway.cancelCharge(activeTxid);
+            getEfiPixGateway().cancelCharge(activeTxid);
         } catch (PixGatewayException e) {
             log.warn(
                     "Post-test cleanup failed for txid={}; sandbox state may be dirty: {}",
