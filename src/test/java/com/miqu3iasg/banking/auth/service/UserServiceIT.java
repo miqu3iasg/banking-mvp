@@ -3,10 +3,11 @@ package com.miqu3iasg.banking.auth.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.miqu3iasg.banking.auth.domain.*;
+import com.miqu3iasg.banking.auth.domain.User;
 import com.miqu3iasg.banking.auth.exception.PasswordException;
 import com.miqu3iasg.banking.auth.exception.RegistrationException;
-import com.miqu3iasg.banking.auth.repository.*;
+import com.miqu3iasg.banking.auth.repository.RoleRepository;
+import com.miqu3iasg.banking.auth.repository.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

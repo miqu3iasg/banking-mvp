@@ -2,7 +2,8 @@ package com.miqu3iasg.banking.shared.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.pix.config.EfiPixProperties;
 import java.nio.file.Files;

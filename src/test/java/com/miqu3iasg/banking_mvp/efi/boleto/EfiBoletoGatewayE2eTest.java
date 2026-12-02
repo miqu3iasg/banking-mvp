@@ -1,6 +1,9 @@
 package com.miqu3iasg.banking_mvp.efi.boleto;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.miqu3iasg.banking.boleto.exception.BoletoGatewayException;
 import com.miqu3iasg.banking.boleto.gateway.BoletoIssuanceRequest;

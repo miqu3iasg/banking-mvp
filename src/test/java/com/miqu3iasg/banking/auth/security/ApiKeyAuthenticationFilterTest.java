@@ -1,7 +1,8 @@
 package com.miqu3iasg.banking.auth.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.auth.domain.ApiKey;
 import com.miqu3iasg.banking.auth.service.ApiKeyService;

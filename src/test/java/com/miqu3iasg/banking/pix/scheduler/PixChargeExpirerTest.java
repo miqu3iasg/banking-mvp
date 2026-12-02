@@ -1,6 +1,7 @@
 package com.miqu3iasg.banking.pix.scheduler;
 
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.repository.PixChargeRepository;

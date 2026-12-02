@@ -2,7 +2,10 @@ package com.miqu3iasg.banking.auth.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import jakarta.servlet.FilterChain;

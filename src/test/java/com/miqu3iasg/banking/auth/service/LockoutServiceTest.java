@@ -1,7 +1,8 @@
 package com.miqu3iasg.banking.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import org.junit.jupiter.api.Test;
