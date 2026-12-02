@@ -12,7 +12,6 @@ import org.springframework.validation.annotation.Validated;
 /** Class AuthProperties. */
 @Getter
 @Setter
-@Component
 @Validated
 @ConfigurationProperties(prefix = "auth")
 public class AuthProperties {
