@@ -52,16 +52,16 @@ public class JwtKeyProvider {
     /** The Key Rotation Timestamp. */
     @Getter private PrivateKey privateKey;
 
-/** The publicKey. */
+    /** The publicKey. */
     @Getter private PublicKey publicKey;
 
-/** The currentKeyPair. */
+    /** The currentKeyPair. */
     @Getter private KeyPair currentKeyPair;
 
-/** The previousKeyPair. */
+    /** The previousKeyPair. */
     @Getter private KeyPair previousKeyPair;
 
-/** The keyRotationTimestamp. */
+    /** The keyRotationTimestamp. */
     private long keyRotationTimestamp;
 
     @PostConstruct

@@ -67,7 +67,7 @@ public class PasswordResetToken {
     @Column(name = "created_from_ip_hash", length = 64)
     private String createdFromIpHash;
 
-/** The Column. */
+    /** The Column. */
     @Column(
             name = "attempt_count",
             columnDefinition =

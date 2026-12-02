@@ -21,7 +21,7 @@ class MfaChallengeServiceTest {
     /** The Redis Template. */
     private StringRedisTemplate redisTemplate;
 
-/** The valueOps. */
+    /** The valueOps. */
     private ValueOperations<String, String> valueOps;
 
     @BeforeEach

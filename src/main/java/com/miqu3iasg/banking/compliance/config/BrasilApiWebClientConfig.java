@@ -23,14 +23,13 @@ public class BrasilApiWebClientConfig {
     /** The Web Client Builder Provider. */
     private final ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
-/**
- *
- * Constructs a BrasilApiWebClientConfig.
- *
- *
- * @param webClientBuilderProviderValue the webClientBuilderProviderValue.
- */
-    public BrasilApiWebClientConfig(ObjectProvider<WebClient.Builder> webClientBuilderProviderValue) {
+    /**
+     * Constructs a BrasilApiWebClientConfig.
+     *
+     * @param webClientBuilderProviderValue the webClientBuilderProviderValue.
+     */
+    public BrasilApiWebClientConfig(
+            ObjectProvider<WebClient.Builder> webClientBuilderProviderValue) {
         this.webClientBuilderProvider = webClientBuilderProviderValue;
     }
 

@@ -15,33 +15,33 @@ import com.miqu3iasg.banking.shared.exception.FaultCode;
  * }</pre>
  */
 public enum TransactionFaultCode implements FaultCode {
-/** The TRANSACTION_NOT_FOUND. */
+    /** The TRANSACTION_NOT_FOUND. */
     TRANSACTION_NOT_FOUND("BANKING_TXN_001", "Transaction not found", 404),
 
-/** The INVALID_TRANSACTION_AMOUNT. */
+    /** The INVALID_TRANSACTION_AMOUNT. */
     INVALID_TRANSACTION_AMOUNT(
             "BANKING_TXN_010", "Transaction amount must be greater than zero", 400),
-/** The INVALID_CURRENCY. */
+    /** The INVALID_CURRENCY. */
     INVALID_CURRENCY("BANKING_TXN_011", "Currency code is invalid or unsupported", 400),
 
-/** The TRANSACTION_LIMIT_EXCEEDED. */
+    /** The TRANSACTION_LIMIT_EXCEEDED. */
     TRANSACTION_LIMIT_EXCEEDED("BANKING_TXN_020", "Transaction exceeds allowed limit", 422),
-/** The DAILY_LIMIT_EXCEEDED. */
+    /** The DAILY_LIMIT_EXCEEDED. */
     DAILY_LIMIT_EXCEEDED("BANKING_TXN_021", "Daily transaction limit has been reached", 422),
-/** The DUPLICATE_TRANSACTION. */
+    /** The DUPLICATE_TRANSACTION. */
     DUPLICATE_TRANSACTION("BANKING_TXN_022", "Duplicate transaction detected", 409),
 
-/** The SAME_ACCOUNT_TRANSFER. */
+    /** The SAME_ACCOUNT_TRANSFER. */
     SAME_ACCOUNT_TRANSFER("BANKING_TXN_030", "Source and destination accounts must differ", 400),
-/** The CURRENCY_MISMATCH. */
+    /** The CURRENCY_MISMATCH. */
     CURRENCY_MISMATCH("BANKING_TXN_031", "Account currencies do not match", 422),
 
-/** The TRANSACTION_ALREADY_REVERSED. */
+    /** The TRANSACTION_ALREADY_REVERSED. */
     TRANSACTION_ALREADY_REVERSED("BANKING_TXN_040", "Transaction has already been reversed", 409),
-/** The TRANSACTION_NOT_REVERSIBLE. */
+    /** The TRANSACTION_NOT_REVERSIBLE. */
     TRANSACTION_NOT_REVERSIBLE(
             "BANKING_TXN_041", "Transaction type does not support reversal", 422),
-/** The TRANSACTION_EXPIRED. */
+    /** The TRANSACTION_EXPIRED. */
     TRANSACTION_EXPIRED("BANKING_TXN_042", "Transaction window has expired", 422);
 
     /** The Code. */

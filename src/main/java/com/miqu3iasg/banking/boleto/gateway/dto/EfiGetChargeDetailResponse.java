@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * Response body from {@code GET /v1/charge/:id} (Efí Bank Cobranças API). Used to verify the
  * current status of a charge after receiving a webhook notification token.
+ *
  * @param code the code.
  * @param data the data.
  */

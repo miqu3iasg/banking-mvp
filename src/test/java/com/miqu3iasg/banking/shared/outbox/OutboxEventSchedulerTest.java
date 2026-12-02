@@ -15,7 +15,7 @@ class OutboxEventSchedulerTest {
     /** The Scheduler. */
     @Mock private OutboxProcessor outboxProcessor;
 
-/** The scheduler. */
+    /** The scheduler. */
     private OutboxEventScheduler scheduler;
 
     @BeforeEach

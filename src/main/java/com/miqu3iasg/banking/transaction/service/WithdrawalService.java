@@ -29,10 +29,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class WithdrawalService {
 
-/**
- * The Operation Type.
- * @return the result.
- */
+    /**
+     * The Operation Type.
+     *
+     * @return the result.
+     */
     private static final String OPERATION_TYPE = OperationType.WITHDRAWAL.name();
 
     /** The Account Repository. */
@@ -56,19 +57,17 @@ public class WithdrawalService {
     /** The Transaction Template. */
     private final TransactionTemplate transactionTemplate;
 
-/**
- *
- * Constructs a WithdrawalService.
- *
- *
- * @param accountRepositoryValue the accountRepositoryValue.
- * @param transactionRepositoryValue the transactionRepositoryValue.
- * @param metricsValue the metricsValue.
- * @param transactionEventPublisherValue the transactionEventPublisherValue.
- * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
- * @param retryTemplateValue the retryTemplateValue.
- * @param transactionTemplateValue the transactionTemplateValue.
- */
+    /**
+     * Constructs a WithdrawalService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     * @param transactionTemplateValue the transactionTemplateValue.
+     */
     public WithdrawalService(
             AccountRepository accountRepositoryValue,
             TransactionRepository transactionRepositoryValue,

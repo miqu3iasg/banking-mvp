@@ -106,7 +106,7 @@ public abstract class AbstractE2eTestSupport {
                     "Ouro Preto",
                     "MG");
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -118,49 +118,49 @@ public abstract class AbstractE2eTestSupport {
     /** The Efi Pix Web Client. */
     @Autowired private AccountService accountService;
 
-/** The accountRepository. */
+    /** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
-/** The keyRepository. */
+    /** The keyRepository. */
     @Autowired private PixKeyRepository keyRepository;
 
-/** The chargeRepository. */
+    /** The chargeRepository. */
     @Autowired private PixChargeRepository chargeRepository;
 
-/** The expirationScheduler. */
+    /** The expirationScheduler. */
     @Autowired private PixExpirationScheduler expirationScheduler;
 
-/** The txTemplate. */
+    /** The txTemplate. */
     @Autowired private TransactionTemplate txTemplate;
 
-/** The cacheManager. */
+    /** The cacheManager. */
     @Autowired private CacheManager cacheManager;
 
-/** The pixProperties. */
+    /** The pixProperties. */
     @Autowired private EfiPixProperties pixProperties;
 
-/** The boletoProperties. */
+    /** The boletoProperties. */
     @Autowired private EfiBoletoProperties boletoProperties;
 
-/** The efiPixGateway. */
+    /** The efiPixGateway. */
     @Autowired private EfiPixGateway efiPixGateway;
 
-/** The efiBoletoGateway. */
+    /** The efiBoletoGateway. */
     @Autowired private EfiBoletoGateway efiBoletoGateway;
 
-/** The efiPixAuthGateway. */
+    /** The efiPixAuthGateway. */
     @Autowired private EfiPixAuthGateway efiPixAuthGateway;
 
-/** The efiBoletoAuthGateway. */
+    /** The efiBoletoAuthGateway. */
     @Autowired private EfiBoletoAuthGateway efiBoletoAuthGateway;
 
-/** The objectMapper. */
+    /** The objectMapper. */
     @Autowired private ObjectMapper objectMapper;
 
-/** The evpGateway. */
+    /** The evpGateway. */
     @Autowired private EfiEvpGateway evpGateway;
 
-/** The Autowired. */
+    /** The Autowired. */
     @Autowired
     @Qualifier("efiPixWebClient")
     private WebClient efiPixWebClient;
@@ -306,119 +306,153 @@ public abstract class AbstractE2eTestSupport {
                 .toUpperCase();
     }
 
-    /** The accountService. *
+    /**
+     * The accountService. *
+     *
      * @return the accountService.
      */
     public AccountService getAccountService() {
         return accountService;
     }
 
-    /** The accountRepository. *
+    /**
+     * The accountRepository. *
+     *
      * @return the accountRepository.
      */
     public AccountRepository getAccountRepository() {
         return accountRepository;
     }
 
-    /** The keyRepository. *
+    /**
+     * The keyRepository. *
+     *
      * @return the keyRepository.
      */
     public PixKeyRepository getKeyRepository() {
         return keyRepository;
     }
 
-    /** The chargeRepository. *
+    /**
+     * The chargeRepository. *
+     *
      * @return the chargeRepository.
      */
     public PixChargeRepository getChargeRepository() {
         return chargeRepository;
     }
 
-    /** The expirationScheduler. *
+    /**
+     * The expirationScheduler. *
+     *
      * @return the expirationScheduler.
      */
     public PixExpirationScheduler getExpirationScheduler() {
         return expirationScheduler;
     }
 
-    /** The txTemplate. *
+    /**
+     * The txTemplate. *
+     *
      * @return the txTemplate.
      */
     public TransactionTemplate getTxTemplate() {
         return txTemplate;
     }
 
-    /** The cacheManager. *
+    /**
+     * The cacheManager. *
+     *
      * @return the cacheManager.
      */
     public CacheManager getCacheManager() {
         return cacheManager;
     }
 
-    /** The pixProperties. *
+    /**
+     * The pixProperties. *
+     *
      * @return the pixProperties.
      */
     public EfiPixProperties getPixProperties() {
         return pixProperties;
     }
 
-    /** The boletoProperties. *
+    /**
+     * The boletoProperties. *
+     *
      * @return the boletoProperties.
      */
     public EfiBoletoProperties getBoletoProperties() {
         return boletoProperties;
     }
 
-    /** The efiPixGateway. *
+    /**
+     * The efiPixGateway. *
+     *
      * @return the efiPixGateway.
      */
     public EfiPixGateway getEfiPixGateway() {
         return efiPixGateway;
     }
 
-    /** The efiBoletoGateway. *
+    /**
+     * The efiBoletoGateway. *
+     *
      * @return the efiBoletoGateway.
      */
     public EfiBoletoGateway getEfiBoletoGateway() {
         return efiBoletoGateway;
     }
 
-    /** The efiPixAuthGateway. *
+    /**
+     * The efiPixAuthGateway. *
+     *
      * @return the efiPixAuthGateway.
      */
     public EfiPixAuthGateway getEfiPixAuthGateway() {
         return efiPixAuthGateway;
     }
 
-    /** The efiBoletoAuthGateway. *
+    /**
+     * The efiBoletoAuthGateway. *
+     *
      * @return the efiBoletoAuthGateway.
      */
     public EfiBoletoAuthGateway getEfiBoletoAuthGateway() {
         return efiBoletoAuthGateway;
     }
 
-    /** The objectMapper. *
+    /**
+     * The objectMapper. *
+     *
      * @return the objectMapper.
      */
     public ObjectMapper getObjectMapper() {
         return objectMapper;
     }
 
-    /** The evpGateway. *
+    /**
+     * The evpGateway. *
+     *
      * @return the evpGateway.
      */
     public EfiEvpGateway getEvpGateway() {
         return evpGateway;
     }
 
-    /** The efiPixWebClient. *
+    /**
+     * The efiPixWebClient. *
+     *
      * @return the efiPixWebClient.
      */
     public WebClient getEfiPixWebClient() {
         return efiPixWebClient;
     }
 
-    /** The efiBoletoWebClient. *
+    /**
+     * The efiBoletoWebClient. *
+     *
      * @return the efiBoletoWebClient.
      */
     public WebClient getEfiBoletoWebClient() {

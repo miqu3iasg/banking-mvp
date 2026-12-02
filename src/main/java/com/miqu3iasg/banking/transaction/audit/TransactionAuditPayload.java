@@ -6,6 +6,7 @@ import lombok.SneakyThrows;
 
 /**
  * JSON payload for transaction audit entries.
+ *
  * @param transactionId the transactionId.
  * @param accountId the accountId.
  * @param counterpartAccountId the counterpartAccountId.

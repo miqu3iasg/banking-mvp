@@ -5,9 +5,9 @@ import lombok.Getter;
 /** Type of bank account, with a human-readable description. */
 @Getter
 public enum AccountType {
-/** The CHECKING. */
+    /** The CHECKING. */
     CHECKING("Checking Account"),
-/** The SAVINGS. */
+    /** The SAVINGS. */
     SAVINGS("Savings Account");
 
     /** The Description. */

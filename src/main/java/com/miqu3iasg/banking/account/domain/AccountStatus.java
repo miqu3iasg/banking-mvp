@@ -2,10 +2,10 @@ package com.miqu3iasg.banking.account.domain;
 
 /** Lifecycle status of a bank account. */
 public enum AccountStatus {
-/** The ACTIVE. */
+    /** The ACTIVE. */
     ACTIVE,
-/** The BLOCKED. */
+    /** The BLOCKED. */
     BLOCKED,
-/** The CLOSED. */
+    /** The CLOSED. */
     CLOSED
 }

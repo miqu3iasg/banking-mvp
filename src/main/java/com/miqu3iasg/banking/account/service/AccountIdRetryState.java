@@ -15,13 +15,11 @@ public class AccountIdRetryState implements RetryState {
     /** The Account. */
     private final UUID accountId;
 
-/**
- *
- * Constructs an AccountIdRetryState for the given account ID.
- *
- *
- * @param accountIdValue the accountIdValue.
- */
+    /**
+     * Constructs an AccountIdRetryState for the given account ID.
+     *
+     * @param accountIdValue the accountIdValue.
+     */
     public AccountIdRetryState(UUID accountIdValue) {
         this.accountId = accountIdValue;
     }

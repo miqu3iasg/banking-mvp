@@ -7,8 +7,10 @@ import java.util.List;
 /**
  * Response model representing a CNPJ (Cadastro Nacional da Pessoa Jurídica) record as returned by
  * the BrasilAPI public API.
+ *
  * <p>This record maps the full JSON response from the endpoint: {@code GET
  * https://brasilapi.com.br/api/cnpj/v1/{cnpj}}
+ *
  * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
  * @param cnpj the cnpj.
  * @param identificadorMatrizFilial the identificadorMatrizFilial.
@@ -238,13 +240,14 @@ public record BrasilApiCnpjResponse(
          */
         @JsonProperty("regime_tributario") List<RegimeTributario> regimeTributario) {
 
-/**
- * Represents a secondary CNAE (Classificação Nacional de Atividades Econômicas) entry
- * associated with the company.
- * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
- * @param codigo the codigo.
- * @param descricao the descricao.
- */
+    /**
+     * Represents a secondary CNAE (Classificação Nacional de Atividades Econômicas) entry
+     * associated with the company.
+     *
+     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+     * @param codigo the codigo.
+     * @param descricao the descricao.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CnaeSecundario(
 
@@ -254,25 +257,26 @@ public record BrasilApiCnpjResponse(
             /** Human-readable description of the CNAE activity. */
             @JsonProperty("descricao") String descricao) {}
 
-/**
- * Represents a partner, shareholder, or administrator (Sócio/Administrador) as listed in the
- * QSA (Quadro de Sócios e Administradores).
- * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
- * @param identificadorDeSocio the identificadorDeSocio.
- * @param nomeSocio the nomeSocio.
- * @param cnpjCpfDoSocio the cnpjCpfDoSocio.
- * @param codigoQualificacaoSocio the codigoQualificacaoSocio.
- * @param qualificacaoSocio the qualificacaoSocio.
- * @param dataEntradaSociedade the dataEntradaSociedade.
- * @param pais the pais.
- * @param codigoPais the codigoPais.
- * @param cpfRepresentanteLegal the cpfRepresentanteLegal.
- * @param nomeRepresentanteLegal the nomeRepresentanteLegal.
- * @param codigoQualificacaoRepresentanteLegal the codigoQualificacaoRepresentanteLegal.
- * @param qualificacaoRepresentanteLegal the qualificacaoRepresentanteLegal.
- * @param faixaEtaria the faixaEtaria.
- * @param codigoFaixaEtaria the codigoFaixaEtaria.
- */
+    /**
+     * Represents a partner, shareholder, or administrator (Sócio/Administrador) as listed in the
+     * QSA (Quadro de Sócios e Administradores).
+     *
+     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+     * @param identificadorDeSocio the identificadorDeSocio.
+     * @param nomeSocio the nomeSocio.
+     * @param cnpjCpfDoSocio the cnpjCpfDoSocio.
+     * @param codigoQualificacaoSocio the codigoQualificacaoSocio.
+     * @param qualificacaoSocio the qualificacaoSocio.
+     * @param dataEntradaSociedade the dataEntradaSociedade.
+     * @param pais the pais.
+     * @param codigoPais the codigoPais.
+     * @param cpfRepresentanteLegal the cpfRepresentanteLegal.
+     * @param nomeRepresentanteLegal the nomeRepresentanteLegal.
+     * @param codigoQualificacaoRepresentanteLegal the codigoQualificacaoRepresentanteLegal.
+     * @param qualificacaoRepresentanteLegal the qualificacaoRepresentanteLegal.
+     * @param faixaEtaria the faixaEtaria.
+     * @param codigoFaixaEtaria the codigoFaixaEtaria.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Socio(
 
@@ -328,15 +332,16 @@ public record BrasilApiCnpjResponse(
             /** Numeric code for the partner's age range. */
             @JsonProperty("codigo_faixa_etaria") Integer codigoFaixaEtaria) {}
 
-/**
- * Represents a tax regime (Regime Tributário) record associated with the CNPJ for a given
- * fiscal year.
- * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
- * @param ano the ano.
- * @param cnpjDaScp the cnpjDaScp.
- * @param formaDeTributacao the formaDeTributacao.
- * @param quantidadeDeEscritutacoes the quantidadeDeEscritutacoes.
- */
+    /**
+     * Represents a tax regime (Regime Tributário) record associated with the CNPJ for a given
+     * fiscal year.
+     *
+     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+     * @param ano the ano.
+     * @param cnpjDaScp the cnpjDaScp.
+     * @param formaDeTributacao the formaDeTributacao.
+     * @param quantidadeDeEscritutacoes the quantidadeDeEscritutacoes.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RegimeTributario(
 

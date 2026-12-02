@@ -52,15 +52,13 @@ public class EfiEvpGateway {
     /** The Metrics. */
     private final PixMetrics metrics;
 
-/**
- *
- * Constructs an EfiEvpGateway.
- *
- *
- * @param webClientValue the webClientValue.
- * @param authGatewayValue the authGatewayValue.
- * @param metricsValue the metricsValue.
- */
+    /**
+     * Constructs an EfiEvpGateway.
+     *
+     * @param webClientValue the webClientValue.
+     * @param authGatewayValue the authGatewayValue.
+     * @param metricsValue the metricsValue.
+     */
     public EfiEvpGateway(
             @Qualifier("efiPixWebClient") WebClient webClientValue,
             EfiPixAuthGateway authGatewayValue,
@@ -215,19 +213,21 @@ public class EfiEvpGateway {
                 });
     }
 
-/**
- * Response for POST /v2/gn/evp: {@code { "key": "uuid" } }.
- * @param key the key.
- * @return the result.
- */
+    /**
+     * Response for POST /v2/gn/evp: {@code { "key": "uuid" } }.
+     *
+     * @param key the key.
+     * @return the result.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record EvpCreateResponse(@JsonProperty("chave") String key) {}
 
-/**
- * Response for GET /v2/gn/evp: {@code { "keys": ["uuid1", "uuid2"] } }.
- * @param keys the keys.
- * @return the result.
- */
+    /**
+     * Response for GET /v2/gn/evp: {@code { "keys": ["uuid1", "uuid2"] } }.
+     *
+     * @param keys the keys.
+     * @return the result.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record EvpListResponse(@JsonProperty("chaves") List<String> keys) {}
 }

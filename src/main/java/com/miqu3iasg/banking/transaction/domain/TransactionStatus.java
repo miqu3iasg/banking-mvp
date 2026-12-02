@@ -2,12 +2,12 @@ package com.miqu3iasg.banking.transaction.domain;
 
 /** Lifecycle status of a financial transaction. */
 public enum TransactionStatus {
-/** The PENDING. */
+    /** The PENDING. */
     PENDING,
-/** The COMPLETED. */
+    /** The COMPLETED. */
     COMPLETED,
-/** The FAILED. */
+    /** The FAILED. */
     FAILED,
-/** The REVERSED. */
+    /** The REVERSED. */
     REVERSED
 }

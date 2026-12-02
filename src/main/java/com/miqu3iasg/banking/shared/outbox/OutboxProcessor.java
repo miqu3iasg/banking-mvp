@@ -33,26 +33,25 @@ public class OutboxProcessor {
     /** The Batch Size. */
     private static final int BATCH_SIZE = 50;
 
-/**
- * The Base Backoff.
- * @return the result.
- */
+    /**
+     * The Base Backoff.
+     *
+     * @return the result.
+     */
     private static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
 
     /** The Outbox Repository. */
     private final OutboxRepository outboxRepository;
 
-/** The dispatchers. */
+    /** The dispatchers. */
     private final Map<String, OutboxEventDispatcher> dispatchers;
 
-/**
- *
- * Constructs an OutboxProcessor and builds the dispatcher lookup map.
- *
- *
- * @param outboxRepositoryValue the outboxRepositoryValue.
- * @param dispatchersValue the dispatchersValue.
- */
+    /**
+     * Constructs an OutboxProcessor and builds the dispatcher lookup map.
+     *
+     * @param outboxRepositoryValue the outboxRepositoryValue.
+     * @param dispatchersValue the dispatchersValue.
+     */
     public OutboxProcessor(
             OutboxRepository outboxRepositoryValue, List<OutboxEventDispatcher> dispatchersValue) {
         this.outboxRepository = outboxRepositoryValue;

@@ -30,10 +30,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class TransferService {
 
-/**
- * The Operation Transfer.
- * @return the result.
- */
+    /**
+     * The Operation Transfer.
+     *
+     * @return the result.
+     */
     private static final String OPERATION_TRANSFER = OperationType.TRANSFER.name();
 
     /** The Account Repository. */
@@ -57,19 +58,17 @@ public class TransferService {
     /** The Transaction Template. */
     private final TransactionTemplate transactionTemplate;
 
-/**
- *
- * Constructs a TransferService.
- *
- *
- * @param accountRepositoryValue the accountRepositoryValue.
- * @param transactionRepositoryValue the transactionRepositoryValue.
- * @param metricsValue the metricsValue.
- * @param transactionEventPublisherValue the transactionEventPublisherValue.
- * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
- * @param retryTemplateValue the retryTemplateValue.
- * @param transactionTemplateValue the transactionTemplateValue.
- */
+    /**
+     * Constructs a TransferService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     * @param transactionTemplateValue the transactionTemplateValue.
+     */
     public TransferService(
             AccountRepository accountRepositoryValue,
             TransactionRepository transactionRepositoryValue,

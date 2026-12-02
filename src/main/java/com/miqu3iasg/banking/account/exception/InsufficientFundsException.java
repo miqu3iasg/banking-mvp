@@ -23,16 +23,15 @@ public class InsufficientFundsException extends BusinessException {
     /** The Required. */
     private final Money required;
 
-/**
- *
- * Constructs an exception for insufficient funds.
- *
- *
- * @param accountIdValue the accountIdValue.
- * @param requiredValue the requiredValue.
- * @param availableValue the availableValue.
- */
-    public InsufficientFundsException(String accountIdValue, Money requiredValue, Money availableValue) {
+    /**
+     * Constructs an exception for insufficient funds.
+     *
+     * @param accountIdValue the accountIdValue.
+     * @param requiredValue the requiredValue.
+     * @param availableValue the availableValue.
+     */
+    public InsufficientFundsException(
+            String accountIdValue, Money requiredValue, Money availableValue) {
         super(
                 AccountFaultCode.INSUFFICIENT_FUNDS.getDefaultMessage(),
                 AccountFaultCode.INSUFFICIENT_FUNDS,

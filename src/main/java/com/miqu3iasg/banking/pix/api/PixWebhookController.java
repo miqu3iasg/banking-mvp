@@ -49,16 +49,15 @@ public class PixWebhookController {
     /** The Webhook Client Ip Resolver. */
     private final WebhookClientIpResolver webhookClientIpResolver;
 
-/**
- *
- * Registration probe endpoint.
- *
- * <p>When registering a webhook via PUT /v2/webhook/:chave, Efí sends a test request to the
- * root URL before appending /pix. This endpoint handles that probe. Must respond 200 — if it
- * doesn't, webhook registration fails.
- *
- * @return the result.
- */
+    /**
+     * Registration probe endpoint.
+     *
+     * <p>When registering a webhook via PUT /v2/webhook/:chave, Efí sends a test request to the
+     * root URL before appending /pix. This endpoint handles that probe. Must respond 200 — if it
+     * doesn't, webhook registration fails.
+     *
+     * @return the result.
+     */
     @PostMapping("/v1/pix/webhook")
     public ResponseEntity<Void> webhookProbe() {
         log.debug("Efí Bank webhook registration probe received");
@@ -152,9 +151,7 @@ public class PixWebhookController {
     }
 
     private ProcessingResult processPayments(
-            List<EfiWebhookPayload.PixEvent> payments,
-            PixService service,
-            PixMetrics metrics) {
+            List<EfiWebhookPayload.PixEvent> payments, PixService service, PixMetrics metrics) {
         int processed = 0;
         int failed = 0;
 
@@ -191,7 +188,9 @@ public class PixWebhookController {
         return ResponseEntity.internalServerError().build();
     }
 
-    /** Result of processing webhook payments. *
+    /**
+     * Result of processing webhook payments. *
+     *
      * @param processed the number of successfully processed payments.
      * @param failed the number of failed payments.
      */

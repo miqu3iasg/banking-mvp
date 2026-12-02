@@ -28,7 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional
 class UserServiceIT {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -40,10 +40,10 @@ class UserServiceIT {
     /** The User Service. */
     @Autowired private UserService userService;
 
-/** The userRepository. */
+    /** The userRepository. */
     @Autowired private UserRepository userRepository;
 
-/** The roleRepository. */
+    /** The roleRepository. */
     @Autowired private RoleRepository roleRepository;
 
     @DynamicPropertySource

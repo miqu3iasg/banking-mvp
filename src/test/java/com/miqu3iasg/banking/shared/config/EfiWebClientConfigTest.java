@@ -50,13 +50,13 @@ class EfiWebClientConfigTest {
     /** The Pix Props. */
     @Mock private EfiPixProperties pixProps;
 
-/** The webClientBuilderProvider. */
+    /** The webClientBuilderProvider. */
     @Mock private ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
-/** The webClientBuilder. */
+    /** The webClientBuilder. */
     @Mock private WebClient.Builder webClientBuilder;
 
-/** The webClient. */
+    /** The webClient. */
     @Mock private WebClient webClient;
 
     @Test

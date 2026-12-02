@@ -4,7 +4,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Configuration properties for retry behavior.
+ *
  * <p>All values have sensible defaults if not supplied.
+ *
  * @param maxAttempts the maxAttempts.
  * @param baseDelayMs the baseDelayMs.
  * @param multiplier the multiplier.

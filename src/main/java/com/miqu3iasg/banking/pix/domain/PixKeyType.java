@@ -2,15 +2,15 @@ package com.miqu3iasg.banking.pix.domain;
 
 /** Type of PIX key, per BACEN specification. */
 public enum PixKeyType {
-/** The CPF. */
+    /** The CPF. */
     CPF,
-/** The CNPJ. */
+    /** The CNPJ. */
     CNPJ,
-/** The EMAIL. */
+    /** The EMAIL. */
     EMAIL,
-/** The PHONE. */
+    /** The PHONE. */
     PHONE,
-/** The RANDOM. */
+    /** The RANDOM. */
     RANDOM;
 
     /**

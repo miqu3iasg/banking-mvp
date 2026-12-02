@@ -6,6 +6,7 @@ import java.util.List;
 
 /**
  * Record EfiGetChargeResponse.
+ *
  * @param txid the txid.
  * @param status the status.
  * @param copyPaste the copyPaste.
@@ -30,15 +31,16 @@ public record EfiGetChargeResponse(
         @JsonProperty("revisao") int revision,
         @JsonProperty("pix") List<PixPayment> payments) {
 
-/**
- * Payment details embedded in the charge when status is CONCLUIDA. Mirrors the webhook payload
- * structure.
- * @param endToEndId the endToEndId.
- * @param txid the txid.
- * @param amount the amount.
- * @param timestamp the timestamp.
- * @param payerInfo the payerInfo.
- */
+    /**
+     * Payment details embedded in the charge when status is CONCLUIDA. Mirrors the webhook payload
+     * structure.
+     *
+     * @param endToEndId the endToEndId.
+     * @param txid the txid.
+     * @param amount the amount.
+     * @param timestamp the timestamp.
+     * @param payerInfo the payerInfo.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PixPayment(
             String endToEndId,

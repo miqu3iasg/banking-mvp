@@ -34,7 +34,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class SecurityConfigIT {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -43,7 +43,7 @@ class SecurityConfigIT {
                     .withPassword("test")
                     .withReuse(true);
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(6379).withReuse(true);
@@ -51,13 +51,13 @@ class SecurityConfigIT {
     /** The Port. */
     @LocalServerPort private int port;
 
-/** The jwtService. */
+    /** The jwtService. */
     @Autowired private JwtService jwtService;
 
-/** The userRepository. */
+    /** The userRepository. */
     @Autowired private UserRepository userRepository;
 
-/** The mfaChallengeService. */
+    /** The mfaChallengeService. */
     @Autowired private MfaChallengeService mfaChallengeService;
 
     /** The Web Test Client. */

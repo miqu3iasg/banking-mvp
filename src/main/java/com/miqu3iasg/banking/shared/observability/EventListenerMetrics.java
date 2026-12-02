@@ -47,13 +47,11 @@ public class EventListenerMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-/**
- *
- * Constructs EventListenerMetrics with the given meter registry.
- *
- *
- * @param registryValue the registryValue.
- */
+    /**
+     * Constructs EventListenerMetrics with the given meter registry.
+     *
+     * @param registryValue the registryValue.
+     */
     public EventListenerMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
     }

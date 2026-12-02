@@ -42,7 +42,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class MfaEnforcementIT {
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -50,7 +50,7 @@ class MfaEnforcementIT {
                     .withUsername("test")
                     .withPassword("test");
 
-/** The Container. */
+    /** The Container. */
     @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
@@ -58,19 +58,19 @@ class MfaEnforcementIT {
     /** The Port. */
     @LocalServerPort private int port;
 
-/** The userRepository. */
+    /** The userRepository. */
     @Autowired private UserRepository userRepository;
 
-/** The roleRepository. */
+    /** The roleRepository. */
     @Autowired private RoleRepository roleRepository;
 
-/** The jwtService. */
+    /** The jwtService. */
     @Autowired private JwtService jwtService;
 
-/** The mfaChallengeService. */
+    /** The mfaChallengeService. */
     @Autowired private MfaChallengeService mfaChallengeService;
 
-/** The jdbcTemplate. */
+    /** The jdbcTemplate. */
     @Autowired private JdbcTemplate jdbcTemplate;
 
     /** The Web Test Client. */

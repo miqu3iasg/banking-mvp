@@ -17,7 +17,7 @@ public class AuthenticatedUser implements UserDetails {
     /** The Email. */
     private final String email;
 
-/** The authorities. */
+    /** The authorities. */
     private final Collection<? extends GrantedAuthority> authorities;
 
     /** The Status. */
