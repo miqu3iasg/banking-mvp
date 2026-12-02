@@ -23,7 +23,6 @@ import com.miqu3iasg.banking.shared.idempotency.IdempotentOperationExecutor;
 import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking.transaction.service.TransactionEventPublisher;
-import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.annotation.Observed;
 import java.time.Instant;
@@ -103,9 +102,8 @@ public class PixService {
  * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
  * @param transactionEventPublisherValue the transactionEventPublisherValue.
  * @param metricsValue the metricsValue.
- * @param efiPixPropertiesValue the efiPixPropertiesValue.
  * @param transactionManager the platform transaction manager
- * @param meterRegistry the Micrometer meter registry
+ * @param efiPixPropertiesValue the Efi Pix properties.
  */
     public PixService(
             PixChargeRepository chargeRepositoryValue,
@@ -117,8 +115,7 @@ public class PixService {
             TransactionEventPublisher transactionEventPublisherValue,
             PixMetrics metricsValue,
             EfiPixProperties efiPixPropertiesValue,
-            PlatformTransactionManager transactionManager,
-            MeterRegistry meterRegistry) {
+            PlatformTransactionManager transactionManager) {
         this.chargeRepository = chargeRepositoryValue;
         this.keyRepository = keyRepositoryValue;
         this.accountRepository = accountRepositoryValue;
@@ -132,11 +129,11 @@ public class PixService {
         this.pixChargeTimer =
                 Timer.builder("pix.charge.timer")
                         .description("PIX charge creation processing time")
-                        .register(meterRegistry);
+                        .register(metrics.getRegistry());
         this.pixWebhookTimer =
                 Timer.builder("pix.webhook.timer")
                         .description("PIX webhook payment processing time")
-                        .register(meterRegistry);
+                        .register(metrics.getRegistry());
     }
 
     /**
