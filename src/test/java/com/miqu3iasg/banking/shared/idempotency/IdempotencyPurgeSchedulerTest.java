@@ -15,6 +15,7 @@ class IdempotencyPurgeSchedulerTest {
     /** The Scheduler. */
     @Mock private IdempotencyService idempotencyService;
 
+/** The scheduler. */
     private IdempotencyPurgeScheduler scheduler;
 
     @BeforeEach
@@ -23,28 +24,28 @@ class IdempotencyPurgeSchedulerTest {
     }
 
     @Test
-    void purgeExpiredKeys_shouldDelegateToService() {
+    void purgeExpiredKeysShouldDelegateToService() {
         scheduler.purgeExpiredKeys();
 
         verify(idempotencyService, times(1)).purgeExpiredKeysInternal();
     }
 
     @Test
-    void execute_shouldDelegateToService() {
+    void executeShouldDelegateToService() {
         scheduler.execute();
 
         verify(idempotencyService, times(1)).purgeExpiredKeysInternal();
     }
 
     @Test
-    void getName_shouldReturnCorrectName() {
+    void getNameShouldReturnCorrectName() {
         String name = scheduler.getName();
 
         org.assertj.core.api.Assertions.assertThat(name).isEqualTo("IdempotencyPurgeScheduler");
     }
 
     @Test
-    void getCronExpression_shouldReturnMidnightCron() {
+    void getCronExpressionShouldReturnMidnightCron() {
         String cronExpression = scheduler.getCronExpression();
 
         org.assertj.core.api.Assertions.assertThat(cronExpression).isEqualTo("0 0 0 * * *");

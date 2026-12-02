@@ -11,9 +11,9 @@ public class ApiKeyAuthenticationToken extends AbstractAuthenticationToken {
     private final ApiKey apiKey;
 
     public ApiKeyAuthenticationToken(
-            ApiKey apiKey, Collection<? extends GrantedAuthority> authorities) {
+            ApiKey apiKeyValue, Collection<? extends GrantedAuthority> authorities) {
         super(authorities);
-        this.apiKey = apiKey;
+        this.apiKey = apiKeyValue;
         setAuthenticated(true);
     }
 

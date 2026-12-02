@@ -90,42 +90,44 @@ public class PixService {
     /** The Pix Webhook Timer. */
     private final Timer pixWebhookTimer;
 
-    /**
-     * Constructs a PixService.
-     *
-     * @param chargeRepository the PIX charge repository
-     * @param keyRepository the PIX key repository
-     * @param accountRepository the account repository
-     * @param transactionRepository the transaction repository
-     * @param pixGateway the PIX gateway
-     * @param idempotentOperationExecutor the idempotent operation executor
-     * @param transactionEventPublisher the transaction event publisher
-     * @param metrics the PIX metrics
-     * @param efiPixProperties the Efí Pix properties
-     * @param transactionManager the platform transaction manager
-     * @param meterRegistry the Micrometer meter registry
-     */
+/**
+ *
+ * Constructs a PixService.
+ *
+ *
+ * @param chargeRepositoryValue the chargeRepositoryValue.
+ * @param keyRepositoryValue the keyRepositoryValue.
+ * @param accountRepositoryValue the accountRepositoryValue.
+ * @param transactionRepositoryValue the transactionRepositoryValue.
+ * @param pixGatewayValue the pixGatewayValue.
+ * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+ * @param transactionEventPublisherValue the transactionEventPublisherValue.
+ * @param metricsValue the metricsValue.
+ * @param efiPixPropertiesValue the efiPixPropertiesValue.
+ * @param transactionManager the platform transaction manager
+ * @param meterRegistry the Micrometer meter registry
+ */
     public PixService(
-            PixChargeRepository chargeRepository,
-            PixKeyRepository keyRepository,
-            AccountRepository accountRepository,
-            TransactionRepository transactionRepository,
-            PixGateway pixGateway,
-            IdempotentOperationExecutor idempotentOperationExecutor,
-            TransactionEventPublisher transactionEventPublisher,
-            PixMetrics metrics,
-            EfiPixProperties efiPixProperties,
+            PixChargeRepository chargeRepositoryValue,
+            PixKeyRepository keyRepositoryValue,
+            AccountRepository accountRepositoryValue,
+            TransactionRepository transactionRepositoryValue,
+            PixGateway pixGatewayValue,
+            IdempotentOperationExecutor idempotentOperationExecutorValue,
+            TransactionEventPublisher transactionEventPublisherValue,
+            PixMetrics metricsValue,
+            EfiPixProperties efiPixPropertiesValue,
             PlatformTransactionManager transactionManager,
             MeterRegistry meterRegistry) {
-        this.chargeRepository = chargeRepository;
-        this.keyRepository = keyRepository;
-        this.accountRepository = accountRepository;
-        this.transactionRepository = transactionRepository;
-        this.pixGateway = pixGateway;
-        this.idempotentOperationExecutor = idempotentOperationExecutor;
-        this.transactionEventPublisher = transactionEventPublisher;
-        this.metrics = metrics;
-        this.efiPixProperties = efiPixProperties;
+        this.chargeRepository = chargeRepositoryValue;
+        this.keyRepository = keyRepositoryValue;
+        this.accountRepository = accountRepositoryValue;
+        this.transactionRepository = transactionRepositoryValue;
+        this.pixGateway = pixGatewayValue;
+        this.idempotentOperationExecutor = idempotentOperationExecutorValue;
+        this.transactionEventPublisher = transactionEventPublisherValue;
+        this.metrics = metricsValue;
+        this.efiPixProperties = efiPixPropertiesValue;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.pixChargeTimer =
                 Timer.builder("pix.charge.timer")
@@ -160,7 +162,14 @@ public class PixService {
                 () -> executeCreateCharge(accountId, userId, request, idempotencyKey));
     }
 
-    /** Internal execution of charge creation within a transaction template. */
+/**
+ * Internal execution of charge creation within a transaction template.
+ * @param accountId the accountId.
+ * @param userId the userId.
+ * @param request the request.
+ * @param idempotencyKey the idempotencyKey.
+ * @return the result.
+ */
     PixChargeResponse executeCreateCharge(
             UUID accountId, UUID userId, CreatePixChargeRequest request, String idempotencyKey) {
         Timer.Sample sample = Timer.start();
@@ -320,7 +329,12 @@ public class PixService {
                 () -> executeWebhookPayment(txid, paidAt));
     }
 
-    /** Internal execution of webhook payment processing within a transaction. */
+/**
+ * Internal execution of webhook payment processing within a transaction.
+ * @param txid the txid.
+ * @param paidAt the paidAt.
+ * @return the result.
+ */
     PixChargeResponse executeWebhookPayment(String txid, Instant paidAt) {
         Timer.Sample sample = Timer.start();
         log.debug("executeWebhookPayment called: txid={}", txid);

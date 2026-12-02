@@ -23,6 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class EmailVerificationTokenRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -30,6 +31,9 @@ class EmailVerificationTokenRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Email Verification Token Repository. */
+    @Autowired private EmailVerificationTokenRepository emailVerificationTokenRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -41,12 +45,9 @@ class EmailVerificationTokenRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Email Verification Token Repository. */
-    @Autowired private EmailVerificationTokenRepository emailVerificationTokenRepository;
-
     @Test
     @Transactional
-    void save_persistsEmailVerificationToken() {
+    void savePersistsEmailVerificationToken() {
         EmailVerificationToken token = createToken();
 
         EmailVerificationToken saved = emailVerificationTokenRepository.save(token);
@@ -59,7 +60,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findByTokenHash_returnsToken() {
+    void findByTokenHashReturnsToken() {
         String tokenHash = "hash_" + UUID.randomUUID();
 
         EmailVerificationToken token = createToken();
@@ -75,7 +76,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findByTokenHash_whenNotFound_returnsEmpty() {
+    void findByTokenHashWhenNotFoundReturnsEmpty() {
         Optional<EmailVerificationToken> found =
                 emailVerificationTokenRepository.findByTokenHash("nonexistent");
 
@@ -84,7 +85,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_returnsValidToken() {
+    void findValidTokenReturnsValidToken() {
         EmailVerificationToken token = createToken();
         emailVerificationTokenRepository.save(token);
 
@@ -98,7 +99,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_whenConsumed_returnsEmpty() {
+    void findValidTokenWhenConsumedReturnsEmpty() {
         EmailVerificationToken token = createToken();
         token.setConsumed(true);
         emailVerificationTokenRepository.save(token);
@@ -112,7 +113,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_whenExpired_returnsEmpty() {
+    void findValidTokenWhenExpiredReturnsEmpty() {
         EmailVerificationToken token = createToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
         emailVerificationTokenRepository.save(token);
@@ -126,7 +127,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void consumeAllTokensForUser_consumesTokens() {
+    void consumeAllTokensForUserConsumesTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -139,7 +140,7 @@ class EmailVerificationTokenRepositoryIT {
 
     @Test
     @Transactional
-    void deleteExpiredTokens_deletesExpired() {
+    void deleteExpiredTokensDeletesExpired() {
         Instant now = Instant.now();
 
         // Create exactly one expired token

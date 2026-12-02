@@ -25,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class RoleRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -32,6 +33,9 @@ class RoleRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Role Repository. */
+    @Autowired private RoleRepository roleRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -43,12 +47,9 @@ class RoleRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Role Repository. */
-    @Autowired private RoleRepository roleRepository;
-
     @Test
     @Transactional
-    void save_persistsRole() {
+    void savePersistsRole() {
         String uniqueName =
                 "ROLE_TEST_" + UUID.randomUUID().toString().replace("-", "_").substring(0, 16);
         RoleEntity role = createRole(Role.ROLE_USER, uniqueName);
@@ -62,7 +63,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void findByName_returnsRole() {
+    void findByNameReturnsRole() {
         String uniqueName =
                 "ROLE_FIND_" + UUID.randomUUID().toString().replace("-", "_").substring(0, 16);
         createRole(Role.ROLE_USER, uniqueName);
@@ -75,7 +76,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void findByName_whenNotFound_returnsEmpty() {
+    void findByNameWhenNotFoundReturnsEmpty() {
         Optional<RoleEntity> found = roleRepository.findByName(Role.ROLE_ADMIN);
 
         assertThat(found).isEmpty();
@@ -83,7 +84,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void existsByName_returnsTrueWhenRoleExists() {
+    void existsByNameReturnsTrueWhenRoleExists() {
         String uniqueName =
                 "ROLE_EXISTS_" + UUID.randomUUID().toString().replace("-", "_").substring(0, 16);
         createRole(Role.ROLE_USER, uniqueName);
@@ -95,7 +96,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void existsByName_returnsFalseWhenRoleNotExists() {
+    void existsByNameReturnsFalseWhenRoleNotExists() {
         boolean exists = roleRepository.existsByName(Role.ROLE_ADMIN);
 
         assertThat(exists).isFalse();
@@ -103,7 +104,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void findAll_returnsAllRoles() {
+    void findAllReturnsAllRoles() {
         String uniqueName1 =
                 "ROLE_ALL1_" + UUID.randomUUID().toString().replace("-", "_").substring(0, 16);
         String uniqueName2 =
@@ -118,7 +119,7 @@ class RoleRepositoryIT {
 
     @Test
     @Transactional
-    void update_modifiesRole() {
+    void updateModifiesRole() {
         String uniqueName =
                 "ROLE_UPDATE_" + UUID.randomUUID().toString().replace("-", "_").substring(0, 16);
         RoleEntity role = createRole(Role.ROLE_USER, uniqueName);

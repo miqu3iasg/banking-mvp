@@ -28,19 +28,25 @@ class BoletoWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     /** The Web Test Client. */
     @LocalServerPort private int port;
 
+/** The webTestClient. */
     private WebTestClient webTestClient;
 
     /** The Account. */
     @Autowired private BoletoRepository boletoRepository;
 
+/** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
+/** The transactionRepository. */
     @Autowired private TransactionRepository transactionRepository;
 
+/** The idempotencyKeyRepository. */
     @Autowired private IdempotencyKeyRepository idempotencyKeyRepository;
 
+/** The boletoGateway. */
     @MockitoBean private BoletoGateway boletoGateway;
 
+/** The accountId. */
     private UUID accountId;
 
     /** The Boleto. */

@@ -49,13 +49,15 @@ public class EfiWebClientConfig {
     /** The Web Client Builder Provider. */
     private final ObjectProvider<Builder> webClientBuilderProvider;
 
-    /**
-     * Constructs an EfiWebClientConfig.
-     *
-     * @param webClientBuilderProvider the WebClient builder provider
-     */
-    public EfiWebClientConfig(ObjectProvider<Builder> webClientBuilderProvider) {
-        this.webClientBuilderProvider = webClientBuilderProvider;
+/**
+ *
+ * Constructs an EfiWebClientConfig.
+ *
+ *
+ * @param webClientBuilderProviderValue the webClientBuilderProviderValue.
+ */
+    public EfiWebClientConfig(ObjectProvider<Builder> webClientBuilderProviderValue) {
+        this.webClientBuilderProvider = webClientBuilderProviderValue;
     }
 
     /**

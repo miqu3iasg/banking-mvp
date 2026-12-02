@@ -24,6 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class AuditLogRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -31,6 +32,9 @@ class AuditLogRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Audit Log Repository. */
+    @Autowired private AuditLogRepository auditLogRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -42,12 +46,9 @@ class AuditLogRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Audit Log Repository. */
-    @Autowired private AuditLogRepository auditLogRepository;
-
     @Test
     @Transactional
-    void save_persistsAuditLog() {
+    void savePersistsAuditLog() {
         AuditLog log = createLog();
 
         AuditLog saved = auditLogRepository.save(log);
@@ -58,7 +59,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByUserId_returnsLogs() {
+    void findByUserIdReturnsLogs() {
         UUID userId = UUID.randomUUID();
         createAndSaveLog(userId, "LOGIN_SUCCESS");
         createAndSaveLog(userId, "LOGOUT");
@@ -70,7 +71,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByEventType_returnsLogs() {
+    void findByEventTypeReturnsLogs() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
@@ -81,7 +82,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByOutcome_returnsLogs() {
+    void findByOutcomeReturnsLogs() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
@@ -92,7 +93,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByTraceId_returnsLogs() {
+    void findByTraceIdReturnsLogs() {
         String traceId = "trace_" + UUID.randomUUID();
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", traceId);
 
@@ -103,7 +104,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void countByEventTypeAndOutcomeSince_returnsCount() {
+    void countByEventTypeAndOutcomeSinceReturnsCount() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
@@ -116,7 +117,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByUserIdAndDateRange_returnsLogs() {
+    void findByUserIdAndDateRangeReturnsLogs() {
         UUID userId = UUID.randomUUID();
 
         Instant now = Instant.now();
@@ -132,7 +133,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findRecentByIpHash_returnsLogs() {
+    void findRecentByIpHashReturnsLogs() {
         String ipHash = "iphash_" + UUID.randomUUID();
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", ipHash);
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", ipHash);

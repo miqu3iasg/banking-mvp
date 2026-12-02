@@ -34,15 +34,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class SecurityConfigIT {
 
-    /** The Port. */
-    @LocalServerPort private int port;
-
-    @Autowired private JwtService jwtService;
-
-    @Autowired private UserRepository userRepository;
-
-    @Autowired private MfaChallengeService mfaChallengeService;
-
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -51,9 +43,28 @@ class SecurityConfigIT {
                     .withPassword("test")
                     .withReuse(true);
 
+/** The Container. */
     @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(6379).withReuse(true);
+
+    /** The Port. */
+    @LocalServerPort private int port;
+
+/** The jwtService. */
+    @Autowired private JwtService jwtService;
+
+/** The userRepository. */
+    @Autowired private UserRepository userRepository;
+
+/** The mfaChallengeService. */
+    @Autowired private MfaChallengeService mfaChallengeService;
+
+    /** The Web Test Client. */
+    private WebTestClient webTestClient;
+
+    /** The Valid Jwt. */
+    private String validJwt;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -66,12 +77,6 @@ class SecurityConfigIT {
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("outbox.processor.enabled", () -> "false");
     }
-
-    /** The Web Test Client. */
-    private WebTestClient webTestClient;
-
-    /** The Valid Jwt. */
-    private String validJwt;
 
     @BeforeEach
     void setUp() {
@@ -91,7 +96,7 @@ class SecurityConfigIT {
     class ProtectedEndpoints {
 
         @Test
-        void accountsEndpoint_rejectsRequestWithoutJwt() {
+        void accountsEndpointRejectsRequestWithoutJwt() {
             webTestClient
                     .get()
                     .uri("/accounts/{id}", UUID.randomUUID())
@@ -101,7 +106,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void accountsEndpoint_acceptsRequestWithValidJwt() {
+        void accountsEndpointAcceptsRequestWithValidJwt() {
             var response =
                     webTestClient
                             .get()
@@ -115,7 +120,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void transactionsEndpoint_rejectsRequestWithoutJwt() {
+        void transactionsEndpointRejectsRequestWithoutJwt() {
             webTestClient
                     .post()
                     .uri("/transactions/deposit")
@@ -127,7 +132,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void transactionsEndpoint_acceptsRequestWithValidJwt() {
+        void transactionsEndpointAcceptsRequestWithValidJwt() {
             var response =
                     webTestClient
                             .post()
@@ -157,7 +162,7 @@ class SecurityConfigIT {
     class PublicEndpoints {
 
         @Test
-        void actuatorHealth_isAccessibleWithoutAuth() {
+        void actuatorHealthIsAccessibleWithoutAuth() {
             // Actuator may return 500 if Redis is down, but it should NOT return 401/403
             var response =
                     webTestClient.get().uri("/actuator/health").exchange().returnResult(Void.class);
@@ -167,7 +172,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void authLoginEndpoint_isAccessibleWithoutAuth() {
+        void authLoginEndpointIsAccessibleWithoutAuth() {
             // Auth login may return 401 for wrong credentials — that's the app,
             // not Spring Security blocking it. If Spring Security blocked it,
             // the response body would contain the SecurityErrorHandler format.
@@ -192,7 +197,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void boletoWebhookEndpoint_isAccessibleWithoutAuth() {
+        void boletoWebhookEndpointIsAccessibleWithoutAuth() {
             var response =
                     webTestClient
                             .post()
@@ -208,7 +213,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void pixWebhookEndpoint_isAccessibleWithoutAuth() {
+        void pixWebhookEndpointIsAccessibleWithoutAuth() {
             var response =
                     webTestClient
                             .post()
@@ -258,7 +263,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void invalidJwt_isRejected() {
+        void invalidJwtIsRejected() {
             webTestClient
                     .get()
                     .uri("/accounts/{id}", UUID.randomUUID())
@@ -269,7 +274,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void missingBearerPrefix_isRejected() {
+        void missingBearerPrefixIsRejected() {
             webTestClient
                     .get()
                     .uri("/accounts/{id}", UUID.randomUUID())
@@ -280,7 +285,7 @@ class SecurityConfigIT {
         }
 
         @Test
-        void emptyBearerToken_isRejected() {
+        void emptyBearerTokenIsRejected() {
             webTestClient
                     .get()
                     .uri("/accounts/{id}", UUID.randomUUID())

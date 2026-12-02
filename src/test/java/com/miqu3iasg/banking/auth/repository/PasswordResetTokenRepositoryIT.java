@@ -23,6 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class PasswordResetTokenRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -30,6 +31,9 @@ class PasswordResetTokenRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Password Reset Token Repository. */
+    @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -41,12 +45,9 @@ class PasswordResetTokenRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Password Reset Token Repository. */
-    @Autowired private PasswordResetTokenRepository passwordResetTokenRepository;
-
     @Test
     @Transactional
-    void save_persistsPasswordResetToken() {
+    void savePersistsPasswordResetToken() {
         PasswordResetToken token = createToken();
 
         PasswordResetToken saved = passwordResetTokenRepository.save(token);
@@ -58,7 +59,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findByTokenHash_returnsToken() {
+    void findByTokenHashReturnsToken() {
         String tokenHash = "hash_" + UUID.randomUUID();
 
         PasswordResetToken token = createToken();
@@ -74,7 +75,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findByTokenHash_whenNotFound_returnsEmpty() {
+    void findByTokenHashWhenNotFoundReturnsEmpty() {
         Optional<PasswordResetToken> found =
                 passwordResetTokenRepository.findByTokenHash("nonexistent");
 
@@ -83,7 +84,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_returnsValidToken() {
+    void findValidTokenReturnsValidToken() {
         PasswordResetToken token = createToken();
         passwordResetTokenRepository.save(token);
 
@@ -95,7 +96,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_whenConsumed_returnsEmpty() {
+    void findValidTokenWhenConsumedReturnsEmpty() {
         PasswordResetToken token = createToken();
         token.setConsumed(true);
         passwordResetTokenRepository.save(token);
@@ -108,7 +109,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void findValidToken_whenExpired_returnsEmpty() {
+    void findValidTokenWhenExpiredReturnsEmpty() {
         PasswordResetToken token = createToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
         passwordResetTokenRepository.save(token);
@@ -121,7 +122,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void consumeAllTokensForUser_consumesTokens() {
+    void consumeAllTokensForUserConsumesTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -133,7 +134,7 @@ class PasswordResetTokenRepositoryIT {
 
     @Test
     @Transactional
-    void deleteExpiredTokens_deletesExpired() {
+    void deleteExpiredTokensDeletesExpired() {
         Instant now = Instant.now();
 
         // Create exactly one expired token

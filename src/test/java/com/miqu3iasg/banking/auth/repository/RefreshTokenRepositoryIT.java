@@ -24,6 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class RefreshTokenRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -31,6 +32,9 @@ class RefreshTokenRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Refresh Token Repository. */
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -42,11 +46,8 @@ class RefreshTokenRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Refresh Token Repository. */
-    @Autowired private RefreshTokenRepository refreshTokenRepository;
-
     @Test
-    void save_persistsRefreshToken() {
+    void savePersistsRefreshToken() {
         RefreshToken token = createToken();
 
         RefreshToken saved = refreshTokenRepository.save(token);
@@ -57,7 +58,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByTokenHash_returnsToken() {
+    void findByTokenHashReturnsToken() {
         String tokenHash = "hash_" + UUID.randomUUID();
 
         RefreshToken token = createToken();
@@ -71,14 +72,14 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByTokenHash_whenNotFound_returnsEmpty() {
+    void findByTokenHashWhenNotFoundReturnsEmpty() {
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("nonexistent");
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void findValidToken_returnsValidToken() {
+    void findValidTokenReturnsValidToken() {
         RefreshToken token = createToken();
         refreshTokenRepository.save(token);
 
@@ -89,7 +90,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findValidToken_whenExpired_returnsEmpty() {
+    void findValidTokenWhenExpiredReturnsEmpty() {
         RefreshToken token = createToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
         refreshTokenRepository.save(token);
@@ -101,7 +102,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByUserIdAndRevokedFalse_returnsActiveTokens() {
+    void findByUserIdAndRevokedFalseReturnsActiveTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -112,7 +113,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByFamilyId_returnsTokens() {
+    void findByFamilyIdReturnsTokens() {
         UUID familyId = UUID.randomUUID();
         createAndSaveTokenWithFamily(familyId);
         createAndSaveTokenWithFamily(familyId);
@@ -123,7 +124,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void countActiveTokensByUser_returnsCount() {
+    void countActiveTokensByUserReturnsCount() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -135,7 +136,7 @@ class RefreshTokenRepositoryIT {
 
     @Test
     @Transactional
-    void revokeAllUserTokens_revokesTokens() {
+    void revokeAllUserTokensRevokesTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -147,7 +148,7 @@ class RefreshTokenRepositoryIT {
 
     @Test
     @Transactional
-    void revokeFamilyTokens_revokesTokens() {
+    void revokeFamilyTokensRevokesTokens() {
         UUID familyId = UUID.randomUUID();
         createAndSaveTokenWithFamily(familyId);
 

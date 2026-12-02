@@ -33,6 +33,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class TransactionHistoryIT {
 
+/** The Container. */
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_txn_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
     /** The Brl. */
     private static final String BRL = "BRL";
 
@@ -48,19 +57,23 @@ class TransactionHistoryIT {
     /** The Port. */
     @LocalServerPort private int port;
 
+/** The jwtService. */
     @Autowired private JwtService jwtService;
 
+/** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
+/** The transactionRepository. */
     @Autowired private TransactionRepository transactionRepository;
 
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:17-alpine")
-                    .withDatabaseName("banking_txn_test")
-                    .withUsername("test")
-                    .withPassword("test")
-                    .withReuse(true);
+    /** The Web Test Client. */
+    private WebTestClient webTestClient;
+
+    /** The Valid Jwt. */
+    private String validJwt;
+
+    /** The Account. */
+    private UUID accountId;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -71,15 +84,6 @@ class TransactionHistoryIT {
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
         registry.add("outbox.processor.enabled", () -> "false");
     }
-
-    /** The Web Test Client. */
-    private WebTestClient webTestClient;
-
-    /** The Valid Jwt. */
-    private String validJwt;
-
-    /** The Account. */
-    private UUID accountId;
 
     @BeforeEach
     void setUp() {

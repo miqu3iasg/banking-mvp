@@ -26,17 +26,22 @@ class PixWebhookIntegrationTest extends AbstractIntegrationTestSupport {
     /** The Web Test Client. */
     @LocalServerPort private int port;
 
+/** The webTestClient. */
     private WebTestClient webTestClient;
 
     /** The Account. */
     @Autowired private AccountRepository accountRepository;
 
+/** The transactionRepository. */
     @Autowired private TransactionRepository transactionRepository;
 
+/** The chargeRepository. */
     @Autowired private PixChargeRepository chargeRepository;
 
+/** The keyRepository. */
     @Autowired private PixKeyRepository keyRepository;
 
+/** The accountId. */
     private UUID accountId;
 
     /** The Pix Charge. */

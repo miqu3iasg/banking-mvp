@@ -44,22 +44,31 @@ class PixWebhookControllerTest {
     /** The Pix Service. */
     @Mock private PixService pixService;
 
+/** The pixMetrics. */
     @Mock private PixMetrics pixMetrics;
 
+/** The objectMapper. */
     @Mock private ObjectMapper objectMapper;
 
+/** The request. */
     @Mock private HttpServletRequest request;
 
+/** The authProperties. */
     @Mock private AuthProperties authProperties;
 
+/** The security. */
     @Mock private AuthProperties.Security security;
 
+/** The webhookIpAllowlist. */
     @Mock private WebhookIpAllowlist webhookIpAllowlist;
 
+/** The webhookClientIpResolver. */
     @Mock private WebhookClientIpResolver webhookClientIpResolver;
 
+/** The controller. */
     @InjectMocks private PixWebhookController controller;
 
+/** The TRUSTED_PROXY_IP. */
     private final String TRUSTED_PROXY_IP = "10.0.0.1";
 
     /** The Untrusted Ip. */
@@ -69,13 +78,13 @@ class PixWebhookControllerTest {
     private final String EFI_WEBHOOK_IP = WebhookMtlsConfig.EFI_WEBHOOK_IP;
 
     @Test
-    void probe_returnsOk() {
+    void probeReturnsOk() {
         ResponseEntity<Void> response = controller.webhookProbe();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
-    void payment_fromUntrustedClient_withSpoofedXForwardedFor_isRejected() {
+    void paymentFromUntrustedClientWithSpoofedXForwardedForIsRejected() {
         // Client connects directly (not through trusted proxy) and spoofs X-Forwarded-For
         when(request.getRemoteAddr()).thenReturn(UNTRUSTED_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
@@ -92,7 +101,7 @@ class PixWebhookControllerTest {
     }
 
     @Test
-    void payment_fromTrustedProxy_withValidXForwardedFor_isAccepted() throws Exception {
+    void paymentFromTrustedProxyWithValidXForwardedForIsAccepted() throws Exception {
         // Client connects through trusted proxy, X-Forwarded-For carries real Efí IP
         when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(EFI_WEBHOOK_IP);
@@ -124,7 +133,7 @@ class PixWebhookControllerTest {
     }
 
     @Test
-    void payment_fromDirectClient_withDirectIp_isAllowedWhenInAllowlist() throws Exception {
+    void paymentFromDirectClientWithDirectIpIsAllowedWhenInAllowlist() throws Exception {
         // Client connects directly (no proxy), remoteAddr is the client IP
         when(request.getRemoteAddr()).thenReturn(EFI_WEBHOOK_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
@@ -152,7 +161,7 @@ class PixWebhookControllerTest {
     }
 
     @Test
-    void payment_withSignatureRequired_butMissingHeader_isRejected() throws Exception {
+    void paymentWithSignatureRequiredButMissingHeaderIsRejected() throws Exception {
         // Signature required but header missing
         when(request.getRemoteAddr()).thenReturn(EFI_WEBHOOK_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);

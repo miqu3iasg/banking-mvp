@@ -59,10 +59,10 @@ public class RedisRateLimiter {
     /** The Rate Limit Script. */
     private final DefaultRedisScript<Long> rateLimitScript;
 
-    public RedisRateLimiter(StringRedisTemplate redisTemplate, AuthProperties authProperties) {
-        this.redisTemplate = redisTemplate;
-        this.authProperties = authProperties;
-        this.failOpen = authProperties.getRedis().isFailOpen();
+    public RedisRateLimiter(StringRedisTemplate redisTemplateValue, AuthProperties authPropertiesValue) {
+        this.redisTemplate = redisTemplateValue;
+        this.authProperties = authPropertiesValue;
+        this.failOpen = authPropertiesValue.getRedis().isFailOpen();
         this.rateLimitScript = new DefaultRedisScript<>(RATE_LIMIT_SCRIPT, Long.class);
     }
 

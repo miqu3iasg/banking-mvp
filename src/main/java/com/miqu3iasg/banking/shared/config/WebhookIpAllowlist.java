@@ -16,17 +16,19 @@ public class WebhookIpAllowlist {
     /** The Allowed Ips. */
     private final List<String> allowedIps;
 
-    /**
-     * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
-     *
-     * @param allowedIps comma-separated list (e.g. {@code "34.193.116.226,10.0.0.0/8"})
-     */
-    public WebhookIpAllowlist(String allowedIps) {
+/**
+ *
+ * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
+ *
+ *
+ * @param allowedIpsValue the allowedIpsValue.
+ */
+    public WebhookIpAllowlist(String allowedIpsValue) {
         this.allowedIps = new ArrayList<>();
-        if (allowedIps == null || allowedIps.isBlank()) {
+        if (allowedIpsValue == null || allowedIpsValue.isBlank()) {
             return;
         }
-        StringTokenizer tokenizer = new StringTokenizer(allowedIps, ",");
+        StringTokenizer tokenizer = new StringTokenizer(allowedIpsValue, ",");
         while (tokenizer.hasMoreTokens()) {
             String token = tokenizer.nextToken().trim();
             if (!token.isEmpty()) {

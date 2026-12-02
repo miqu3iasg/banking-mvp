@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class PixExpirationScheduler {
 
+    /** The Page Size. */
+    private static final int PAGE_SIZE = 1000;
+
     /** The Charge Repository. */
     private final PixChargeRepository chargeRepository;
 
@@ -36,9 +39,6 @@ public class PixExpirationScheduler {
 
     /** The Pix Metrics. */
     private final PixMetrics pixMetrics;
-
-    /** The Page Size. */
-    private static final int PAGE_SIZE = 1000;
 
     @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
     @SchedulerLock(

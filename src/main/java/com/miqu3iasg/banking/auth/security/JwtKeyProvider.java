@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 public class JwtKeyProvider {
 
     /** The Log. */
-    private static final Logger log = LoggerFactory.getLogger(JwtKeyProvider.class);
+    private static final Logger LOG = LoggerFactory.getLogger(JwtKeyProvider.class);
 
     /** The Key Algorithm. */
     private static final String KEY_ALGORITHM = "RSA";
@@ -45,12 +45,16 @@ public class JwtKeyProvider {
     /** The Key Rotation Timestamp. */
     @Getter private PrivateKey privateKey;
 
+/** The publicKey. */
     @Getter private PublicKey publicKey;
 
+/** The currentKeyPair. */
     @Getter private KeyPair currentKeyPair;
 
+/** The previousKeyPair. */
     @Getter private KeyPair previousKeyPair;
 
+/** The keyRotationTimestamp. */
     private long keyRotationTimestamp;
 
     @PostConstruct
@@ -66,9 +70,9 @@ public class JwtKeyProvider {
                 }
                 generateKeys();
             }
-            log.info("JWT key provider initialized successfully");
+            LOG.info("JWT key provider initialized successfully");
         } catch (Exception e) {
-            log.error("Failed to initialize JWT key provider", e);
+            LOG.error("Failed to initialize JWT key provider", e);
             throw new IllegalStateException("Failed to initialize JWT key provider", e);
         }
     }
@@ -109,10 +113,10 @@ public class JwtKeyProvider {
         if (Files.exists(pubKeyPath) && Files.exists(privKeyPath)) {
             try {
                 loadKeysFromFiles(pubKeyPath.toString(), privKeyPath.toString());
-                log.info("Loaded persisted RSA key pair from data/keys");
+                LOG.info("Loaded persisted RSA key pair from data/keys");
                 return;
             } catch (InvalidKeySpecException e) {
-                log.warn(
+                LOG.warn(
                         "Persisted key files are corrupted, generating new keys: {}",
                         e.getMessage());
             }
@@ -133,7 +137,7 @@ public class JwtKeyProvider {
                 privKeyPath,
                 Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
 
-        log.warn(
+        LOG.warn(
                 "Generated new RSA key pair and persisted to data/keys. "
                         + "For production, use Vault or KMS via auth.jwt.public-key-path / auth.jwt.private-key-path.");
     }
@@ -146,7 +150,7 @@ public class JwtKeyProvider {
                     Files.setPosixFilePermissions(
                             pubKeyPath, Set.of(PosixFilePermission.OWNER_READ));
                 } catch (IOException e) {
-                    log.warn("Failed to set permissions on public key file: {}", pubKeyPath, e);
+                    LOG.warn("Failed to set permissions on public key file: {}", pubKeyPath, e);
                 }
             }
         }
@@ -160,7 +164,7 @@ public class JwtKeyProvider {
                                     PosixFilePermission.OWNER_READ,
                                     PosixFilePermission.OWNER_WRITE));
                 } catch (IOException e) {
-                    log.warn("Failed to set permissions on private key file: {}", privKeyPath, e);
+                    LOG.warn("Failed to set permissions on private key file: {}", privKeyPath, e);
                 }
             }
         }
@@ -176,7 +180,7 @@ public class JwtKeyProvider {
 
             publicKey = currentKeyPair.getPublic();
             keyRotationTimestamp = System.currentTimeMillis();
-            log.info("JWT keys rotated. Previous key will remain valid for overlap window.");
+            LOG.info("JWT keys rotated. Previous key will remain valid for overlap window.");
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("Failed to rotate keys", e);
         }

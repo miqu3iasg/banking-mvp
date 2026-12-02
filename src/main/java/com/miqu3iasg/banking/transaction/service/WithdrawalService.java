@@ -29,7 +29,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class WithdrawalService {
 
-    /** The Operation Type. */
+/**
+ * The Operation Type.
+ * @return the result.
+ */
     private static final String OPERATION_TYPE = OperationType.WITHDRAWAL.name();
 
     /** The Account Repository. */
@@ -53,32 +56,34 @@ public class WithdrawalService {
     /** The Transaction Template. */
     private final TransactionTemplate transactionTemplate;
 
-    /**
-     * Constructs a WithdrawalService.
-     *
-     * @param accountRepository the account repository
-     * @param transactionRepository the transaction repository
-     * @param metrics the transaction metrics
-     * @param transactionEventPublisher the transaction event publisher
-     * @param idempotentOperationExecutor the idempotent operation executor
-     * @param retryTemplate the retry template for lock contention
-     * @param transactionTemplate the transaction template for atomicity
-     */
+/**
+ *
+ * Constructs a WithdrawalService.
+ *
+ *
+ * @param accountRepositoryValue the accountRepositoryValue.
+ * @param transactionRepositoryValue the transactionRepositoryValue.
+ * @param metricsValue the metricsValue.
+ * @param transactionEventPublisherValue the transactionEventPublisherValue.
+ * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+ * @param retryTemplateValue the retryTemplateValue.
+ * @param transactionTemplateValue the transactionTemplateValue.
+ */
     public WithdrawalService(
-            AccountRepository accountRepository,
-            TransactionRepository transactionRepository,
-            TransactionMetrics metrics,
-            TransactionEventPublisher transactionEventPublisher,
-            IdempotentOperationExecutor idempotentOperationExecutor,
-            @Qualifier("withdrawalLockRetryTemplate") RetryTemplate retryTemplate,
-            TransactionTemplate transactionTemplate) {
-        this.accountRepository = accountRepository;
-        this.transactionRepository = transactionRepository;
-        this.metrics = metrics;
-        this.transactionEventPublisher = transactionEventPublisher;
-        this.idempotentOperationExecutor = idempotentOperationExecutor;
-        this.retryTemplate = retryTemplate;
-        this.transactionTemplate = transactionTemplate;
+            AccountRepository accountRepositoryValue,
+            TransactionRepository transactionRepositoryValue,
+            TransactionMetrics metricsValue,
+            TransactionEventPublisher transactionEventPublisherValue,
+            IdempotentOperationExecutor idempotentOperationExecutorValue,
+            @Qualifier("withdrawalLockRetryTemplate") RetryTemplate retryTemplateValue,
+            TransactionTemplate transactionTemplateValue) {
+        this.accountRepository = accountRepositoryValue;
+        this.transactionRepository = transactionRepositoryValue;
+        this.metrics = metricsValue;
+        this.transactionEventPublisher = transactionEventPublisherValue;
+        this.idempotentOperationExecutor = idempotentOperationExecutorValue;
+        this.retryTemplate = retryTemplateValue;
+        this.transactionTemplate = transactionTemplateValue;
     }
 
     /**

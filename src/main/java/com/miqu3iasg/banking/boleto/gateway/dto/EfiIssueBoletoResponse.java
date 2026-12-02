@@ -5,24 +5,23 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Response body from {@code POST /v1/charge/one-step} (Efí Bank Cobranças API).
- *
  * <p>The outer wrapper has {@code code} and {@code data}. We deserialize directly into the {@code
  * data} object after extracting it.
- *
  * <p>Example successful response:
- *
  * <pre>{@code
  * {
- *   "code": 200,
- *   "data": {
- *     "charge_id": 12345,
- *     "barcode": "00000.00000 00000.000000 ...",
- *     "billet_link": "https://...",
- *     "pdf": { "charge": "https://..." },
- *     "status": "waiting"
- *   }
+ * "code": 200,
+ * "data": {
+ * "charge_id": 12345,
+ * "barcode": "00000.00000 00000.000000 ...",
+ * "billet_link": "https://...",
+ * "pdf": { "charge": "https://..." },
+ * "status": "waiting"
+ * }
  * }
  * }</pre>
+ * @param code the code.
+ * @param data the data.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EfiIssueBoletoResponse(int code, Data data) {

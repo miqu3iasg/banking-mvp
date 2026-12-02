@@ -49,14 +49,17 @@ class EfiWebClientConfigTest {
     /** The Pix Props. */
     @Mock private EfiPixProperties pixProps;
 
+/** The webClientBuilderProvider. */
     @Mock private ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
+/** The webClientBuilder. */
     @Mock private WebClient.Builder webClientBuilder;
 
+/** The webClient. */
     @Mock private WebClient webClient;
 
     @Test
-    void buildMtlsHttpClient_withTrustStorePath_setsTrustManager() throws Exception {
+    void buildMtlsHttpClientWithTrustStorePathSetsTrustManager() throws Exception {
         // Given: A truststore path that points to an existing PKCS#12 file
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
         System.setProperty(TRUSTSTORE_PASSWORD_PROPERTY, TEST_CERT_PASSWORD);
@@ -89,7 +92,7 @@ class EfiWebClientConfigTest {
     }
 
     @Test
-    void buildMtlsHttpClient_withNonExistentTrustStore_throwsIOException() throws Exception {
+    void buildMtlsHttpClientWithNonExistentTrustStoreThrowsIOException() throws Exception {
         // Given: A non-existent truststore path
         Path tempDir = Files.createTempDirectory("efi-truststore-test");
 
@@ -127,7 +130,7 @@ class EfiWebClientConfigTest {
     }
 
     @Test
-    void buildMtlsHttpClient_withoutTrustStorePath_throwsIllegalStateException() throws Exception {
+    void buildMtlsHttpClientWithoutTrustStorePathThrowsIllegalStateException() throws Exception {
         // Given: No EFI_TRUSTSTORE_PATH set (server-cert validation is mandatory)
         System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
@@ -148,7 +151,7 @@ class EfiWebClientConfigTest {
     }
 
     @Test
-    void buildMtlsHttpClient_withoutTrustStorePassword_throwsIllegalStateException()
+    void buildMtlsHttpClientWithoutTrustStorePasswordThrowsIllegalStateException()
             throws Exception {
         // Given: Truststore path set but no password
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");

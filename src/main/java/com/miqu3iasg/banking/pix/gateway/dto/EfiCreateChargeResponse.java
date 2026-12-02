@@ -3,7 +3,16 @@ package com.miqu3iasg.banking.pix.gateway.dto;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** Record EfiCreateChargeResponse. */
+/**
+ * Record EfiCreateChargeResponse.
+ * @param txid the txid.
+ * @param revision the revision.
+ * @param status the status.
+ * @param loc the loc.
+ * @param location the location.
+ * @param copyPaste the copyPaste.
+ * @param schedule the schedule.
+ */
 public record EfiCreateChargeResponse(
         String txid,
         @JsonProperty("revisao") int revision,

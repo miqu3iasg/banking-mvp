@@ -4,7 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
-/** Record EfiWebhookPayload. */
+/**
+ * Record EfiWebhookPayload.
+ * @param payments the payments.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EfiWebhookPayload(@JsonProperty("pix") List<PixEvent> payments) {
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -28,7 +31,11 @@ public record EfiWebhookPayload(@JsonProperty("pix") List<PixEvent> payments) {
             @JsonProperty("infoPagador") String payerInfo,
             @JsonProperty("gnExtras") BankExtras extras) {}
 
-    /** Efí Bank proprietary extensions, present on some callbacks depending on account settings. */
+/**
+ * Efí Bank proprietary extensions, present on some callbacks depending on account settings.
+ * @param payer the payer.
+ * @param fee the fee.
+ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BankExtras(
             @JsonProperty("pagador") PayerDetails payer, @JsonProperty("tarifa") String fee) {

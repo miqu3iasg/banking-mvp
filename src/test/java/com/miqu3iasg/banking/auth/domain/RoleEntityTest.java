@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class RoleEntityTest {
 
     @Test
-    void builder_createsValidRole() {
+    void builderCreatesValidRole() {
         UUID id = UUID.randomUUID();
 
         String name = "ROLE_USER";
@@ -32,7 +32,7 @@ class RoleEntityTest {
     }
 
     @Test
-    void permissionsSet_containsAllPermissions() {
+    void permissionsSetContainsAllPermissions() {
         var permissions = EnumSet.of(Permission.ACCOUNT_READ, Permission.USER_READ);
 
         RoleEntity role = RoleEntity.builder().permissions(permissions).build();
@@ -43,7 +43,7 @@ class RoleEntityTest {
     }
 
     @Test
-    void mfaRequired_returnsCorrectValue() {
+    void mfaRequiredReturnsCorrectValue() {
         RoleEntity roleWithMfa = RoleEntity.builder().mfaRequired(true).build();
 
         RoleEntity roleWithoutMfa = RoleEntity.builder().mfaRequired(false).build();

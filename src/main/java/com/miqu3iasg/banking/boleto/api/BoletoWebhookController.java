@@ -55,12 +55,15 @@ public class BoletoWebhookController {
     /** The Webhook Client Ip Resolver. */
     private final WebhookClientIpResolver webhookClientIpResolver;
 
-    /**
-     * Registration probe endpoint.
-     *
-     * <p>Efí sends a test request to the root URL before appending the event path. Must respond 200
-     * OK for registration to succeed.
-     */
+/**
+ *
+ * Registration probe endpoint.
+ *
+ * <p>Efí sends a test request to the root URL before appending the event path. Must respond 200
+ * OK for registration to succeed.
+ *
+ * @return the result.
+ */
     @Operation(
             summary = "Webhook probe",
             description = "Used by Efí Bank to verify the webhook URL during registration")

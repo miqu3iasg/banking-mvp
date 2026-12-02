@@ -56,12 +56,12 @@ public class PasswordService implements PasswordEncoder {
     private final Set<String> commonPasswords;
 
     public PasswordService(
-            AuthProperties authProperties,
-            MeterRegistry meterRegistry,
-            @Qualifier("hibpWebClient") WebClient hibpWebClient) {
-        this.authProperties = authProperties;
-        this.meterRegistry = meterRegistry;
-        this.hibpWebClient = hibpWebClient;
+            AuthProperties authPropertiesValue,
+            MeterRegistry meterRegistryValue,
+            @Qualifier("hibpWebClient") WebClient hibpWebClientValue) {
+        this.authProperties = authPropertiesValue;
+        this.meterRegistry = meterRegistryValue;
+        this.hibpWebClient = hibpWebClientValue;
         this.secureRandom = new SecureRandom();
         this.commonPasswords = loadCommonPasswords();
     }

@@ -48,13 +48,15 @@ public class ErrorMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-    /**
-     * Constructs an ErrorMetrics with the given meter registry.
-     *
-     * @param registry the Micrometer meter registry, never {@code null}
-     */
-    public ErrorMetrics(MeterRegistry registry) {
-        this.registry = registry;
+/**
+ *
+ * Constructs an ErrorMetrics with the given meter registry.
+ *
+ *
+ * @param registryValue the registryValue.
+ */
+    public ErrorMetrics(MeterRegistry registryValue) {
+        this.registry = registryValue;
     }
 
     /**

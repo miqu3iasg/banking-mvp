@@ -20,8 +20,8 @@ public class AuthConfig implements AsyncConfigurer {
     /** The Web Client Builder Provider. */
     private final ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
-    public AuthConfig(ObjectProvider<WebClient.Builder> webClientBuilderProvider) {
-        this.webClientBuilderProvider = webClientBuilderProvider;
+    public AuthConfig(ObjectProvider<WebClient.Builder> webClientBuilderProviderValue) {
+        this.webClientBuilderProvider = webClientBuilderProviderValue;
     }
 
     @Bean("hibpWebClient")

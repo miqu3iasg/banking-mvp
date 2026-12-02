@@ -16,12 +16,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    /** The Log. */
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(JwtService.class);
+
     /** The Key Provider. */
     private final JwtKeyProvider keyProvider;
 
     /** The Auth Properties. */
     private final AuthProperties authProperties;
 
+/** The TokenBlacklistService. */
     private final com.miqu3iasg.banking.auth.config.RedisConfig.TokenBlacklistService
             tokenBlacklistService;
 
@@ -31,17 +35,14 @@ public class JwtService {
     /** The Previous Parser. */
     private volatile JwtParser previousParser;
 
-    /** The Log. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(JwtService.class);
-
     public JwtService(
-            JwtKeyProvider keyProvider,
-            AuthProperties authProperties,
+            JwtKeyProvider keyProviderValue,
+            AuthProperties authPropertiesValue,
             com.miqu3iasg.banking.auth.config.RedisConfig.TokenBlacklistService
-                    tokenBlacklistService) {
-        this.keyProvider = keyProvider;
-        this.authProperties = authProperties;
-        this.tokenBlacklistService = tokenBlacklistService;
+                    tokenBlacklistServiceValue) {
+        this.keyProvider = keyProviderValue;
+        this.authProperties = authPropertiesValue;
+        this.tokenBlacklistService = tokenBlacklistServiceValue;
     }
 
     @PostConstruct
@@ -119,13 +120,13 @@ public class JwtService {
         try {
             return parser.parseSignedClaims(token).getPayload();
         } catch (ExpiredJwtException e) {
-            log.debug("JWT token expired: {}", e.getMessage());
+            LOG.debug("JWT token expired: {}", e.getMessage());
             throw new TokenException(AuthFaultCode.TOKEN_REVOKED, e);
         } catch (SecurityException
                 | MalformedJwtException
                 | UnsupportedJwtException
                 | IllegalArgumentException e) {
-            log.warn("Invalid JWT token: {}", e.getMessage());
+            LOG.warn("Invalid JWT token: {}", e.getMessage());
             return null;
         }
     }
@@ -137,7 +138,7 @@ public class JwtService {
             String jti = claims.getId();
 
             if (tokenBlacklistService.isBlacklisted(jti)) {
-                log.debug("Token is blacklisted: {}", jti);
+                LOG.debug("Token is blacklisted: {}", jti);
                 return false;
             }
 
@@ -155,10 +156,10 @@ public class JwtService {
             if (jti != null) {
                 tokenBlacklistService.blacklistToken(
                         jti, java.time.Duration.ofSeconds(remainingTtlSeconds));
-                log.debug("Token blacklisted: {}", jti);
+                LOG.debug("Token blacklisted: {}", jti);
             }
         } catch (Exception e) {
-            log.warn("Failed to blacklist token", e);
+            LOG.warn("Failed to blacklist token", e);
         }
     }
 
@@ -210,7 +211,7 @@ public class JwtService {
     public void rotateParser() {
         currentParser = buildParser(keyProvider.getPublicKey());
         rebuildPreviousParser();
-        log.info("JWT parser rebuilt with new public key after key rotation");
+        LOG.info("JWT parser rebuilt with new public key after key rotation");
     }
 
     public long getRemainingTtlSeconds(String token) {

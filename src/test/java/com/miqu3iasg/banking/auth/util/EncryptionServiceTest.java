@@ -19,7 +19,7 @@ class EncryptionServiceTest {
             Base64.getEncoder().encodeToString(new byte[16]); // 16 bytes
 
     @Test
-    void encryptDecryptRoundTrip_success() {
+    void encryptDecryptRoundTripSuccess() {
         EncryptionService service = new EncryptionService(VALID_KEY_BASE64);
 
         String plaintext = "Sensitive data 123!";
@@ -32,7 +32,7 @@ class EncryptionServiceTest {
     }
 
     @Test
-    void encryptProducesDifferentCiphertexts_forSamePlaintext() {
+    void encryptProducesDifferentCiphertextsForSamePlaintext() {
         EncryptionService service = new EncryptionService(VALID_KEY_BASE64);
 
         String plaintext = "repeatable";

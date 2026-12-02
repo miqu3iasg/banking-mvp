@@ -23,6 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class AuditLogServiceIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -30,6 +31,12 @@ class AuditLogServiceIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Audit Log Service. */
+    @Autowired private AuditLogService auditLogService;
+
+/** The auditLogRepository. */
+    @Autowired private AuditLogRepository auditLogRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -41,13 +48,8 @@ class AuditLogServiceIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Audit Log Service. */
-    @Autowired private AuditLogService auditLogService;
-
-    @Autowired private AuditLogRepository auditLogRepository;
-
     @Test
-    void logLoginAttempt_whenSuccess_thenLogsAudit() {
+    void logLoginAttemptWhenSuccessThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         String emailHash = "email_hash";
@@ -70,7 +72,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logLoginAttempt_whenFailure_thenLogsAudit() {
+    void logLoginAttemptWhenFailureThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         String emailHash = "email_hash";
@@ -98,7 +100,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logRegistration_whenValid_thenLogsAudit() {
+    void logRegistrationWhenValidThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         String email = "test@example.com";
@@ -119,7 +121,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logTokenRefresh_whenSuccess_thenLogsAudit() {
+    void logTokenRefreshWhenSuccessThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         auditLogService.logTokenRefresh(userId, "SUCCESS", null);
@@ -136,7 +138,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logTokenRefresh_whenFailure_thenLogsAudit() {
+    void logTokenRefreshWhenFailureThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         auditLogService.logTokenRefresh(userId, "FAILURE", "TOKEN_EXPIRED");
@@ -154,7 +156,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logPasswordChange_whenValid_thenLogsAudit() {
+    void logPasswordChangeWhenValidThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         auditLogService.logPasswordChange(userId, "ip_hash", "SUCCESS");
@@ -171,7 +173,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logMfaAttempt_whenValid_thenLogsAudit() {
+    void logMfaAttemptWhenValidThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         String ipHash = "ip_hash";
@@ -190,7 +192,7 @@ class AuditLogServiceIT {
     }
 
     @Test
-    void logAdminAction_whenValid_thenLogsAudit() {
+    void logAdminActionWhenValidThenLogsAudit() {
         UUID userId = UUID.randomUUID();
 
         String adminId = "admin_" + UUID.randomUUID();

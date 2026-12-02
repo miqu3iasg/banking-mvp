@@ -50,7 +50,7 @@ class PixExpirationSchedulerTest {
     }
 
     @Test
-    void expireCharges_whenExpiredPendingChargesExist_delegatesToExpirer() {
+    void expireChargesWhenExpiredPendingChargesExistDelegatesToExpirer() {
         PixCharge expiredCharge = createExpiredCharge(UUID.randomUUID());
         Page<PixCharge> page = new PageImpl<>(List.of(expiredCharge));
         when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
@@ -63,7 +63,7 @@ class PixExpirationSchedulerTest {
     }
 
     @Test
-    void expireCharges_whenChargesExpired_recordsMetricsForSuccessfulExpirations() {
+    void expireChargesWhenChargesExpiredRecordsMetricsForSuccessfulExpirations() {
         PixCharge expiredCharge = createExpiredCharge(UUID.randomUUID());
         Page<PixCharge> page = new PageImpl<>(List.of(expiredCharge));
         when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
@@ -76,7 +76,7 @@ class PixExpirationSchedulerTest {
     }
 
     @Test
-    void expireCharges_whenExpirerFails_continuesProcessingAndCountsOnlySuccesses() {
+    void expireChargesWhenExpirerFailsContinuesProcessingAndCountsOnlySuccesses() {
         PixCharge failingCharge = createExpiredCharge(UUID.randomUUID());
 
         PixCharge validCharge = createExpiredCharge(UUID.randomUUID());
@@ -96,7 +96,7 @@ class PixExpirationSchedulerTest {
     }
 
     @Test
-    void expireCharges_whenMoreResultsExist_requestsNextPage() {
+    void expireChargesWhenMoreResultsExistRequestsNextPage() {
         PixCharge charge1 = createExpiredCharge(UUID.randomUUID());
 
         PixCharge charge2 = createExpiredCharge(UUID.randomUUID());
@@ -116,7 +116,7 @@ class PixExpirationSchedulerTest {
     }
 
     @Test
-    void expireCharges_whenNoExpiredCharges_recordsZeroMetrics() {
+    void expireChargesWhenNoExpiredChargesRecordsZeroMetrics() {
         when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 

@@ -33,33 +33,39 @@ public class OutboxProcessor {
     /** The Batch Size. */
     private static final int BATCH_SIZE = 50;
 
-    /** The Base Backoff. */
+/**
+ * The Base Backoff.
+ * @return the result.
+ */
     private static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
 
     /** The Outbox Repository. */
     private final OutboxRepository outboxRepository;
 
+/** The dispatchers. */
     private final Map<String, OutboxEventDispatcher> dispatchers;
 
-    /**
-     * Constructs an OutboxProcessor and builds the dispatcher lookup map.
-     *
-     * @param outboxRepository the outbox event repository, never {@code null}
-     * @param dispatchers the list of dispatchers, keyed by event type
-     */
+/**
+ *
+ * Constructs an OutboxProcessor and builds the dispatcher lookup map.
+ *
+ *
+ * @param outboxRepositoryValue the outboxRepositoryValue.
+ * @param dispatchersValue the dispatchersValue.
+ */
     public OutboxProcessor(
-            OutboxRepository outboxRepository, List<OutboxEventDispatcher> dispatchers) {
-        this.outboxRepository = outboxRepository;
+            OutboxRepository outboxRepositoryValue, List<OutboxEventDispatcher> dispatchersValue) {
+        this.outboxRepository = outboxRepositoryValue;
 
         this.dispatchers =
-                dispatchers.stream()
+                dispatchersValue.stream()
                         .collect(
                                 Collectors.toMap(
                                         OutboxEventDispatcher::eventType, Function.identity()));
 
         log.info(
                 "OutboxProcessor initialized with {} dispatcher(s): {}",
-                dispatchers.size(),
+                dispatchersValue.size(),
                 this.dispatchers.keySet());
     }
 

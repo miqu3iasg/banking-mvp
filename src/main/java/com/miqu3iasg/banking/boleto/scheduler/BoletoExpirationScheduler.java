@@ -26,14 +26,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class BoletoExpirationScheduler {
 
+    /** The Page Size. */
+    private static final int PAGE_SIZE = 1000;
+
     /** The Boleto Repository. */
     private final BoletoRepository boletoRepository;
 
     /** The Metrics. */
     private final BoletoMetrics metrics;
-
-    /** The Page Size. */
-    private static final int PAGE_SIZE = 1000;
 
     /** Scheduled entry point for the boleto expiration job. */
     @Transactional

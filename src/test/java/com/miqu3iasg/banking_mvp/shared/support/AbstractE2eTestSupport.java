@@ -57,7 +57,7 @@ public abstract class AbstractE2eTestSupport {
     /** The Cnpj Valid. */
     protected static final String CNPJ_VALID = "11222333000181";
 
-    /** Formatted; only for normalisation tests */
+    /** Formatted; only for normalisation tests. */
     protected static final String CPF_2_FORMATTED = "111.444.777-35";
 
     /** The Cpf 3 Formatted. */
@@ -106,37 +106,61 @@ public abstract class AbstractE2eTestSupport {
                     "Ouro Preto",
                     "MG");
 
+/** The Container. */
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_e2e_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
     /** The Efi Pix Web Client. */
     @Autowired protected AccountService accountService;
 
+/** The accountRepository. */
     @Autowired protected AccountRepository accountRepository;
 
+/** The keyRepository. */
     @Autowired protected PixKeyRepository keyRepository;
 
+/** The chargeRepository. */
     @Autowired protected PixChargeRepository chargeRepository;
 
+/** The expirationScheduler. */
     @Autowired protected PixExpirationScheduler expirationScheduler;
 
+/** The txTemplate. */
     @Autowired protected TransactionTemplate txTemplate;
 
+/** The cacheManager. */
     @Autowired protected CacheManager cacheManager;
 
+/** The pixProperties. */
     @Autowired protected EfiPixProperties pixProperties;
 
+/** The boletoProperties. */
     @Autowired protected EfiBoletoProperties boletoProperties;
 
+/** The efiPixGateway. */
     @Autowired protected EfiPixGateway efiPixGateway;
 
+/** The efiBoletoGateway. */
     @Autowired protected EfiBoletoGateway efiBoletoGateway;
 
+/** The efiPixAuthGateway. */
     @Autowired protected EfiPixAuthGateway efiPixAuthGateway;
 
+/** The efiBoletoAuthGateway. */
     @Autowired protected EfiBoletoAuthGateway efiBoletoAuthGateway;
 
+/** The objectMapper. */
     @Autowired protected ObjectMapper objectMapper;
 
+/** The evpGateway. */
     @Autowired protected EfiEvpGateway evpGateway;
 
+/** The Autowired. */
     @Autowired
     @Qualifier("efiPixWebClient")
     protected WebClient efiPixWebClient;
@@ -145,14 +169,6 @@ public abstract class AbstractE2eTestSupport {
     @Autowired
     @Qualifier("efiBoletoWebClient")
     protected WebClient efiBoletoWebClient;
-
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:17-alpine")
-                    .withDatabaseName("banking_e2e_test")
-                    .withUsername("test")
-                    .withPassword("test")
-                    .withReuse(true);
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {

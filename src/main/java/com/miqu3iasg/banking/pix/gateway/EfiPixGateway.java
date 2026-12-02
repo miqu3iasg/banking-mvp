@@ -63,29 +63,31 @@ public class EfiPixGateway implements PixGateway {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-    /**
-     * Constructs an EfiPixGateway.
-     *
-     * @param webClient the Efí Pix WebClient, never {@code null}
-     * @param authGateway the Efí Pix auth gateway, never {@code null}
-     * @param metrics the PIX metrics, never {@code null}
-     * @param cacheManager the cache manager for OAuth token eviction
-     * @param props the retry properties, never {@code null}
-     * @param retryTemplate the retry template for transient failures
-     */
+/**
+ *
+ * Constructs an EfiPixGateway.
+ *
+ *
+ * @param webClientValue the webClientValue.
+ * @param authGatewayValue the authGatewayValue.
+ * @param metricsValue the metricsValue.
+ * @param cacheManagerValue the cacheManagerValue.
+ * @param propsValue the propsValue.
+ * @param retryTemplateValue the retryTemplateValue.
+ */
     public EfiPixGateway(
-            @Qualifier("efiPixWebClient") WebClient webClient,
-            EfiPixAuthGateway authGateway,
-            PixMetrics metrics,
-            CacheManager cacheManager,
-            RetryProperties props,
-            @Qualifier("efiPixRetryTemplate") RetryTemplate retryTemplate) {
-        this.webClient = webClient;
-        this.authGateway = authGateway;
-        this.metrics = metrics;
-        this.cacheManager = cacheManager;
-        this.props = props;
-        this.retryTemplate = retryTemplate;
+            @Qualifier("efiPixWebClient") WebClient webClientValue,
+            EfiPixAuthGateway authGatewayValue,
+            PixMetrics metricsValue,
+            CacheManager cacheManagerValue,
+            RetryProperties propsValue,
+            @Qualifier("efiPixRetryTemplate") RetryTemplate retryTemplateValue) {
+        this.webClient = webClientValue;
+        this.authGateway = authGatewayValue;
+        this.metrics = metricsValue;
+        this.cacheManager = cacheManagerValue;
+        this.props = propsValue;
+        this.retryTemplate = retryTemplateValue;
         this.retryTemplate.registerListener(efiRetryListener());
     }
 

@@ -45,7 +45,7 @@ class JwtKeyProviderTest {
     }
 
     @Test
-    void generateKeys_createsPrivateKeyWithOwnerOnlyPermissions() throws Exception {
+    void generateKeysCreatesPrivateKeyWithOwnerOnlyPermissions() throws Exception {
         JwtKeyProvider provider = new JwtKeyProvider();
 
         java.lang.reflect.Field publicKeyPathField =
@@ -74,7 +74,7 @@ class JwtKeyProviderTest {
     }
 
     @Test
-    void init_correctsExistingPrivateKeyPermissionsToOwnerOnly() throws Exception {
+    void initCorrectsExistingPrivateKeyPermissionsToOwnerOnly() throws Exception {
         JwtKeyProvider provider = new JwtKeyProvider();
 
         // Generate a real RSA key pair

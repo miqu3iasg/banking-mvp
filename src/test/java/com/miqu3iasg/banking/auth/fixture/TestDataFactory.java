@@ -21,21 +21,25 @@ public class TestDataFactory {
 
     // ---- Builders -------------------------------------------------------
     public static class UserBuilder {
+/** The id. */
         private UUID id = UUID.randomUUID();
 
+/** The email. */
         private String email = "user@example.com";
 
+/** The passwordHash. */
         private String passwordHash = "hash"; // assume already hashed
 
+/** The status. */
         private AccountStatus status = AccountStatus.ACTIVE;
 
-        public UserBuilder id(UUID id) {
-            this.id = id;
+        public UserBuilder idValue(UUID idValue) {
+            this.id = idValue;
             return this;
         }
 
-        public UserBuilder email(String email) {
-            this.email = email;
+        public UserBuilder emailValue(String emailValue) {
+            this.email = emailValue;
             return this;
         }
 
@@ -44,8 +48,8 @@ public class TestDataFactory {
             return this;
         }
 
-        public UserBuilder status(AccountStatus status) {
-            this.status = status;
+        public UserBuilder statusValue(AccountStatus statusValue) {
+            this.status = statusValue;
             return this;
         }
 
@@ -60,31 +64,35 @@ public class TestDataFactory {
     }
 
     public static class RefreshTokenBuilder {
+/** The id. */
         private UUID id = UUID.randomUUID();
 
+/** The userId. */
         private UUID userId = UUID.randomUUID();
 
+/** The tokenHash. */
         private String tokenHash = java.util.UUID.randomUUID().toString();
 
+/** The expiresAt. */
         private Instant expiresAt = Instant.now().plusSeconds(3600);
 
-        public RefreshTokenBuilder id(UUID id) {
-            this.id = id;
+        public RefreshTokenBuilder idValue(UUID idValue) {
+            this.id = idValue;
             return this;
         }
 
-        public RefreshTokenBuilder userId(UUID userId) {
-            this.userId = userId;
+        public RefreshTokenBuilder userIdValue(UUID userIdValue) {
+            this.userId = userIdValue;
             return this;
         }
 
-        public RefreshTokenBuilder tokenHash(String tokenHash) {
-            this.tokenHash = tokenHash;
+        public RefreshTokenBuilder tokenHashValue(String tokenHashValue) {
+            this.tokenHash = tokenHashValue;
             return this;
         }
 
-        public RefreshTokenBuilder expiresAt(Instant expiresAt) {
-            this.expiresAt = expiresAt;
+        public RefreshTokenBuilder expiresAtValue(Instant expiresAtValue) {
+            this.expiresAt = expiresAtValue;
             return this;
         }
 
@@ -99,31 +107,35 @@ public class TestDataFactory {
     }
 
     public static class MfaBackupCodeBuilder {
+/** The id. */
         private UUID id = UUID.randomUUID();
 
+/** The userId. */
         private UUID userId = UUID.randomUUID();
 
+/** The codeHash. */
         private String codeHash = java.util.UUID.randomUUID().toString();
 
+/** The used. */
         private boolean used = false;
 
-        public MfaBackupCodeBuilder id(UUID id) {
-            this.id = id;
+        public MfaBackupCodeBuilder idValue(UUID idValue) {
+            this.id = idValue;
             return this;
         }
 
-        public MfaBackupCodeBuilder userId(UUID userId) {
-            this.userId = userId;
+        public MfaBackupCodeBuilder userIdValue(UUID userIdValue) {
+            this.userId = userIdValue;
             return this;
         }
 
-        public MfaBackupCodeBuilder codeHash(String codeHash) {
-            this.codeHash = codeHash;
+        public MfaBackupCodeBuilder codeHashValue(String codeHashValue) {
+            this.codeHash = codeHashValue;
             return this;
         }
 
-        public MfaBackupCodeBuilder used(boolean used) {
-            this.used = used;
+        public MfaBackupCodeBuilder usedValue(boolean usedValue) {
+            this.used = usedValue;
             return this;
         }
 

@@ -71,25 +71,30 @@ public class IdempotencyMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-    /**
-     * Constructs IdempotencyMetrics with the given meter registry.
-     *
-     * @param registry the Micrometer meter registry, never {@code null}
-     */
-    public IdempotencyMetrics(MeterRegistry registry) {
-        this.registry = registry;
+/**
+ *
+ * Constructs IdempotencyMetrics with the given meter registry.
+ *
+ *
+ * @param registryValue the registryValue.
+ */
+    public IdempotencyMetrics(MeterRegistry registryValue) {
+        this.registry = registryValue;
     }
 
-    /**
-     * Wraps a lookup operation, records its duration, and increments hit/miss counters based on
-     * whether a cached value was found.
-     *
-     * @param operationType the operation type tag
-     * @param hit whether a cached response was found
-     * @param operation the lookup operation to time
-     * @param <T> the result type
-     * @return the result of the operation
-     */
+/**
+ * /**
+ * /**
+ * Wraps a lookup operation, records its duration, and increments hit/miss counters based on
+ * whether a cached value was found.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param operationType the operation type tag..
+ * @param hit whether a cached response was found..
+ * @param operation the lookup operation to time..
+ * @return the timed result.
+ */
     public <T> T timeLookup(String operationType, boolean hit, Supplier<T> operation) {
         Timer timer =
                 Timer.builder(LOOKUP_DURATION)

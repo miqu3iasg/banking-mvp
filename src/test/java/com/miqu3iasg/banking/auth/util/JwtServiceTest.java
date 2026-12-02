@@ -27,12 +27,16 @@ class JwtServiceTest {
     /** The Key Provider. */
     @Mock private JwtKeyProvider keyProvider;
 
+/** The authProperties. */
     @Mock private AuthProperties authProperties;
 
+/** The tokenBlacklistService. */
     @Mock private TokenBlacklistService tokenBlacklistService;
 
+/** The jwtService. */
     @InjectMocks private JwtService jwtService;
 
+/** The userId. */
     private final UUID userId = UUID.randomUUID();
 
     /** The Email. */
@@ -71,7 +75,7 @@ class JwtServiceTest {
     }
 
     @Test
-    void generateAndParseToken_success() {
+    void generateAndParseTokenSuccess() {
         String token =
                 jwtService.generateAccessToken(
                         userId, email, roles, Collections.emptyMap(), status);
@@ -84,7 +88,7 @@ class JwtServiceTest {
     }
 
     @Test
-    void validateToken_notBlacklisted_true() {
+    void validateTokenNotBlacklistedTrue() {
         String token =
                 jwtService.generateAccessToken(
                         userId, email, roles, Collections.emptyMap(), status);
@@ -93,7 +97,7 @@ class JwtServiceTest {
     }
 
     @Test
-    void validateToken_blacklisted_false() {
+    void validateTokenBlacklistedFalse() {
         String token =
                 jwtService.generateAccessToken(
                         userId, email, roles, Collections.emptyMap(), status);

@@ -3,8 +3,6 @@ package com.miqu3iasg.banking.shared.observability;
 /** Constant attribute keys used for distributed tracing of external operations. */
 public final class TracingAttributes {
 
-    private TracingAttributes() {}
-
     /** PIX transaction identifier attribute key. */
     public static final String TXID = "banking.txid";
 
@@ -19,4 +17,6 @@ public final class TracingAttributes {
 
     /** Charge identifier attribute key. */
     public static final String CHARGE_ID = "banking.charge.id";
+
+    private TracingAttributes() {}
 }

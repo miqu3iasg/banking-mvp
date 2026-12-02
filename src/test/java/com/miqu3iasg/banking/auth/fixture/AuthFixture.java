@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.UUID;
 
 /** Test data builder for auth domain objects. */
-public class AuthFixture {
+public final class AuthFixture {
 
     private AuthFixture() {}
 

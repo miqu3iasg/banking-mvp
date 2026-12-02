@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class UserTest {
 
     @Test
-    void isLocked_whenLockedUntilInFuture_returnsTrue() {
+    void isLockedWhenLockedUntilInFutureReturnsTrue() {
         User user = new User();
         user.setLockedUntil(Instant.now().plusSeconds(3600));
 
@@ -18,7 +18,7 @@ class UserTest {
     }
 
     @Test
-    void isLocked_whenLockedUntilInPast_returnsFalse() {
+    void isLockedWhenLockedUntilInPastReturnsFalse() {
         User user = new User();
         user.setLockedUntil(Instant.now().minusSeconds(3600));
 
@@ -26,14 +26,14 @@ class UserTest {
     }
 
     @Test
-    void isLocked_whenLockedUntilIsNull_returnsFalse() {
+    void isLockedWhenLockedUntilIsNullReturnsFalse() {
         User user = new User();
 
         assertFalse(user.isLocked());
     }
 
     @Test
-    void isPasswordExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isPasswordExpiredWhenExpiresAtInFutureReturnsFalse() {
         User user = new User();
         user.setPasswordExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -41,7 +41,7 @@ class UserTest {
     }
 
     @Test
-    void isPasswordExpired_whenExpiresAtInPast_returnsTrue() {
+    void isPasswordExpiredWhenExpiresAtInPastReturnsTrue() {
         User user = new User();
         user.setPasswordExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -49,14 +49,14 @@ class UserTest {
     }
 
     @Test
-    void isPasswordExpired_whenExpiresAtIsNull_returnsFalse() {
+    void isPasswordExpiredWhenExpiresAtIsNullReturnsFalse() {
         User user = new User();
 
         assertFalse(user.isPasswordExpired());
     }
 
     @Test
-    void incrementFailedAttempts_incrementsCounter() {
+    void incrementFailedAttemptsIncrementsCounter() {
         User user = new User();
         user.setFailedLoginAttempts(0);
 
@@ -66,7 +66,7 @@ class UserTest {
     }
 
     @Test
-    void resetFailedAttempts_resetsCounterToZero() {
+    void resetFailedAttemptsResetsCounterToZero() {
         User user = new User();
         user.setFailedLoginAttempts(5);
         user.setLockedUntil(Instant.now().plusSeconds(3600));
@@ -78,7 +78,7 @@ class UserTest {
     }
 
     @Test
-    void lock_setsLockedUntilTimestamp() {
+    void lockSetsLockedUntilTimestamp() {
         User user = new User();
 
         Instant lockedUntil = Instant.now().plusSeconds(3600);
@@ -89,7 +89,7 @@ class UserTest {
     }
 
     @Test
-    void unlock_clearsLockedUntilTimestamp() {
+    void unlockClearsLockedUntilTimestamp() {
         User user = new User();
         user.setLockedUntil(Instant.now().plusSeconds(3600));
         user.setFailedLoginAttempts(5);
@@ -101,7 +101,7 @@ class UserTest {
     }
 
     @Test
-    void builder_createsValidUser() {
+    void builderCreatesValidUser() {
         UUID id = UUID.randomUUID();
 
         String email = "test@example.com";

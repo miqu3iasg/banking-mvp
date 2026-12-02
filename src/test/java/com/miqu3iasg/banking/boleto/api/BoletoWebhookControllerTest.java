@@ -44,22 +44,31 @@ class BoletoWebhookControllerTest {
     /** The Efi Webhook Ip. */
     @Mock private BoletoService boletoService;
 
+/** The boletoMetrics. */
     @Mock private BoletoMetrics boletoMetrics;
 
+/** The objectMapper. */
     @Mock private ObjectMapper objectMapper;
 
+/** The request. */
     @Mock private HttpServletRequest request;
 
+/** The authProperties. */
     @Mock private AuthProperties authProperties;
 
+/** The security. */
     @Mock private AuthProperties.Security security;
 
+/** The webhookIpAllowlist. */
     @Mock private WebhookIpAllowlist webhookIpAllowlist;
 
+/** The webhookClientIpResolver. */
     @Mock private WebhookClientIpResolver webhookClientIpResolver;
 
+/** The controller. */
     @InjectMocks private BoletoWebhookController controller;
 
+/** The VALID_IP. */
     private final String VALID_IP = WebhookMtlsConfig.EFI_WEBHOOK_IP;
 
     /** The Invalid Ip. */
@@ -69,13 +78,13 @@ class BoletoWebhookControllerTest {
     private final String TRUSTED_PROXY_IP = "10.0.0.1";
 
     @Test
-    void probe_returnsOk() {
+    void probeReturnsOk() {
         ResponseEntity<Void> response = controller.webhookProbe();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
-    void payment_rejectsInvalidIp_returnsForbidden() {
+    void paymentRejectsInvalidIpReturnsForbidden() {
         when(request.getRemoteAddr()).thenReturn(INVALID_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(authProperties.getSecurity()).thenReturn(security);
@@ -91,7 +100,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_fromTrustedProxy_withSpoofedXForwardedFor_isRejected() {
+    void paymentFromTrustedProxyWithSpoofedXForwardedForIsRejected() {
         // Client connects through trusted proxy but spoofs X-Forwarded-For with invalid IP
         when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(INVALID_IP);
@@ -108,7 +117,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_fromTrustedProxy_withValidXForwardedFor_isAccepted() throws Exception {
+    void paymentFromTrustedProxyWithValidXForwardedForIsAccepted() throws Exception {
         when(request.getRemoteAddr()).thenReturn(TRUSTED_PROXY_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(VALID_IP);
         when(authProperties.getSecurity()).thenReturn(security);
@@ -128,7 +137,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_fromDirectClient_withDirectIp_isAllowedWhenInAllowlist() throws Exception {
+    void paymentFromDirectClientWithDirectIpIsAllowedWhenInAllowlist() throws Exception {
         // Client connects directly (not through proxy), remoteAddr is the client IP
         when(request.getRemoteAddr()).thenReturn(VALID_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
@@ -147,7 +156,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_withSignatureRequired_butMissingHeader_isRejected() throws Exception {
+    void paymentWithSignatureRequiredButMissingHeaderIsRejected() throws Exception {
         when(request.getRemoteAddr()).thenReturn(VALID_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(authProperties.getSecurity()).thenReturn(security);
@@ -166,7 +175,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_rejectsMalformedJson_returnsBadRequest() throws Exception {
+    void paymentRejectsMalformedJsonReturnsBadRequest() throws Exception {
         when(request.getRemoteAddr()).thenReturn(VALID_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(authProperties.getSecurity()).thenReturn(security);
@@ -185,7 +194,7 @@ class BoletoWebhookControllerTest {
     }
 
     @Test
-    void payment_callsService_whenRequestIsValid() throws Exception {
+    void paymentCallsServiceWhenRequestIsValid() throws Exception {
         when(request.getRemoteAddr()).thenReturn(VALID_IP);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(authProperties.getSecurity()).thenReturn(security);

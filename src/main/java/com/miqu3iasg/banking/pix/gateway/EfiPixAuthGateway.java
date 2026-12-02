@@ -32,16 +32,18 @@ public class EfiPixAuthGateway {
     /** The Props. */
     private final EfiPixProperties props;
 
-    /**
-     * Constructs an EfiPixAuthGateway.
-     *
-     * @param webClient the Efí Pix WebClient, never {@code null}
-     * @param props the Efí Pix properties, never {@code null}
-     */
+/**
+ *
+ * Constructs an EfiPixAuthGateway.
+ *
+ *
+ * @param webClientValue the webClientValue.
+ * @param propsValue the propsValue.
+ */
     public EfiPixAuthGateway(
-            @Qualifier("efiPixWebClient") WebClient webClient, EfiPixProperties props) {
-        this.webClient = webClient;
-        this.props = props;
+            @Qualifier("efiPixWebClient") WebClient webClientValue, EfiPixProperties propsValue) {
+        this.webClient = webClientValue;
+        this.props = propsValue;
     }
 
     /**

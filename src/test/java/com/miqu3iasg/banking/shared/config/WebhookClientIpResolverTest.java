@@ -27,8 +27,10 @@ class WebhookClientIpResolverTest {
     /** The Auth Properties. */
     @Mock private AuthProperties authProperties;
 
+/** The security. */
     @Mock private AuthProperties.Security security;
 
+/** The request. */
     @Mock private HttpServletRequest request;
 
     private WebhookClientIpResolver resolver(List<String> trustedProxyIps) {
@@ -38,7 +40,7 @@ class WebhookClientIpResolverTest {
     }
 
     @Test
-    void returnsRemoteAddr_whenNotTrustedProxy() {
+    void returnsRemoteAddrWhenNotTrustedProxy() {
         when(request.getRemoteAddr()).thenReturn("203.0.113.5");
 
         String ip = resolver(List.of()).resolveClientIp(request);
@@ -47,7 +49,7 @@ class WebhookClientIpResolverTest {
     }
 
     @Test
-    void returnsFirstXForwardedFor_whenBehindTrustedProxy() {
+    void returnsFirstXForwardedForWhenBehindTrustedProxy() {
         when(request.getRemoteAddr()).thenReturn("10.0.0.1");
         when(request.getHeader("X-Forwarded-For")).thenReturn("203.0.113.5, 198.51.100.2");
 
@@ -57,7 +59,7 @@ class WebhookClientIpResolverTest {
     }
 
     @Test
-    void returnsRemoteAddr_whenTrustedProxyButNoXForwardedFor() {
+    void returnsRemoteAddrWhenTrustedProxyButNoXForwardedFor() {
         when(request.getRemoteAddr()).thenReturn("10.0.0.1");
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
 
@@ -67,7 +69,7 @@ class WebhookClientIpResolverTest {
     }
 
     @Test
-    void returnsRemoteAddr_whenRemoteAddrIsNull() {
+    void returnsRemoteAddrWhenRemoteAddrIsNull() {
         when(request.getRemoteAddr()).thenReturn(null);
 
         String ip = resolver(List.of("10.0.0.1")).resolveClientIp(request);
@@ -76,7 +78,7 @@ class WebhookClientIpResolverTest {
     }
 
     @Test
-    void ignoresEmptyXForwardedFor_whenBehindTrustedProxy() {
+    void ignoresEmptyXForwardedForWhenBehindTrustedProxy() {
         when(request.getRemoteAddr()).thenReturn("10.0.0.1");
         when(request.getHeader("X-Forwarded-For")).thenReturn("");
 

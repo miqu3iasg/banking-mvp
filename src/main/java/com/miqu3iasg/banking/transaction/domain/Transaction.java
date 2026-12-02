@@ -63,6 +63,7 @@ public class Transaction extends AuditableEntity {
     @Column(nullable = false)
     private TransactionStatus status;
 
+/** The Embedded. */
     @Embedded
     @AttributeOverrides({
         @AttributeOverride(

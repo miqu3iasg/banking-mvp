@@ -56,10 +56,17 @@ public abstract class AbstractIntegrationTestSupport {
     /** The Cpf 3. */
     protected static final String CPF_3 = "222.333.444-05";
 
-    /** The Idempotency Key Retention. */
+/**
+ * The Idempotency Key Retention.
+ * @return the result.
+ */
     protected static final Duration IDEMPOTENCY_KEY_RETENTION = Duration.ofHours(24);
 
-    /** Total threads spawned in standard concurrent scenarios. */
+/**
+ * Total threads spawned in standard concurrent scenarios.
+ * @param deterministic the deterministic.
+ * @return the result.
+ */
     protected static final int CONCURRENT_THREADS = 12;
 
     /** Threads used in race-condition scenarios (lower to keep tests deterministic). */
@@ -78,59 +85,67 @@ public abstract class AbstractIntegrationTestSupport {
     protected static final UUID TEST_USER_ID =
             UUID.fromString("11111111-1111-1111-1111-111111111111");
 
-    /** The Amount Sub Cent. */
+/**
+ * The Amount Sub Cent.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_SUB_CENT = new BigDecimal("0.0001");
 
-    /** The Amount Min. */
+/**
+ * The Amount Min.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_MIN = new BigDecimal("0.01");
 
-    /** The Amount 1 00. */
+/**
+ * The Amount 1 00.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_1_00 = new BigDecimal("1.00");
 
-    /** The Amount 100. */
+/**
+ * The Amount 100.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_100 = new BigDecimal("100.00");
 
-    /** The Amount 123 45. */
+/**
+ * The Amount 123 45.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_123_45 = new BigDecimal("123.45");
 
-    /** The Amount 200. */
+/**
+ * The Amount 200.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_200 = new BigDecimal("200.00");
 
-    /** The Amount 300. */
+/**
+ * The Amount 300.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_300 = new BigDecimal("300.00");
 
-    /** The Amount 500. */
+/**
+ * The Amount 500.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_500 = new BigDecimal("500.00");
 
-    /** The Amount Large. */
+/**
+ * The Amount Large.
+ * @return the result.
+ */
     protected static final BigDecimal AMOUNT_LARGE = new BigDecimal("999.9999");
 
     /** The Amount 500. */
     protected static final BigDecimal STANDARD = AMOUNT_500;
 
-    /** The Account Service. */
-    @Autowired protected AccountService accountService;
-
-    @Autowired protected AccountRepository accountRepository;
-
-    @Autowired protected TransactionRepository transactionRepository;
-
-    @Autowired protected IdempotencyKeyRepository idempotencyKeyRepository;
-
-    @Autowired protected DepositService depositService;
-
-    @Autowired protected WithdrawalService withdrawalService;
-
-    @Autowired protected CacheManager cacheManager;
-
-    @Autowired protected PixService pixService;
-
-    @Autowired protected PixChargeRepository chargeRepository;
-
-    @Autowired protected PixKeyRepository keyRepository;
-
-    @Autowired protected TransferService transferService;
-
+/**
+ * The Container.
+ * @return the result.
+ */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -140,12 +155,52 @@ public abstract class AbstractIntegrationTestSupport {
                     .withReuse(true)
                     .withStartupTimeout(java.time.Duration.ofMinutes(5));
 
+/**
+ * The Container.
+ * @return the result.
+ */
     @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine")
                     .withExposedPorts(6379)
                     .withReuse(true)
                     .withStartupTimeout(java.time.Duration.ofMinutes(5));
+
+    /** The Account Service. */
+    @Autowired protected AccountService accountService;
+
+/** The accountRepository. */
+    @Autowired protected AccountRepository accountRepository;
+
+/** The transactionRepository. */
+    @Autowired protected TransactionRepository transactionRepository;
+
+/** The idempotencyKeyRepository. */
+    @Autowired protected IdempotencyKeyRepository idempotencyKeyRepository;
+
+/** The depositService. */
+    @Autowired protected DepositService depositService;
+
+/** The withdrawalService. */
+    @Autowired protected WithdrawalService withdrawalService;
+
+/** The cacheManager. */
+    @Autowired protected CacheManager cacheManager;
+
+/** The pixService. */
+    @Autowired protected PixService pixService;
+
+/** The chargeRepository. */
+    @Autowired protected PixChargeRepository chargeRepository;
+
+/** The keyRepository. */
+    @Autowired protected PixKeyRepository keyRepository;
+
+/**
+ * The transferService.
+ * @param registry the registry.
+ */
+    @Autowired protected TransferService transferService;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -355,10 +410,15 @@ public abstract class AbstractIntegrationTestSupport {
 
     protected record ConcurrentTestResult(int successes, List<Throwable> failures) {}
 
-    /**
-     * Like {@link #runConcurrent(int, ConcurrentTask)}, but also collects per-thread latency (in
-     * ms), allowing p50/p95 calculation and performance SLO assertions in concurrency tests.
-     */
+/**
+ *
+ * Like {@link #runConcurrent(int, ConcurrentTask)}, but also collects per-thread latency (in
+ * ms), allowing p50/p95 calculation and performance SLO assertions in concurrency tests.
+ *
+ * @param threadCount the threadCount.
+ * @param task the task.
+ * @return the result.
+ */
     protected ConcurrentTimedResult runConcurrentTimed(int threadCount, ConcurrentTask task)
             throws InterruptedException, ExecutionException, TimeoutException {
 
@@ -414,10 +474,15 @@ public abstract class AbstractIntegrationTestSupport {
                 successes.get(), List.copyOf(failures), List.copyOf(latencies));
     }
 
-    /**
-     * Calculates the closest percentile of a list of values, sorted internally. p=50 returns the
-     * median; p=95 returns the value below which 95% of samples fall.
-     */
+/**
+ *
+ * Calculates the closest percentile of a list of values, sorted internally. p=50 returns the
+ * median; p=95 returns the value below which 95% of samples fall.
+ *
+ * @param values the values.
+ * @param p the p.
+ * @return the result.
+ */
     protected static double percentile(List<Long> values, double p) {
         if (values.isEmpty()) {
             return 0;
@@ -429,7 +494,13 @@ public abstract class AbstractIntegrationTestSupport {
         return sorted.get(rank);
     }
 
-    /** Concurrent test result with per-thread latencies in ms. */
+/**
+ * Concurrent test result with per-thread latencies in ms.
+ * @param successes the successes.
+ * @param failures the failures.
+ * @param latenciesMs the latenciesMs.
+ * @return the result.
+ */
     protected record ConcurrentTimedResult(
             int successes, List<Throwable> failures, List<Long> latenciesMs) {}
 }

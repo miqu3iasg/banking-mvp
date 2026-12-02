@@ -44,7 +44,10 @@ public class EfiBoletoGateway implements BoletoGateway {
     /** The Cnpj Length. */
     private static final int CNPJ_LENGTH = 14;
 
-    /** The Date Format. */
+/**
+ * The Date Format.
+ * @return the result.
+ */
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /** The Web Client. */
@@ -68,32 +71,34 @@ public class EfiBoletoGateway implements BoletoGateway {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-    /**
-     * Constructs an EfiBoletoGateway.
-     *
-     * @param webClient the Efí Boleto WebClient, never {@code null}
-     * @param authGateway the Efí Boleto auth gateway, never {@code null}
-     * @param props the Efí Boleto properties, never {@code null}
-     * @param metrics the boleto metrics, never {@code null}
-     * @param cacheManager the cache manager for OAuth token eviction
-     * @param retryProps the retry properties, never {@code null}
-     * @param retryTemplate the retry template for transient failures
-     */
+/**
+ *
+ * Constructs an EfiBoletoGateway.
+ *
+ *
+ * @param webClientValue the webClientValue.
+ * @param authGatewayValue the authGatewayValue.
+ * @param propsValue the propsValue.
+ * @param metricsValue the metricsValue.
+ * @param cacheManagerValue the cacheManagerValue.
+ * @param retryPropsValue the retryPropsValue.
+ * @param retryTemplateValue the retryTemplateValue.
+ */
     public EfiBoletoGateway(
-            @Qualifier("efiBoletoWebClient") WebClient webClient,
-            EfiBoletoAuthGateway authGateway,
-            EfiBoletoProperties props,
-            BoletoMetrics metrics,
-            CacheManager cacheManager,
-            RetryProperties retryProps,
-            @Qualifier("efiBoletoRetryTemplate") RetryTemplate retryTemplate) {
-        this.webClient = webClient;
-        this.authGateway = authGateway;
-        this.props = props;
-        this.metrics = metrics;
-        this.cacheManager = cacheManager;
-        this.retryProps = retryProps;
-        this.retryTemplate = retryTemplate;
+            @Qualifier("efiBoletoWebClient") WebClient webClientValue,
+            EfiBoletoAuthGateway authGatewayValue,
+            EfiBoletoProperties propsValue,
+            BoletoMetrics metricsValue,
+            CacheManager cacheManagerValue,
+            RetryProperties retryPropsValue,
+            @Qualifier("efiBoletoRetryTemplate") RetryTemplate retryTemplateValue) {
+        this.webClient = webClientValue;
+        this.authGateway = authGatewayValue;
+        this.props = propsValue;
+        this.metrics = metricsValue;
+        this.cacheManager = cacheManagerValue;
+        this.retryProps = retryPropsValue;
+        this.retryTemplate = retryTemplateValue;
         this.retryTemplate.registerListener(efiRetryListener());
     }
 
