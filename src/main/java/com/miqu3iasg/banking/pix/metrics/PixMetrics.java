@@ -84,6 +84,15 @@ public class PixMetrics {
         this.registry = registryValue;
     }
 
+    /**
+     * Returns the underlying Micrometer meter registry.
+     *
+     * @return the meter registry.
+     */
+    public MeterRegistry getRegistry() {
+        return registry;
+    }
+
 /**
  * /**
  * /**
