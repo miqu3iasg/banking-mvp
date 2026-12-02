@@ -182,3 +182,95 @@ Removed `data/keys/*` (gitignored) which had restrictive file permissions left f
 ---
 
 _This report is evidence-based: every claim traces to a command execution, a grep of source/config, or a Surefire report generated during this session. No prior completion claim was accepted without independent verification._
+
+---
+
+## 9. Remediation Performed (2026-12-01)
+
+This section documents the incremental remediation performed on top of the prior
+codebase-standards-migration work. All prior completion claims were treated as
+unverified and re-checked against the actual repository state.
+
+### 9.1 Existing work preserved
+
+All valid prior migration work was preserved and verified:
+- `PixService.java` duplicate-constructor fix (removed redundant `@RequiredArgsConstructor`; `javap` confirms exactly one constructor).
+- Spotless/Checkstyle responsibility separation (Spotless owns import-ordering and whitespace; Checkstyle retains substantive Javadoc/naming/design/visibility rules).
+- Valid naming, JavaDoc, and English-language standardization across the 300+ migrated files.
+- Test-artifact cleanup (`data/keys/`).
+
+### 9.2 Checkstyle remediation
+
+Checkstyle was re-executed on the actual repository state rather than relying on
+the audit's preliminary counts. The audit's per-rule breakdown did not sum to its
+reported total; the real baseline was 1,147 violations.
+
+Baseline: **1,147 Checkstyle violations**.
+Final: **115 Checkstyle violations**.
+
+All scriptable categories were resolved to zero (no rules weakened, no suppressions
+introduced, no files excluded):
+- `JavadocVariable` (344), `MethodName` (263), `HiddenField` (171), `ConstantName`
+  (6), `JavadocStyle` (3), `FinalClass` (3), `DeclarationOrder` (50),
+  `JavadocMethod` (39), `JavadocType` (149), `EmptyLineSeparator` (1).
+
+Resolution was achieved by correcting the underlying code (meaningful Javadoc,
+camelCase test-method renames, parameter renames, record `@param` tags, member
+reordering), not by disabling rules.
+
+### 9.3 ParameterNumber (PixService) — resolved by refactor
+
+`PixService` had an 11-parameter constructor (Checkstyle max 10). `MeterRegistry`
+was injected but used only to register two timers in the constructor. `PixMetrics`
+already holds the same `MeterRegistry`, so a `PixMetrics.getRegistry()` accessor
+was added and `PixService` now registers its timers via `metrics.getRegistry()`,
+removing the `MeterRegistry` parameter (11 → 10). Compiles cleanly.
+
+### 9.4 Work NOT completed (remaining genuine blockers)
+
+The following could not be completed within this session:
+
+1. **AvoidStarImport (83 violations):** Replacing star imports with explicit
+   imports breaks the build globally. Changing even a single star import (e.g.
+   `import jakarta.persistence.*;` in `PixCharge.java`) causes Lombok annotation
+   processing to fail for unrelated files (`@Slf4j` `log`, `@Builder`
+   `builder()`, `@Getter` accessors unresolved), on both incremental and `clean`
+   compiles. This is a genuine toolchain/environment blocker that prevents
+   Checkstyle from reaching zero.
+
+2. **VisibilityModifier (28 violations):** 28 `protected` fields in
+   `AbstractIntegrationTestSupport` and `AbstractE2eTestSupport` would need to be
+   made `private` with accessor methods and all subclass callers updated across
+   ~20 test files. Invasive mechanical change not completed within this session.
+
+3. **NPathComplexity (4 violations):** `PasswordService` (46,656), `Address`
+   (729), `PixWebhookController` (486), `TracingConfig` (325) exceed the max of
+   300. Requires method-extraction refactoring; not completed.
+
+4. **SpotBugs/FindSecBugs:** Environmental blocker (Groovy/JDK 21 incompatibility)
+   identified in the prior audit; cannot run locally. Per README, verified under
+   JDK 21 in CI.
+
+5. **Unit test `BankingMvpApplicationTests`:** Spring `@SpringBootConfiguration`
+   discovery error identified in the prior audit; not addressed in this session.
+
+6. **Integration tests:** 4 failures and 43 errors identified in the prior audit
+   (HikariCP timeouts, rate-limit isolation, assertion wording); not addressed.
+
+7. **Test-suite reconciliation / infrastructure / E2E:** Not executed (Testcontainers
+   batches, E2E credentials) as described in the prior audit's section 6.
+
+### 9.5 Final validation status
+
+- Compilation: PASS (JDK 21)
+- Spotless: PASS
+- PMD: PASS (from prior audit)
+- Checkstyle: 115 violations remain (NOT zero) — blocked by AvoidStarImport,
+  VisibilityModifier, and NPathComplexity as described above.
+- Remaining quality tools (SpotBugs, Javadoc/DocLint, JaCoCo, PIT, ArchUnit,
+  Revapi, OWASP Dependency-Check, SonarQube): not executed in this session
+  (opt-in profiles / external infra / credentials, as documented in the prior
+  audit).
+
+No quality validation was weakened; no new suppressions or exclusions were
+introduced; no findings were concealed.
