@@ -110,44 +110,76 @@ nicole,chelsea,buster,diamond,gfhjkm,harley,hunter,jordan23
     public void validatePassword(String password) {
         AuthProperties.Password props = authProperties.getPassword();
 
+        validateMinLength(password, props);
+        validateComplexity(password, props);
+        validateNotCommon(password);
+        validateNotBreached(password, props);
+    }
+
+    private void validateMinLength(String password, AuthProperties.Password props) {
         if (password == null || password.length() < props.getMinLength()) {
             throw new PasswordException(
                     "Password must be at least " + props.getMinLength() + " characters",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_001);
         }
+    }
 
+    private void validateComplexity(String password, AuthProperties.Password props) {
         int complexityScore = 0;
-        if (props.isRequireUppercase() && UPPERCASE_PATTERN.matcher(password).find()) {
+        if (props.isRequireUppercase() && hasUppercase(password)) {
             complexityScore++;
         }
-        if (props.isRequireLowercase() && LOWERCASE_PATTERN.matcher(password).find()) {
+        if (props.isRequireLowercase() && hasLowercase(password)) {
             complexityScore++;
         }
-        if (props.isRequireDigit() && DIGIT_PATTERN.matcher(password).find()) {
+        if (props.isRequireDigit() && hasDigit(password)) {
             complexityScore++;
         }
-        if (props.isRequireSpecial() && SPECIAL_PATTERN.matcher(password).find()) {
+        if (props.isRequireSpecial() && hasSpecial(password)) {
             complexityScore++;
         }
 
-        int requiredScore =
-                (props.isRequireUppercase() ? 1 : 0)
-                        + (props.isRequireLowercase() ? 1 : 0)
-                        + (props.isRequireDigit() ? 1 : 0)
-                        + (props.isRequireSpecial() ? 1 : 0);
+        int requiredScore = requiredComplexityScore(props);
 
         if (complexityScore < requiredScore) {
             throw new PasswordException(
                     "Password does not meet complexity requirements",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_001);
         }
+    }
 
+    private boolean hasUppercase(String password) {
+        return UPPERCASE_PATTERN.matcher(password).find();
+    }
+
+    private boolean hasLowercase(String password) {
+        return LOWERCASE_PATTERN.matcher(password).find();
+    }
+
+    private boolean hasDigit(String password) {
+        return DIGIT_PATTERN.matcher(password).find();
+    }
+
+    private boolean hasSpecial(String password) {
+        return SPECIAL_PATTERN.matcher(password).find();
+    }
+
+    private int requiredComplexityScore(AuthProperties.Password props) {
+        return (props.isRequireUppercase() ? 1 : 0)
+                + (props.isRequireLowercase() ? 1 : 0)
+                + (props.isRequireDigit() ? 1 : 0)
+                + (props.isRequireSpecial() ? 1 : 0);
+    }
+
+    private void validateNotCommon(String password) {
         if (isCommonPassword(password)) {
             throw new PasswordException(
                     "Password is too common",
                     com.miqu3iasg.banking.auth.exception.AuthFaultCode.PWD_002);
         }
+    }
 
+    private void validateNotBreached(String password, AuthProperties.Password props) {
         if (props.isCheckHaveIBeenPwned() && isPasswordBreached(password)) {
             throw new PasswordException(
                     "Password found in data breach",

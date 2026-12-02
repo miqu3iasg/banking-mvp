@@ -174,40 +174,40 @@ public abstract class AbstractIntegrationTestSupport {
                     .withStartupTimeout(java.time.Duration.ofMinutes(5));
 
     /** The Account Service. */
-    @Autowired protected AccountService accountService;
+    @Autowired private AccountService accountService;
 
 /** The accountRepository. */
-    @Autowired protected AccountRepository accountRepository;
+    @Autowired private AccountRepository accountRepository;
 
 /** The transactionRepository. */
-    @Autowired protected TransactionRepository transactionRepository;
+    @Autowired private TransactionRepository transactionRepository;
 
 /** The idempotencyKeyRepository. */
-    @Autowired protected IdempotencyKeyRepository idempotencyKeyRepository;
+    @Autowired private IdempotencyKeyRepository idempotencyKeyRepository;
 
 /** The depositService. */
-    @Autowired protected DepositService depositService;
+    @Autowired private DepositService depositService;
 
 /** The withdrawalService. */
-    @Autowired protected WithdrawalService withdrawalService;
+    @Autowired private WithdrawalService withdrawalService;
 
 /** The cacheManager. */
-    @Autowired protected CacheManager cacheManager;
+    @Autowired private CacheManager cacheManager;
 
 /** The pixService. */
-    @Autowired protected PixService pixService;
+    @Autowired private PixService pixService;
 
 /** The chargeRepository. */
-    @Autowired protected PixChargeRepository chargeRepository;
+    @Autowired private PixChargeRepository chargeRepository;
 
 /** The keyRepository. */
-    @Autowired protected PixKeyRepository keyRepository;
+    @Autowired private PixKeyRepository keyRepository;
 
 /**
  * The transferService.
  * @param registry the registry.
  */
-    @Autowired protected TransferService transferService;
+    @Autowired private TransferService transferService;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -510,4 +510,81 @@ public abstract class AbstractIntegrationTestSupport {
  */
     protected record ConcurrentTimedResult(
             int successes, List<Throwable> failures, List<Long> latenciesMs) {}
+
+    /** The accountService. *
+     * @return the accountService.
+     */
+    public AccountService getAccountService() {
+        return accountService;
+    }
+
+    /** The accountRepository. *
+     * @return the accountRepository.
+     */
+    public AccountRepository getAccountRepository() {
+        return accountRepository;
+    }
+
+    /** The transactionRepository. *
+     * @return the transactionRepository.
+     */
+    public TransactionRepository getTransactionRepository() {
+        return transactionRepository;
+    }
+
+    /** The idempotencyKeyRepository. *
+     * @return the idempotencyKeyRepository.
+     */
+    public IdempotencyKeyRepository getIdempotencyKeyRepository() {
+        return idempotencyKeyRepository;
+    }
+
+    /** The depositService. *
+     * @return the depositService.
+     */
+    public DepositService getDepositService() {
+        return depositService;
+    }
+
+    /** The withdrawalService. *
+     * @return the withdrawalService.
+     */
+    public WithdrawalService getWithdrawalService() {
+        return withdrawalService;
+    }
+
+    /** The cacheManager. *
+     * @return the cacheManager.
+     */
+    public CacheManager getCacheManager() {
+        return cacheManager;
+    }
+
+    /** The pixService. *
+     * @return the pixService.
+     */
+    public PixService getPixService() {
+        return pixService;
+    }
+
+    /** The chargeRepository. *
+     * @return the chargeRepository.
+     */
+    public PixChargeRepository getChargeRepository() {
+        return chargeRepository;
+    }
+
+    /** The keyRepository. *
+     * @return the keyRepository.
+     */
+    public PixKeyRepository getKeyRepository() {
+        return keyRepository;
+    }
+
+    /** The transferService. *
+     * @return the transferService.
+     */
+    public TransferService getTransferService() {
+        return transferService;
+    }
 }
