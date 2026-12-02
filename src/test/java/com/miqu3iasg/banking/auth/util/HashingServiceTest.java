@@ -12,7 +12,7 @@ class HashingServiceTest {
     private final HashingService service = new HashingService();
 
     @Test
-    void sha256_generatesConsistentHash() {
+    void sha256GeneratesConsistentHash() {
         String input = "test input";
 
         String hash1 = service.sha256(input);
@@ -23,7 +23,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void sha256_differentInputs_differentHashes() {
+    void sha256DifferentInputsDifferentHashes() {
         String hash1 = service.sha256("input1");
 
         String hash2 = service.sha256("input2");
@@ -32,12 +32,12 @@ class HashingServiceTest {
     }
 
     @Test
-    void sha256_nullInput_throwsException() {
+    void sha256NullInputThrowsException() {
         assertThrows(IllegalArgumentException.class, () -> service.sha256(null));
     }
 
     @Test
-    void emailHash_generatesConsistentHash() {
+    void emailHashGeneratesConsistentHash() {
         String email = "test@example.com";
 
         String hash1 = service.emailHash(email);
@@ -48,7 +48,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void emailHash_differentEmails_differentHashes() {
+    void emailHashDifferentEmailsDifferentHashes() {
         String hash1 = service.emailHash("user1@example.com");
 
         String hash2 = service.emailHash("user2@example.com");
@@ -57,7 +57,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void ipHash_generatesConsistentHash() {
+    void ipHashGeneratesConsistentHash() {
         String ip = "192.168.1.1";
 
         String hash1 = service.ipHash(ip);
@@ -68,7 +68,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void userAgentHash_generatesConsistentHash() {
+    void userAgentHashGeneratesConsistentHash() {
         String ua = "Mozilla/5.0";
 
         String hash1 = service.userAgentHash(ua);
@@ -79,7 +79,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void tokenHash_generatesConsistentHash() {
+    void tokenHashGeneratesConsistentHash() {
         String token = "test-token-123";
 
         String hash1 = service.tokenHash(token);
@@ -90,7 +90,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void generateSecureToken_generatesUniqueTokens() {
+    void generateSecureTokenGeneratesUniqueTokens() {
         String token1 = service.generateSecureToken();
 
         String token2 = service.generateSecureToken();
@@ -99,7 +99,7 @@ class HashingServiceTest {
     }
 
     @Test
-    void hashToken_isAliasForTokenHash() {
+    void hashTokenIsAliasForTokenHash() {
         String token = "test-token";
 
         String hash1 = service.hashToken(token);

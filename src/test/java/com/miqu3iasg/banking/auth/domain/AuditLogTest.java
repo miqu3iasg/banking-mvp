@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class AuditLogTest {
 
     @Test
-    void builder_createsValidAuditLog() {
+    void builderCreatesValidAuditLog() {
         UUID id = UUID.randomUUID();
 
         UUID userId = UUID.randomUUID();
@@ -32,19 +32,19 @@ class AuditLogTest {
     }
 
     @Test
-    void eventType_returnsCorrectValue() {
+    void eventTypeReturnsCorrectValue() {
         AuditLog log = AuditLog.builder().eventType("PASSWORD_CHANGE").build();
         assertEquals("PASSWORD_CHANGE", log.getEventType());
     }
 
     @Test
-    void outcome_returnsCorrectValue() {
+    void outcomeReturnsCorrectValue() {
         AuditLog log = AuditLog.builder().outcome("FAILURE").build();
         assertEquals("FAILURE", log.getOutcome());
     }
 
     @Test
-    void traceId_returnsCorrectValue() {
+    void traceIdReturnsCorrectValue() {
         String traceId = UUID.randomUUID().toString();
 
         AuditLog log = AuditLog.builder().traceId(traceId).build();

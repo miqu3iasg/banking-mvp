@@ -36,18 +36,18 @@ public class SmtpEmailService implements EmailService {
     private final boolean enabled;
 
     public SmtpEmailService(
-            AuthProperties authProperties,
-            @Value("${auth.email.smtp.host:localhost}") String smtpHost,
-            @Value("${auth.email.smtp.port:25}") int smtpPort,
-            @Value("${auth.email.smtp.user:}") String smtpUser,
-            @Value("${auth.email.smtp.password:}") String smtpPassword,
-            @Value("${auth.email.enabled:false}") boolean enabled) {
-        this.authProperties = authProperties;
-        this.smtpHost = smtpHost;
-        this.smtpPort = smtpPort;
-        this.smtpUser = smtpUser;
-        this.smtpPassword = smtpPassword;
-        this.enabled = enabled;
+            AuthProperties authPropertiesValue,
+            @Value("${auth.email.smtp.host:localhost}") String smtpHostValue,
+            @Value("${auth.email.smtp.port:25}") int smtpPortValue,
+            @Value("${auth.email.smtp.user:}") String smtpUserValue,
+            @Value("${auth.email.smtp.password:}") String smtpPasswordValue,
+            @Value("${auth.email.enabled:false}") boolean enabledValue) {
+        this.authProperties = authPropertiesValue;
+        this.smtpHost = smtpHostValue;
+        this.smtpPort = smtpPortValue;
+        this.smtpUser = smtpUserValue;
+        this.smtpPassword = smtpPasswordValue;
+        this.enabled = enabledValue;
     }
 
     @Override

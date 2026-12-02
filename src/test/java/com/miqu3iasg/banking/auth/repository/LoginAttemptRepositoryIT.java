@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class LoginAttemptRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -29,6 +30,9 @@ class LoginAttemptRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Login Attempt Repository. */
+    @Autowired private LoginAttemptRepository loginAttemptRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -40,11 +44,8 @@ class LoginAttemptRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Login Attempt Repository. */
-    @Autowired private LoginAttemptRepository loginAttemptRepository;
-
     @Test
-    void save_persistsLoginAttempt() {
+    void savePersistsLoginAttempt() {
         LoginAttempt attempt = createAttempt();
 
         LoginAttempt saved = loginAttemptRepository.save(attempt);
@@ -54,7 +55,7 @@ class LoginAttemptRepositoryIT {
     }
 
     @Test
-    void findByUserId_returnsAttempts() {
+    void findByUserIdReturnsAttempts() {
         UUID userId = UUID.randomUUID();
         createAndSaveAttempt(userId, "192.168.1.1");
         createAndSaveAttempt(userId, "192.168.1.1");
@@ -65,7 +66,7 @@ class LoginAttemptRepositoryIT {
     }
 
     @Test
-    void findByIpHash_returnsAttempts() {
+    void findByIpHashReturnsAttempts() {
         String ipHash = "iphash123";
         createAndSaveAttempt(UUID.randomUUID(), ipHash);
         createAndSaveAttempt(UUID.randomUUID(), ipHash);
@@ -76,7 +77,7 @@ class LoginAttemptRepositoryIT {
     }
 
     @Test
-    void countByIpSince_returnsCount() {
+    void countByIpSinceReturnsCount() {
         String ipHash = "iphash_count_" + UUID.randomUUID();
         createAndSaveAttempt(UUID.randomUUID(), ipHash, false, "INVALID_PASSWORD");
         createAndSaveAttempt(UUID.randomUUID(), ipHash, false, "INVALID_PASSWORD");
@@ -89,7 +90,7 @@ class LoginAttemptRepositoryIT {
     }
 
     @Test
-    void countSuccessfulLoginsByUserSince_returnsCount() {
+    void countSuccessfulLoginsByUserSinceReturnsCount() {
         UUID userId = UUID.randomUUID();
         createAndSaveAttempt(userId, "192.168.1.1", true, null);
         createAndSaveAttempt(userId, "192.168.1.1", true, null);
@@ -103,7 +104,7 @@ class LoginAttemptRepositoryIT {
     }
 
     @Test
-    void countByUserIdSince_returnsCount() {
+    void countByUserIdSinceReturnsCount() {
         UUID userId = UUID.randomUUID();
         createAndSaveAttempt(userId, "192.168.1.1");
         createAndSaveAttempt(userId, "192.168.1.2");

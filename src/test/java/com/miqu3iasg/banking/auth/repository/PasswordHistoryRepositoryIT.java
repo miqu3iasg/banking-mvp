@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class PasswordHistoryRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -29,6 +30,9 @@ class PasswordHistoryRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Password History Repository. */
+    @Autowired private PasswordHistoryRepository passwordHistoryRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -40,11 +44,8 @@ class PasswordHistoryRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Password History Repository. */
-    @Autowired private PasswordHistoryRepository passwordHistoryRepository;
-
     @Test
-    void save_persistsPasswordHistory() {
+    void savePersistsPasswordHistory() {
         PasswordHistory history = createHistory();
 
         PasswordHistory saved = passwordHistoryRepository.save(history);
@@ -55,7 +56,7 @@ class PasswordHistoryRepositoryIT {
     }
 
     @Test
-    void findByUserIdOrderByCreatedAtDesc_returnsHistory() {
+    void findByUserIdOrderByCreatedAtDescReturnsHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
@@ -67,7 +68,7 @@ class PasswordHistoryRepositoryIT {
     }
 
     @Test
-    void findRecentByUserId_returnsLimitedHistory() {
+    void findRecentByUserIdReturnsLimitedHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
@@ -79,7 +80,7 @@ class PasswordHistoryRepositoryIT {
     }
 
     @Test
-    void findByUserIdOrderByCreatedAtDesc_returnsPagedHistory() {
+    void findByUserIdOrderByCreatedAtDescReturnsPagedHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);

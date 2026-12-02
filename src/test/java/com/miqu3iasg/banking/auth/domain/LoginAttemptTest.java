@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class LoginAttemptTest {
 
     @Test
-    void builder_createsValidLoginAttempt() {
+    void builderCreatesValidLoginAttempt() {
         UUID id = UUID.randomUUID();
 
         UUID userId = UUID.randomUUID();
@@ -32,7 +32,7 @@ class LoginAttemptTest {
     }
 
     @Test
-    void successFlag_returnsCorrectValue() {
+    void successFlagReturnsCorrectValue() {
         LoginAttempt successAttempt = LoginAttempt.builder().success(true).build();
 
         LoginAttempt failureAttempt = LoginAttempt.builder().success(false).build();
@@ -42,7 +42,7 @@ class LoginAttemptTest {
     }
 
     @Test
-    void failureReason_returnsCorrectValue() {
+    void failureReasonReturnsCorrectValue() {
         LoginAttempt attempt =
                 LoginAttempt.builder().success(false).failureReason("INVALID_PASSWORD").build();
 
@@ -50,7 +50,7 @@ class LoginAttemptTest {
     }
 
     @Test
-    void lockedOutFlag_returnsCorrectValue() {
+    void lockedOutFlagReturnsCorrectValue() {
         LoginAttempt lockedOut = LoginAttempt.builder().lockedOut(true).build();
 
         LoginAttempt notLockedOut = LoginAttempt.builder().lockedOut(false).build();

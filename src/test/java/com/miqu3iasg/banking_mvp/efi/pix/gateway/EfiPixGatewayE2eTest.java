@@ -34,10 +34,16 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
     private static final String STATUS_REMOVED = "REMOVIDA_PELO_USUARIO_RECEBEDOR";
 
     // Efí Sandbox auto-confirms charges at or below R$10.00.
-    /** The Amount Auto Confirmed. */
+/**
+ * The Amount Auto Confirmed.
+ * @return the result.
+ */
     private static final BigDecimal AMOUNT_AUTO_CONFIRMED = new BigDecimal("0.01");
 
-    /** The Amount Stays Active. */
+/**
+ * The Amount Stays Active.
+ * @return the result.
+ */
     private static final BigDecimal AMOUNT_STAYS_ACTIVE = new BigDecimal("11.00");
 
     /** The Active Txid. */
@@ -275,10 +281,14 @@ class EfiPixGatewayE2eTest extends AbstractE2eTestSupport {
         return new PixChargeRequest(txid, amount, "E2E Payer", CPF_1, PIX_KEY, 3600);
     }
 
-    /**
-     * Raw Efí JSON body for direct sandbox HTTP assertions. Must match Efí's schema exactly (not
-     * our internal DTOs) because these tests exist precisely to catch drift between the two.
-     */
+/**
+ *
+ * Raw Efí JSON body for direct sandbox HTTP assertions. Must match Efí's schema exactly (not
+ * our internal DTOs) because these tests exist precisely to catch drift between the two.
+ *
+ * @param amount the amount.
+ * @return the result.
+ */
     private String efiChargeJson(BigDecimal amount) {
         return """
 			{

@@ -2,9 +2,13 @@ package com.miqu3iasg.banking.pix.domain;
 
 /** Lifecycle status of a PIX charge. */
 public enum PixChargeStatus {
+/** The PENDING. */
     PENDING,
+/** The PAID. */
     PAID,
+/** The CANCELLED. */
     CANCELLED,
+/** The EXPIRED. */
     EXPIRED;
 
     /**

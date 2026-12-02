@@ -24,12 +24,16 @@ class ApiKeyAuthenticationFilterTest {
     /** The Key Service. */
     @Mock private ApiKeyService apiKeyService;
 
+/** The request. */
     @Mock private HttpServletRequest request;
 
+/** The response. */
     @Mock private HttpServletResponse response;
 
+/** The filterChain. */
     @Mock private jakarta.servlet.FilterChain filterChain;
 
+/** The filter. */
     @InjectMocks private ApiKeyAuthenticationFilter filter;
 
     @BeforeEach
@@ -38,7 +42,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
-    void authenticate_withValidKey_populatesSecurityContext() throws Exception {
+    void authenticateWithValidKeyPopulatesSecurityContext() throws Exception {
         // Arrange
         String rawKey = "bk_valid_key_123";
 
@@ -62,7 +66,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
-    void authenticate_withInvalidKey_leavesContextEmpty() throws Exception {
+    void authenticateWithInvalidKeyLeavesContextEmpty() throws Exception {
         // Arrange
         String rawKey = "bk_invalid_key";
 
@@ -79,7 +83,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
-    void authenticate_withExpiredOrRevokedKey_throwsException() throws Exception {
+    void authenticateWithExpiredOrRevokedKeyThrowsException() throws Exception {
         // Arrange
         String rawKey = "bk_expired_key";
 
@@ -98,7 +102,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
-    void authenticate_withIpMismatch_throwsException() throws Exception {
+    void authenticateWithIpMismatchThrowsException() throws Exception {
         // Arrange
         String rawKey = "bk_valid_key";
 
@@ -117,7 +121,7 @@ class ApiKeyAuthenticationFilterTest {
     }
 
     @Test
-    void authenticate_withoutKeyHeader_leavesContextEmpty() throws Exception {
+    void authenticateWithoutKeyHeaderLeavesContextEmpty() throws Exception {
         // Arrange
         when(request.getHeader("X-API-Key")).thenReturn(null);
 

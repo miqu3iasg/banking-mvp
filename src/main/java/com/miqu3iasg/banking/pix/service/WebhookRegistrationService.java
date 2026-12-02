@@ -42,23 +42,25 @@ public class WebhookRegistrationService {
     /** The Web Client. */
     private final WebClient webClient;
 
-    /**
-     * Constructs a WebhookRegistrationService.
-     *
-     * @param keyRepository the PIX key repository
-     * @param efiPixAuthGateway the Efí Pix auth gateway
-     * @param props the Efí Pix properties
-     * @param webClient the Efí Pix WebClient
-     */
+/**
+ *
+ * Constructs a WebhookRegistrationService.
+ *
+ *
+ * @param keyRepositoryValue the keyRepositoryValue.
+ * @param efiPixAuthGatewayValue the efiPixAuthGatewayValue.
+ * @param propsValue the propsValue.
+ * @param webClientValue the webClientValue.
+ */
     public WebhookRegistrationService(
-            PixKeyRepository keyRepository,
-            EfiPixAuthGateway efiPixAuthGateway,
-            EfiPixProperties props,
-            @Qualifier("efiPixWebClient") WebClient webClient) {
-        this.keyRepository = keyRepository;
-        this.efiPixAuthGateway = efiPixAuthGateway;
-        this.props = props;
-        this.webClient = webClient;
+            PixKeyRepository keyRepositoryValue,
+            EfiPixAuthGateway efiPixAuthGatewayValue,
+            EfiPixProperties propsValue,
+            @Qualifier("efiPixWebClient") WebClient webClientValue) {
+        this.keyRepository = keyRepositoryValue;
+        this.efiPixAuthGateway = efiPixAuthGatewayValue;
+        this.props = propsValue;
+        this.webClient = webClientValue;
     }
 
     /**
@@ -152,9 +154,13 @@ public class WebhookRegistrationService {
         log.info("Webhook registered for PIX key={} url={}", pixKeyValue, props.webhookUrl());
     }
 
-    /**
-     * Request body for PUT /v2/webhook/:chave. Official doc example: {@code { "webhookUrl":
-     * "https://exemplo-pix/webhook?ignorar=" } }
-     */
+/**
+ *
+ * Request body for PUT /v2/webhook/:chave. Official doc example: {@code { "webhookUrl":
+ * "https://exemplo-pix/webhook?ignorar=" } }
+ *
+ * @param webhookUrl the webhookUrl.
+ * @return the result.
+ */
     private record WebhookRegistrationRequest(@JsonProperty("webhookUrl") String webhookUrl) {}
 }

@@ -24,43 +24,50 @@ public class BusinessException extends RuntimeException {
     /** The Timestamp. */
     private final Instant timestamp;
 
+/** The context. */
     private final Map<String, Object> context;
 
-    /**
-     * Constructs a business exception with a message, fault code, and no cause.
-     *
-     * @param message the human-readable error message
-     * @param faultCode the fault code carrying the error identifier and HTTP status
-     */
-    protected BusinessException(String message, FaultCode faultCode) {
-        this(message, faultCode, Collections.emptyMap(), null);
+/**
+ *
+ * Constructs a business exception with a message, fault code, and no cause.
+ *
+ *
+ * @param message the human-readable error message
+ * @param faultCodeValue the faultCodeValue.
+ */
+    protected BusinessException(String message, FaultCode faultCodeValue) {
+        this(message, faultCodeValue, Collections.emptyMap(), null);
     }
 
-    /**
-     * Constructs a business exception with a message, fault code, and cause.
-     *
-     * @param message the human-readable error message
-     * @param faultCode the fault code carrying the error identifier and HTTP status
-     * @param cause the underlying cause, or {@code null}
-     */
-    protected BusinessException(String message, FaultCode faultCode, Throwable cause) {
-        this(message, faultCode, Collections.emptyMap(), cause);
+/**
+ *
+ * Constructs a business exception with a message, fault code, and cause.
+ *
+ *
+ * @param message the human-readable error message
+ * @param faultCodeValue the faultCodeValue.
+ * @param cause the underlying cause, or {@code null}
+ */
+    protected BusinessException(String message, FaultCode faultCodeValue, Throwable cause) {
+        this(message, faultCodeValue, Collections.emptyMap(), cause);
     }
 
-    /**
-     * Constructs a business exception with full context.
-     *
-     * @param message the human-readable error message
-     * @param faultCode the fault code carrying the error identifier and HTTP status
-     * @param context additional context key-value pairs, never {@code null}
-     * @param cause the underlying cause, or {@code null}
-     */
+/**
+ *
+ * Constructs a business exception with full context.
+ *
+ *
+ * @param message the human-readable error message
+ * @param faultCodeValue the faultCodeValue.
+ * @param contextValue the contextValue.
+ * @param cause the underlying cause, or {@code null}
+ */
     protected BusinessException(
-            String message, FaultCode faultCode, Map<String, Object> context, Throwable cause) {
+            String message, FaultCode faultCodeValue, Map<String, Object> contextValue, Throwable cause) {
         super(message, cause, true, false);
-        this.faultCode = validateFaultCode(faultCode);
+        this.faultCode = validateFaultCode(faultCodeValue);
         this.timestamp = Instant.now();
-        this.context = Collections.unmodifiableMap(context);
+        this.context = Collections.unmodifiableMap(contextValue);
     }
 
     /**

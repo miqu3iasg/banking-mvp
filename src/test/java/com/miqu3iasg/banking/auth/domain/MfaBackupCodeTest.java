@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class MfaBackupCodeTest {
 
     @Test
-    void markUsed_setsUsedFlagAndTimestamp() {
+    void markUsedSetsUsedFlagAndTimestamp() {
         MfaBackupCode backupCode = new MfaBackupCode();
 
         Instant beforeMark = Instant.now();
@@ -24,7 +24,7 @@ class MfaBackupCodeTest {
     }
 
     @Test
-    void builder_createsValidBackupCode() {
+    void builderCreatesValidBackupCode() {
         UUID id = UUID.randomUUID();
 
         UUID userId = UUID.randomUUID();
@@ -39,7 +39,7 @@ class MfaBackupCodeTest {
     }
 
     @Test
-    void codeHash_returnsCorrectValue() {
+    void codeHashReturnsCorrectValue() {
         MfaBackupCode backupCode = MfaBackupCode.builder().codeHash("test_hash_value").build();
 
         assertEquals("test_hash_value", backupCode.getCodeHash());

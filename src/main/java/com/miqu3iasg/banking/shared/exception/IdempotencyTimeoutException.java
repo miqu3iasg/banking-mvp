@@ -6,14 +6,16 @@ public class IdempotencyTimeoutException extends RuntimeException {
     /** The Idempotency Key. */
     private final String idempotencyKey;
 
-    /**
-     * Constructs an exception for the given idempotency key.
-     *
-     * @param idempotencyKey the idempotency key that timed out
-     */
-    public IdempotencyTimeoutException(String idempotencyKey) {
-        super("Timed out waiting for idempotency winner: key=[%s]".formatted(idempotencyKey));
-        this.idempotencyKey = idempotencyKey;
+/**
+ *
+ * Constructs an exception for the given idempotency key.
+ *
+ *
+ * @param idempotencyKeyValue the idempotencyKeyValue.
+ */
+    public IdempotencyTimeoutException(String idempotencyKeyValue) {
+        super("Timed out waiting for idempotency winner: key=[%s]".formatted(idempotencyKeyValue));
+        this.idempotencyKey = idempotencyKeyValue;
     }
 
     /**

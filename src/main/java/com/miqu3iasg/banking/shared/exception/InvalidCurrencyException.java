@@ -14,32 +14,36 @@ public class InvalidCurrencyException extends BusinessException {
     /** The Currency Code. */
     private final String currencyCode;
 
-    /**
-     * Constructs an exception for the given currency code.
-     *
-     * @param currencyCode the unrecognized currency code
-     */
-    public InvalidCurrencyException(String currencyCode) {
+/**
+ *
+ * Constructs an exception for the given currency code.
+ *
+ *
+ * @param currencyCodeValue the currencyCodeValue.
+ */
+    public InvalidCurrencyException(String currencyCodeValue) {
         super(
                 TransactionFaultCode.INVALID_CURRENCY.getDefaultMessage(),
                 TransactionFaultCode.INVALID_CURRENCY,
-                Map.of("currencyCode", currencyCode),
+                Map.of("currencyCode", currencyCodeValue),
                 null);
-        this.currencyCode = currencyCode;
+        this.currencyCode = currencyCodeValue;
     }
 
-    /**
-     * Constructs an exception for the given currency code with a cause.
-     *
-     * @param currencyCode the unrecognized currency code
-     * @param cause the underlying cause, or {@code null}
-     */
-    public InvalidCurrencyException(String currencyCode, Throwable cause) {
+/**
+ *
+ * Constructs an exception for the given currency code with a cause.
+ *
+ *
+ * @param currencyCodeValue the currencyCodeValue.
+ * @param cause the underlying cause, or {@code null}
+ */
+    public InvalidCurrencyException(String currencyCodeValue, Throwable cause) {
         super(
                 TransactionFaultCode.INVALID_CURRENCY.getDefaultMessage(),
                 TransactionFaultCode.INVALID_CURRENCY,
-                Map.of("currencyCode", currencyCode),
+                Map.of("currencyCode", currencyCodeValue),
                 cause);
-        this.currencyCode = currencyCode;
+        this.currencyCode = currencyCodeValue;
     }
 }

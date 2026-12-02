@@ -83,29 +83,35 @@ public class MfaService {
     /** The Auth Metrics. */
     private final AuthMetrics authMetrics;
 
-    /** The Secure Random. */
+/**
+ * The Secure Random.
+ * @return the result.
+ */
     private final SecureRandom secureRandom = new SecureRandom();
 
-    /** The Base32. */
+/**
+ * The Base32.
+ * @return the result.
+ */
     private final Base32 base32 = new Base32();
 
     @Autowired
     public MfaService(
-            UserRepository userRepository,
-            MfaBackupCodeRepository backupCodeRepository,
-            AuthProperties authProperties,
-            StringRedisTemplate redisTemplate,
-            EncryptionService encryptionService,
-            HashingService hashingService,
-            AuthMetrics authMetrics) {
+            UserRepository userRepositoryValue,
+            MfaBackupCodeRepository backupCodeRepositoryValue,
+            AuthProperties authPropertiesValue,
+            StringRedisTemplate redisTemplateValue,
+            EncryptionService encryptionServiceValue,
+            HashingService hashingServiceValue,
+            AuthMetrics authMetricsValue) {
 
-        this.userRepository = userRepository;
-        this.backupCodeRepository = backupCodeRepository;
-        this.authProperties = authProperties;
-        this.redisTemplate = redisTemplate;
-        this.encryptionService = encryptionService;
-        this.hashingService = hashingService;
-        this.authMetrics = authMetrics;
+        this.userRepository = userRepositoryValue;
+        this.backupCodeRepository = backupCodeRepositoryValue;
+        this.authProperties = authPropertiesValue;
+        this.redisTemplate = redisTemplateValue;
+        this.encryptionService = encryptionServiceValue;
+        this.hashingService = hashingServiceValue;
+        this.authMetrics = authMetricsValue;
     }
 
     /**
@@ -288,7 +294,11 @@ public class MfaService {
         log.info("MFA disabled for user: {}", user.getId());
     }
 
-    /** Returns the number of unused backup codes remaining for the user. */
+/**
+ * Returns the number of unused backup codes remaining for the user.
+ * @param userId the userId.
+ * @return the result.
+ */
     public int getRemainingBackupCodes(UUID userId) {
         return backupCodeRepository.countByUserIdAndUsedFalse(userId);
     }
@@ -342,10 +352,14 @@ public class MfaService {
         }
     }
 
-    /**
-     * Generates a single backup code of the specified length using a safe alphabet that excludes
-     * visually ambiguous characters (0/O, 1/I/l).
-     */
+/**
+ *
+ * Generates a single backup code of the specified length using a safe alphabet that excludes
+ * visually ambiguous characters (0/O, 1/I/l).
+ *
+ * @param length the length.
+ * @return the result.
+ */
     private String generateBackupCode(int length) {
         final String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -365,20 +379,30 @@ public class MfaService {
                 .toList();
     }
 
-    /**
-     * Constant-time string comparison to prevent timing oracle attacks. Returns {@code false} if
-     * either argument is null.
-     */
+/**
+ *
+ * Constant-time string comparison to prevent timing oracle attacks. Returns {@code false} if
+ * either argument is null.
+ *
+ * @param a the a.
+ * @param b the b.
+ * @return the result.
+ */
     private boolean constantTimeEquals(String a, String b) {
         if (a == null || b == null) return false;
         return constantTimeEquals(
                 a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * Constant-time byte-array comparison. Always iterates the full length of {@code a} regardless
-     * of mismatches.
-     */
+/**
+ *
+ * Constant-time byte-array comparison. Always iterates the full length of {@code a} regardless
+ * of mismatches.
+ *
+ * @param a the a.
+ * @param b the b.
+ * @return the result.
+ */
     private boolean constantTimeEquals(byte[] a, byte[] b) {
         if (a.length != b.length) return false;
         int result = 0;

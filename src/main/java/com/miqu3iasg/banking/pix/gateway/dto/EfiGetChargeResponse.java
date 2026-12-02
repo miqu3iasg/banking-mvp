@@ -4,7 +4,15 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
-/** Record EfiGetChargeResponse. */
+/**
+ * Record EfiGetChargeResponse.
+ * @param txid the txid.
+ * @param status the status.
+ * @param copyPaste the copyPaste.
+ * @param location the location.
+ * @param revision the revision.
+ * @param payments the payments.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EfiGetChargeResponse(
         String txid,
@@ -22,10 +30,15 @@ public record EfiGetChargeResponse(
         @JsonProperty("revisao") int revision,
         @JsonProperty("pix") List<PixPayment> payments) {
 
-    /**
-     * Payment details embedded in the charge when status is CONCLUIDA. Mirrors the webhook payload
-     * structure.
-     */
+/**
+ * Payment details embedded in the charge when status is CONCLUIDA. Mirrors the webhook payload
+ * structure.
+ * @param endToEndId the endToEndId.
+ * @param txid the txid.
+ * @param amount the amount.
+ * @param timestamp the timestamp.
+ * @param payerInfo the payerInfo.
+ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PixPayment(
             String endToEndId,

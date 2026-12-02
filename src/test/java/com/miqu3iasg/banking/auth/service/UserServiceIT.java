@@ -27,6 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Transactional
 class UserServiceIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -34,6 +35,15 @@ class UserServiceIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The User Service. */
+    @Autowired private UserService userService;
+
+/** The userRepository. */
+    @Autowired private UserRepository userRepository;
+
+/** The roleRepository. */
+    @Autowired private RoleRepository roleRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -45,15 +55,8 @@ class UserServiceIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The User Service. */
-    @Autowired private UserService userService;
-
-    @Autowired private UserRepository userRepository;
-
-    @Autowired private RoleRepository roleRepository;
-
     @Test
-    void createUser_whenValid_thenCreatesUser() {
+    void createUserWhenValidThenCreatesUser() {
         String email = "user_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";
@@ -67,7 +70,7 @@ class UserServiceIT {
     }
 
     @Test
-    void createUser_whenEmailAlreadyExists_thenThrowsException() {
+    void createUserWhenEmailAlreadyExistsThenThrowsException() {
         String email = "duplicate_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";
@@ -80,7 +83,7 @@ class UserServiceIT {
     }
 
     @Test
-    void createUser_whenInvalidEmail_thenThrowsException() {
+    void createUserWhenInvalidEmailThenThrowsException() {
         String email = "invalid-email";
 
         String password = "SecurePass123!";
@@ -90,7 +93,7 @@ class UserServiceIT {
     }
 
     @Test
-    void createUser_whenWeakPassword_thenThrowsException() {
+    void createUserWhenWeakPasswordThenThrowsException() {
         String email = "user_" + UUID.randomUUID() + "@example.com";
 
         String password = "weak";
@@ -100,7 +103,7 @@ class UserServiceIT {
     }
 
     @Test
-    void findByEmail_whenExists_thenReturnUser() {
+    void findByEmailWhenExistsThenReturnUser() {
         String email = "find_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";
@@ -114,14 +117,14 @@ class UserServiceIT {
     }
 
     @Test
-    void findByEmail_whenNotExists_thenReturnEmpty() {
+    void findByEmailWhenNotExistsThenReturnEmpty() {
         Optional<User> found = userService.findByEmail("nonexistent@example.com");
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void updateLastLogin_whenUserExists_thenUpdatesTimestamp() {
+    void updateLastLoginWhenUserExistsThenUpdatesTimestamp() {
         String email = "login_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";
@@ -135,7 +138,7 @@ class UserServiceIT {
     }
 
     @Test
-    void suspendUser_whenValid_thenSuspendsUser() {
+    void suspendUserWhenValidThenSuspendsUser() {
         String email = "suspend_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";
@@ -150,7 +153,7 @@ class UserServiceIT {
     }
 
     @Test
-    void unsuspendUser_whenValid_thenRestoresUser() {
+    void unsuspendUserWhenValidThenRestoresUser() {
         String email = "unsuspend_" + UUID.randomUUID() + "@example.com";
 
         String password = "SecurePass123!";

@@ -30,7 +30,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenRedisUnavailable_thenReturnsTrueFailClosed() {
+    void isBlacklistedWhenRedisUnavailableThenReturnsTrueFailClosed() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti"))
                 .thenThrow(new RuntimeException("Redis connection refused"));
 
@@ -40,7 +40,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenTokenNotBlacklisted_thenReturnsFalse() {
+    void isBlacklistedWhenTokenNotBlacklistedThenReturnsFalse() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti")).thenReturn(false);
 
         boolean result = blacklistService.isBlacklisted("some-jti");
@@ -49,7 +49,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void isBlacklisted_whenTokenBlacklisted_thenReturnsTrue() {
+    void isBlacklistedWhenTokenBlacklistedThenReturnsTrue() {
         when(redisTemplate.hasKey("auth:token:blacklist:some-jti")).thenReturn(true);
 
         boolean result = blacklistService.isBlacklisted("some-jti");
@@ -58,7 +58,7 @@ class TokenBlacklistServiceFailClosedTest {
     }
 
     @Test
-    void blacklistToken_whenRedisUnavailable_thenLogsWarningAndDoesNotThrow() {
+    void blacklistTokenWhenRedisUnavailableThenLogsWarningAndDoesNotThrow() {
         when(redisTemplate.opsForValue())
                 .thenThrow(new RuntimeException("Redis connection refused"));
 

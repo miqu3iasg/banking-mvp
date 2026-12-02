@@ -58,35 +58,44 @@ public class BoletoMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
+/**
+ * The gatewayTimers.
+ * @return the result.
+ */
     private final ConcurrentHashMap<String, Timer> gatewayTimers = new ConcurrentHashMap<>();
 
     /** The Issuance Timer. */
     private final Timer issuanceTimer;
 
-    /**
-     * Constructs BoletoMetrics with the given meter registry.
-     *
-     * @param registry the Micrometer meter registry, never {@code null}
-     */
-    public BoletoMetrics(MeterRegistry registry) {
-        this.registry = registry;
+/**
+ *
+ * Constructs BoletoMetrics with the given meter registry.
+ *
+ *
+ * @param registryValue the registryValue.
+ */
+    public BoletoMetrics(MeterRegistry registryValue) {
+        this.registry = registryValue;
         this.issuanceTimer =
                 Timer.builder(ISSUANCE_DURATION)
                         .description("End-to-end latency of boleto issuance gateway call")
                         .publishPercentileHistogram()
                         .sla(Duration.ofMillis(500), Duration.ofSeconds(2), Duration.ofSeconds(5))
-                        .register(registry);
+                        .register(registryValue);
     }
 
-    /**
-     * Wraps an individual Efí Bank Cobranças API call with timing and error recording. Uses {@link
-     * ConcurrentHashMap} to avoid Timer builder allocation on every call.
-     *
-     * @param operation the operation name tag
-     * @param supplier the call to time
-     * @param <T> the result type
-     * @return the result of the call
-     */
+/**
+ * /**
+ * /**
+ * Wraps an individual Efí Bank Cobranças API call with timing and error recording. Uses {@link
+ * ConcurrentHashMap} to avoid Timer builder allocation on every call.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param operation the operation name tag..
+ * @param supplier the call to time..
+ * @return the timed result.
+ */
     public <T> T timeGatewayCall(String operation, Supplier<T> supplier) {
         var timer =
                 gatewayTimers.computeIfAbsent(
@@ -111,13 +120,16 @@ public class BoletoMetrics {
         }
     }
 
-    /**
-     * Times a boleto issuance operation.
-     *
-     * @param supplier the operation to time
-     * @param <T> the result type
-     * @return the result of the operation
-     */
+/**
+ * /**
+ * /**
+ * Times a boleto issuance operation.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param supplier the operation to time..
+ * @return the timed result.
+ */
     public <T> T timeBoletoIssuance(Supplier<T> supplier) {
         return issuanceTimer.record(supplier);
     }

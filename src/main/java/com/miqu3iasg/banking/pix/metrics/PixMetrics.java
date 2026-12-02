@@ -67,24 +67,33 @@ public class PixMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
+/**
+ * The gatewayTimers.
+ * @return the result.
+ */
     private final ConcurrentHashMap<String, Timer> gatewayTimers = new ConcurrentHashMap<>();
 
-    /**
-     * Constructs PixMetrics with the given meter registry.
-     *
-     * @param registry the Micrometer meter registry, never {@code null}
-     */
-    public PixMetrics(MeterRegistry registry) {
-        this.registry = registry;
+/**
+ *
+ * Constructs PixMetrics with the given meter registry.
+ *
+ *
+ * @param registryValue the registryValue.
+ */
+    public PixMetrics(MeterRegistry registryValue) {
+        this.registry = registryValue;
     }
 
-    /**
-     * Times a PIX charge creation operation end-to-end.
-     *
-     * @param operation the operation to time
-     * @param <T> the result type
-     * @return the result of the operation
-     */
+/**
+ * /**
+ * /**
+ * Times a PIX charge creation operation end-to-end.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param operation the operation to time..
+ * @return the timed result.
+ */
     public <T> T timeChargeCreation(Supplier<T> operation) {
         var timer =
                 Timer.builder(CHARGE_DURATION)
@@ -102,15 +111,18 @@ public class PixMetrics {
         }
     }
 
-    /**
-     * Wraps an individual Efí Bank API call with timing and error recording. Uses {@link
-     * ConcurrentHashMap} to avoid Timer builder allocation on every call.
-     *
-     * @param operation the operation name tag (e.g. "createCharge", "getCharge")
-     * @param supplier the call to time
-     * @param <T> the result type
-     * @return the result of the call
-     */
+/**
+ * /**
+ * /**
+ * Wraps an individual Efí Bank API call with timing and error recording. Uses {@link
+ * ConcurrentHashMap} to avoid Timer builder allocation on every call.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param operation the operation name tag (e.g. "createCharge", "getCharge")..
+ * @param supplier the call to time..
+ * @return the timed result.
+ */
     public <T> T timeGatewayCall(String operation, Supplier<T> supplier) {
         var timer =
                 gatewayTimers.computeIfAbsent(

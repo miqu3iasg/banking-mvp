@@ -22,14 +22,19 @@ class RateLimitingFilterTest {
     /** The Filter. */
     @Mock private RedisRateLimiter redisRateLimiter;
 
+/** The authProperties. */
     @Mock private AuthProperties authProperties;
 
+/** The request. */
     @Mock private HttpServletRequest request;
 
+/** The response. */
     @Mock private HttpServletResponse response;
 
+/** The filterChain. */
     @Mock private FilterChain filterChain;
 
+/** The filter. */
     private RateLimitingFilter filter;
 
     /** The String Writer. */
@@ -49,7 +54,7 @@ class RateLimitingFilterTest {
     }
 
     @Test
-    void generalRateLimit_notExceeded_allowsRequest() throws Exception {
+    void generalRateLimitNotExceededAllowsRequest() throws Exception {
         when(redisRateLimiter.tryConsumeGeneral(anyString())).thenReturn(true);
         when(request.getServletPath()).thenReturn("/api/v1/auth/other");
         when(request.getRemoteAddr()).thenReturn("1.2.3.4");
@@ -61,7 +66,7 @@ class RateLimitingFilterTest {
     }
 
     @Test
-    void generalRateLimit_exceeded_returns429() throws Exception {
+    void generalRateLimitExceededReturns429() throws Exception {
         when(redisRateLimiter.tryConsumeGeneral(anyString())).thenReturn(false);
         when(request.getRemoteAddr()).thenReturn("5.6.7.8");
         when(request.getServletPath()).thenReturn("/api/v1/auth/any");
@@ -78,7 +83,7 @@ class RateLimitingFilterTest {
     }
 
     @Test
-    void loginRateLimit_exceeded_returns429() throws Exception {
+    void loginRateLimitExceededReturns429() throws Exception {
         when(redisRateLimiter.tryConsumeGeneral(anyString())).thenReturn(true);
         when(redisRateLimiter.tryConsumeLogin(anyString())).thenReturn(false);
         when(request.getRemoteAddr()).thenReturn("9.9.9.9");
@@ -96,7 +101,7 @@ class RateLimitingFilterTest {
     }
 
     @Test
-    void trustedProxyIp_respectsXForwardedForHeader() throws Exception {
+    void trustedProxyIpRespectsXForwardedForHeader() throws Exception {
         // Simulate a trusted proxy configuration
         AuthProperties.Security security = mock(AuthProperties.Security.class);
         when(security.getTrustedProxyIps()).thenReturn(List.of("10.0.0.1"));

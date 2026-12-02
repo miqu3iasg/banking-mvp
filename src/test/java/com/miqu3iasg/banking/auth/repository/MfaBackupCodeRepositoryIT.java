@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class MfaBackupCodeRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -29,6 +30,9 @@ class MfaBackupCodeRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Mfa Backup Code Repository. */
+    @Autowired private MfaBackupCodeRepository mfaBackupCodeRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -40,12 +44,9 @@ class MfaBackupCodeRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The Mfa Backup Code Repository. */
-    @Autowired private MfaBackupCodeRepository mfaBackupCodeRepository;
-
     @Test
     @Transactional
-    void save_persistsBackupCode() {
+    void savePersistsBackupCode() {
         MfaBackupCode backupCode = createBackupCode();
 
         MfaBackupCode saved = mfaBackupCodeRepository.save(backupCode);
@@ -57,7 +58,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void findByCodeHash_returnsBackupCode() {
+    void findByCodeHashReturnsBackupCode() {
         String codeHash = "hash_" + UUID.randomUUID();
 
         MfaBackupCode backupCode = createBackupCode();
@@ -72,7 +73,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void findByCodeHashAndUsedFalse_returnsUnusedCode() {
+    void findByCodeHashAndUsedFalseReturnsUnusedCode() {
         MfaBackupCode backupCode = createBackupCode();
         mfaBackupCodeRepository.save(backupCode);
 
@@ -85,7 +86,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void findByCodeHashAndUsedFalse_whenUsed_returnsEmpty() {
+    void findByCodeHashAndUsedFalseWhenUsedReturnsEmpty() {
         MfaBackupCode backupCode = createBackupCode();
         backupCode.setUsed(true);
         mfaBackupCodeRepository.save(backupCode);
@@ -98,7 +99,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void countByUserIdAndUsedFalse_returnsCount() {
+    void countByUserIdAndUsedFalseReturnsCount() {
         UUID userId = UUID.randomUUID();
         createAndSaveBackupCode(userId, false);
         createAndSaveBackupCode(userId, false);
@@ -111,7 +112,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void countByUserIdAndUsedFalse_whenAllUsed_returnsZero() {
+    void countByUserIdAndUsedFalseWhenAllUsedReturnsZero() {
         UUID userId = UUID.randomUUID();
         createAndSaveBackupCode(userId, true);
 
@@ -122,7 +123,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void findByUserIdAndUsedFalse_returnsUnusedCodes() {
+    void findByUserIdAndUsedFalseReturnsUnusedCodes() {
         UUID userId = UUID.randomUUID();
         createAndSaveBackupCode(userId, false);
         createAndSaveBackupCode(userId, false);
@@ -134,7 +135,7 @@ class MfaBackupCodeRepositoryIT {
 
     @Test
     @Transactional
-    void deleteByUserId_deletesCodes() {
+    void deleteByUserIdDeletesCodes() {
         UUID userId = UUID.randomUUID();
         createAndSaveBackupCode(userId, false);
         createAndSaveBackupCode(userId, false);

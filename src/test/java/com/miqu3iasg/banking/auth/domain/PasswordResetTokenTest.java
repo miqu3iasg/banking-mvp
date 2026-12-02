@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class PasswordResetTokenTest {
 
     @Test
-    void isExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isExpiredWhenExpiresAtInFutureReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -18,7 +18,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isExpired_whenExpiresAtInPast_returnsTrue() {
+    void isExpiredWhenExpiresAtInPastReturnsTrue() {
         PasswordResetToken token = new PasswordResetToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -26,7 +26,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenNotConsumedAndNotExpired_returnsTrue() {
+    void isValidWhenNotConsumedAndNotExpiredReturnsTrue() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -35,7 +35,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenConsumed_returnsFalse() {
+    void isValidWhenConsumedReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(true);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -44,7 +44,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenExpired_returnsFalse() {
+    void isValidWhenExpiredReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().minusSeconds(3600));
@@ -53,7 +53,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void consume_setsConsumedFlagAndTimestamp() {
+    void consumeSetsConsumedFlagAndTimestamp() {
         PasswordResetToken token = new PasswordResetToken();
 
         Instant beforeConsume = Instant.now();
@@ -67,7 +67,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void incrementAttempt_increasesCounter() {
+    void incrementAttemptIncreasesCounter() {
         PasswordResetToken token = new PasswordResetToken();
         token.setAttemptCount(0);
 
@@ -77,7 +77,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void incrementAttempt_whenMultipleAttempts_incrementsCorrectly() {
+    void incrementAttemptWhenMultipleAttemptsIncrementsCorrectly() {
         PasswordResetToken token = new PasswordResetToken();
         token.setAttemptCount(0);
 
@@ -89,7 +89,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void builder_createsValidToken() {
+    void builderCreatesValidToken() {
         UUID id = UUID.randomUUID();
 
         UUID userId = UUID.randomUUID();

@@ -42,19 +42,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class MfaEnforcementIT {
 
-    /** The Port. */
-    @LocalServerPort private int port;
-
-    @Autowired private UserRepository userRepository;
-
-    @Autowired private RoleRepository roleRepository;
-
-    @Autowired private JwtService jwtService;
-
-    @Autowired private MfaChallengeService mfaChallengeService;
-
-    @Autowired private JdbcTemplate jdbcTemplate;
-
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -62,20 +50,28 @@ class MfaEnforcementIT {
                     .withUsername("test")
                     .withPassword("test");
 
+/** The Container. */
     @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
-    @DynamicPropertySource
-    static void configureDataSource(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.data.redis.host", REDIS::getHost);
-        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
-        registry.add("outbox.processor.enabled", () -> "false");
-    }
+    /** The Port. */
+    @LocalServerPort private int port;
+
+/** The userRepository. */
+    @Autowired private UserRepository userRepository;
+
+/** The roleRepository. */
+    @Autowired private RoleRepository roleRepository;
+
+/** The jwtService. */
+    @Autowired private JwtService jwtService;
+
+/** The mfaChallengeService. */
+    @Autowired private MfaChallengeService mfaChallengeService;
+
+/** The jdbcTemplate. */
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     /** The Web Test Client. */
     private WebTestClient webTestClient;
@@ -88,6 +84,17 @@ class MfaEnforcementIT {
 
     /** The Mfa User. */
     private UUID mfaUserId;
+
+    @DynamicPropertySource
+    static void configureDataSource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("outbox.processor.enabled", () -> "false");
+    }
 
     @BeforeEach
     void setUp() {
@@ -159,7 +166,7 @@ class MfaEnforcementIT {
     class MfaEnforcement {
 
         @Test
-        void protectedEndpoint_rejectsMfaUserWithoutCompletedChallenge() {
+        void protectedEndpointRejectsMfaUserWithoutCompletedChallenge() {
             webTestClient
                     .get()
                     .uri("/accounts/{id}", mfaUserId)
@@ -179,7 +186,7 @@ class MfaEnforcementIT {
             }
 
             @Test
-            void protectedEndpoint_acceptsMfaUserWithCompletedChallenge() {
+            void protectedEndpointAcceptsMfaUserWithCompletedChallenge() {
                 var response =
                         webTestClient
                                 .get()

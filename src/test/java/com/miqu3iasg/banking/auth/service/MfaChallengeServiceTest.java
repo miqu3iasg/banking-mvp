@@ -19,6 +19,7 @@ class MfaChallengeServiceTest {
     /** The Redis Template. */
     private StringRedisTemplate redisTemplate;
 
+/** The valueOps. */
     private ValueOperations<String, String> valueOps;
 
     @BeforeEach
@@ -30,7 +31,7 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void recordCompletedChallenge_whenCalled_thenStoresMarkerWithShortTtl() {
+    void recordCompletedChallengeWhenCalledThenStoresMarkerWithShortTtl() {
         UUID userId = UUID.randomUUID();
 
         mfaChallengeService.recordCompletedChallenge(userId);
@@ -41,7 +42,7 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void hasCompletedChallenge_whenMarkerExists_thenReturnsTrue() {
+    void hasCompletedChallengeWhenMarkerExistsThenReturnsTrue() {
         UUID userId = UUID.randomUUID();
 
         String key = "mfa:challenge:" + userId;
@@ -54,7 +55,7 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void hasCompletedChallenge_whenMarkerDoesNotExist_thenReturnsFalse() {
+    void hasCompletedChallengeWhenMarkerDoesNotExistThenReturnsFalse() {
         UUID userId = UUID.randomUUID();
 
         String key = "mfa:challenge:" + userId;
@@ -67,7 +68,7 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void clearChallenge_whenCalled_thenRemovesMarker() {
+    void clearChallengeWhenCalledThenRemovesMarker() {
         UUID userId = UUID.randomUUID();
 
         String key = "mfa:challenge:" + userId;

@@ -21,7 +21,7 @@ import org.springframework.data.redis.core.ValueOperations;
 class LockoutServiceTest {
 
     @Test
-    void isRateLimited_whenRedisUnavailable_thenReturnsTrueFailClosed() {
+    void isRateLimitedWhenRedisUnavailableThenReturnsTrueFailClosed() {
         // Given: Redis throws when reading the counter
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
         ValueOperations<String, String> ops = mock(ValueOperations.class);
@@ -44,7 +44,7 @@ class LockoutServiceTest {
     }
 
     @Test
-    void isRateLimited_whenRedisAvailableAndBelowLimit_thenReturnsFalse() {
+    void isRateLimitedWhenRedisAvailableAndBelowLimitThenReturnsFalse() {
         // Given: Redis returns a counter below the limit
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
         ValueOperations<String, String> ops = mock(ValueOperations.class);
@@ -67,7 +67,7 @@ class LockoutServiceTest {
     }
 
     @Test
-    void isRateLimited_whenRedisAvailableAndAtLimit_thenReturnsTrue() {
+    void isRateLimitedWhenRedisAvailableAndAtLimitThenReturnsTrue() {
         // Given: Redis returns a counter at the limit
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
         ValueOperations<String, String> ops = mock(ValueOperations.class);

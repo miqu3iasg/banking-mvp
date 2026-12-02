@@ -23,8 +23,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     /** The Trusted Proxy Ips. */
     private final Set<String> trustedProxyIps;
 
-    public RateLimitingFilter(RedisRateLimiter redisRateLimiter, AuthProperties authProperties) {
-        this.redisRateLimiter = redisRateLimiter;
+    public RateLimitingFilter(RedisRateLimiter redisRateLimiterValue, AuthProperties authProperties) {
+        this.redisRateLimiter = redisRateLimiterValue;
         Set<String> configuredProxies =
                 authProperties.getSecurity() != null
                                 && authProperties.getSecurity().getTrustedProxyIps() != null

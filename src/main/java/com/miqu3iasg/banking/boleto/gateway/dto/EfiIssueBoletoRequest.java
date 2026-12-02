@@ -6,9 +6,11 @@ import java.util.List;
 
 /**
  * Request body for {@code POST /v1/charge/one-step} (Efí Bank Cobranças API).
- *
  * <p>Amount is represented in <strong>cents</strong> (integer), e.g. R$ 59.90 → 5990. Customer can
  * be a natural person (CPF) or a legal entity (CNPJ via juridical_person).
+ * @param items the items.
+ * @param metadata the metadata.
+ * @param payment the payment.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EfiIssueBoletoRequest(List<Item> items, Metadata metadata, Payment payment) {

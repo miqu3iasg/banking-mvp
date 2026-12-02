@@ -25,8 +25,8 @@ public class MfaChallengeService {
     /** The Redis Template. */
     private final StringRedisTemplate redisTemplate;
 
-    public MfaChallengeService(StringRedisTemplate redisTemplate) {
-        this.redisTemplate = redisTemplate;
+    public MfaChallengeService(StringRedisTemplate redisTemplateValue) {
+        this.redisTemplate = redisTemplateValue;
     }
 
     /**

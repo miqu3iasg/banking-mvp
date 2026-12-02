@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class PasswordHistoryTest {
 
     @Test
-    void builder_createsValidPasswordHistory() {
+    void builderCreatesValidPasswordHistory() {
         UUID id = UUID.randomUUID();
 
         UUID userId = UUID.randomUUID();
@@ -32,7 +32,7 @@ class PasswordHistoryTest {
     }
 
     @Test
-    void createdAt_returnsCorrectTimestamp() {
+    void createdAtReturnsCorrectTimestamp() {
         Instant createdAt = Instant.now().minusSeconds(3600);
 
         PasswordHistory history = PasswordHistory.builder().createdAt(createdAt).build();
@@ -41,7 +41,7 @@ class PasswordHistoryTest {
     }
 
     @Test
-    void passwordHash_returnsCorrectHash() {
+    void passwordHashReturnsCorrectHash() {
         String hash = "bcrypt$12$abcdefghijklmnopqrstuv";
 
         PasswordHistory history = PasswordHistory.builder().passwordHash(hash).build();

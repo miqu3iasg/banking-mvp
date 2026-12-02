@@ -23,12 +23,16 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     /** The Charge Repository. */
     @Autowired private PixChargeRepository chargeRepository;
 
+/** The accountRepository. */
     @Autowired private AccountRepository accountRepository;
 
+/** The scheduler. */
     @Autowired private PixExpirationScheduler scheduler;
 
+/** The jdbcTemplate. */
     @Autowired private JdbcTemplate jdbcTemplate;
 
+/** The entityManager. */
     @Autowired private EntityManager entityManager;
 
     @BeforeEach
@@ -85,7 +89,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     }
 
     @Test
-    void expireCharges_whenChargeIsExpired_transitionsToExpiredStatus() {
+    void expireChargesWhenChargeIsExpiredTransitionsToExpiredStatus() {
         UUID expiredChargeId = insertExpiredCharge();
 
         scheduler.expirePendingCharges();
@@ -95,7 +99,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     }
 
     @Test
-    void expireCharges_whenChargeIsNotExpired_remainsPending() {
+    void expireChargesWhenChargeIsNotExpiredRemainsPending() {
         UUID validChargeId = insertValidPendingCharge();
 
         scheduler.expirePendingCharges();
@@ -105,7 +109,7 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
     }
 
     @Test
-    void expireCharges_whenRunTwice_secondRunIsNoOp() {
+    void expireChargesWhenRunTwiceSecondRunIsNoOp() {
         UUID expiredChargeId = insertExpiredCharge();
 
         scheduler.expirePendingCharges();

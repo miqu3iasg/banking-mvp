@@ -32,6 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class UserRepositoryIT {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -39,6 +40,12 @@ class UserRepositoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The User Repository. */
+    @Autowired private UserRepository userRepository;
+
+/** The roleRepository. */
+    @Autowired private RoleRepository roleRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -50,11 +57,6 @@ class UserRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    /** The User Repository. */
-    @Autowired private UserRepository userRepository;
-
-    @Autowired private RoleRepository roleRepository;
-
     @BeforeEach
     void setUp() {
         // Create default role if not exists
@@ -64,7 +66,7 @@ class UserRepositoryIT {
     }
 
     @Test
-    void save_persistsUser() {
+    void savePersistsUser() {
         String email = "user1_" + UUID.randomUUID() + "@example.com";
 
         User user = createUser(email, null);
@@ -75,7 +77,7 @@ class UserRepositoryIT {
     }
 
     @Test
-    void findByEmailWithRoles_returnsUserWithRoles() {
+    void findByEmailWithRolesReturnsUserWithRoles() {
         RoleEntity role = roleRepository.findByName(Role.ROLE_USER).get();
 
         String email = "user2_" + UUID.randomUUID() + "@example.com";
@@ -88,7 +90,7 @@ class UserRepositoryIT {
     }
 
     @Test
-    void findByIdWithRoles_returnsUserWithRoles() {
+    void findByIdWithRolesReturnsUserWithRoles() {
         RoleEntity role = roleRepository.findByName(Role.ROLE_USER).get();
 
         String email = "user3_" + UUID.randomUUID() + "@example.com";
@@ -102,7 +104,7 @@ class UserRepositoryIT {
     }
 
     @Test
-    void existsByEmail_returnsTrueWhenEmailExists() {
+    void existsByEmailReturnsTrueWhenEmailExists() {
         String email = "user4_" + UUID.randomUUID() + "@example.com";
         createUser(email, null);
 
@@ -112,7 +114,7 @@ class UserRepositoryIT {
     }
 
     @Test
-    void existsByEmail_returnsFalseWhenEmailNotExists() {
+    void existsByEmailReturnsFalseWhenEmailNotExists() {
         boolean exists = userRepository.existsByEmail("nonexistent@example.com");
 
         assertThat(exists).isFalse();
@@ -120,7 +122,7 @@ class UserRepositoryIT {
 
     @Test
     @Transactional
-    void updateLastLoginAt_updatesTimestamp() {
+    void updateLastLoginAtUpdatesTimestamp() {
         String email = "user5_" + UUID.randomUUID() + "@example.com";
 
         User user = createUser(email, null);
@@ -133,14 +135,14 @@ class UserRepositoryIT {
     }
 
     @Test
-    void findByEmailWithRoles_whenUserNotFound_returnsEmpty() {
+    void findByEmailWithRolesWhenUserNotFoundReturnsEmpty() {
         Optional<User> found = userRepository.findByEmailWithRoles("nonexistent@example.com");
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void findByEmailWithRoles_whenUserHasNoRoles_returnsUserWithEmptyRoles() {
+    void findByEmailWithRolesWhenUserHasNoRolesReturnsUserWithEmptyRoles() {
         String email = "user6_" + UUID.randomUUID() + "@example.com";
         createUser(email, null);
 

@@ -53,6 +53,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 /** Class TransactionAuditOutboxIntegrationTest. */
 public class TransactionAuditOutboxIntegrationTest {
 
+/** The Container. */
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
@@ -60,6 +61,21 @@ public class TransactionAuditOutboxIntegrationTest {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Outbox Processor. */
+    @Autowired private OutboxProcessor outboxProcessor;
+
+/** The outboxRepository. */
+    @Autowired private OutboxRepository outboxRepository;
+
+/** The auditLogRepository. */
+    @Autowired private AuditLogRepository auditLogRepository;
+
+/** The objectMapper. */
+    @Autowired private ObjectMapper objectMapper;
+
+/** The transactionAuditService. */
+    @MockitoBean private TransactionAuditService transactionAuditService;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -71,17 +87,6 @@ public class TransactionAuditOutboxIntegrationTest {
         registry.add("outbox.processor.enabled", () -> "true");
     }
 
-    /** The Outbox Processor. */
-    @Autowired private OutboxProcessor outboxProcessor;
-
-    @Autowired private OutboxRepository outboxRepository;
-
-    @Autowired private AuditLogRepository auditLogRepository;
-
-    @Autowired private ObjectMapper objectMapper;
-
-    @MockitoBean private TransactionAuditService transactionAuditService;
-
     @BeforeEach
     public void setup() {
         outboxRepository.deleteAll();
@@ -89,7 +94,7 @@ public class TransactionAuditOutboxIntegrationTest {
     }
 
     @Test
-    public void poolAndProcess_whenPayloadIsValid_marksEventProcessedAndCallsAuditService()
+    public void poolAndProcessWhenPayloadIsValidMarksEventProcessedAndCallsAuditService()
             throws Exception {
         // Arrange
         UUID txId = UUID.randomUUID();
@@ -127,7 +132,7 @@ public class TransactionAuditOutboxIntegrationTest {
     }
 
     @Test
-    public void poolAndProcess_whenServiceFails_marksEventPendingAndIncrementsAttempts()
+    public void poolAndProcessWhenServiceFailsMarksEventPendingAndIncrementsAttempts()
             throws Exception {
         // Arrange
         UUID txId = UUID.randomUUID();
@@ -167,7 +172,7 @@ public class TransactionAuditOutboxIntegrationTest {
     }
 
     @Test
-    public void poolAndProcess_whenPayloadIsMalformed_marksEventFailed() throws Exception {
+    public void poolAndProcessWhenPayloadIsMalformedMarksEventFailed() throws Exception {
         // Arrange
         OutboxEvent event =
                 OutboxEvent.of(
@@ -188,7 +193,7 @@ public class TransactionAuditOutboxIntegrationTest {
     }
 
     @Test
-    public void poolAndProcess_whenAttemptsExhausted_marksEventFailed() throws Exception {
+    public void poolAndProcessWhenAttemptsExhaustedMarksEventFailed() throws Exception {
         // Arrange
         UUID txId = UUID.randomUUID();
         TransactionAuditRetryPayload payload =

@@ -89,87 +89,111 @@ public class AuthProperties {
     @Getter
     @Setter
     public static class Jwt {
+/** The Min. */
         @Min(300)
         @Max(86400)
         private int accessTokenExpirySeconds = 900;
 
+/** The Min. */
         @Min(3600)
         @Max(604800)
         private int refreshTokenExpirySeconds = 604800;
 
+/** The Min. */
         @Min(2048)
         private int keySize = 4096;
 
+/** The publicKeyPath. */
         private String publicKeyPath;
 
+/** The privateKeyPath. */
         private String privateKeyPath;
 
+/** The issuer. */
         private String issuer = "banking-mvp";
 
+/** The audience. */
         private String audience = "banking-mvp-api";
     }
 
     @Getter
     @Setter
     public static class Password {
+/** The Min. */
         @Min(8)
         @Max(128)
         private int minLength = 12;
 
+/** The Min. */
         @Min(1)
         @Max(10)
         private int historyCount = 10;
 
+/** The Min. */
         @Min(86400)
         @Max(7776000)
         private int expiryDays = 90;
 
+/** The requireUppercase. */
         private boolean requireUppercase = true;
 
+/** The requireLowercase. */
         private boolean requireLowercase = true;
 
+/** The requireDigit. */
         private boolean requireDigit = true;
 
+/** The requireSpecial. */
         private boolean requireSpecial = true;
 
+/** The Min. */
         @Min(1)
         @Max(3)
         private int minSpecialChars = 1;
 
+/** The checkHaveIBeenPwned. */
         private boolean checkHaveIBeenPwned = false;
 
+/** The hibpFailClosed. */
         private boolean hibpFailClosed = true;
     }
 
     @Getter
     @Setter
     public static class Lockout {
+/** The Min. */
         @Min(3)
         @Max(10)
         private int maxFailedAttempts = 5;
 
+/** The Min. */
         @Min(60)
         @Max(86400)
         private long initialLockoutSeconds = 300;
 
+/** The Min. */
         @Min(60)
         @Max(604800)
         private long maxLockoutSeconds = 86400;
 
+/** The lockoutMultiplier. */
         private double lockoutMultiplier = 2.0;
     }
 
     @Getter
     @Setter
     public static class RateLimit {
+/** The Min. */
         @Min(10)
         @Max(10000)
         private int requestsPerMinute = 100;
 
+/** The Min. */
         @Min(10)
         @Max(1000)
         private int loginRequestsPerMinute = 10;
 
+/** The Min. */
         @Min(5)
         @Max(100)
         private int passwordResetPerHour = 5;
@@ -178,10 +202,12 @@ public class AuthProperties {
     @Getter
     @Setter
     public static class Session {
+/** The Min. */
         @Min(1)
         @Max(10)
         private int maxConcurrentSessions = 5;
 
+/** The Min. */
         @Min(300)
         @Max(86400)
         private int idleTimeoutSeconds = 1800;
@@ -190,42 +216,52 @@ public class AuthProperties {
     @Getter
     @Setter
     public static class Mfa {
+/** The Min. */
         @Min(30)
         @Max(300)
         private int totpWindowSeconds = 30;
 
+/** The Min. */
         @Min(1)
         @Max(3)
         private int totpTolerance = 1;
 
+/** The Min. */
         @Min(6)
         @Max(16)
         private int backupCodeCount = 8;
 
+/** The Min. */
         @Min(8)
         @Max(16)
         private int backupCodeLength = 10;
 
+/** The issuer. */
         private String issuer = "BankingMVP";
     }
 
     @Getter
     @Setter
     public static class Redis {
+/** The Min. */
         @Min(1)
         @Max(10)
         private int timeoutSeconds = 2;
 
+/** The failOpen. */
         private boolean failOpen = false;
     }
 
     @Getter
     @Setter
     public static class Email {
+/** The enabled. */
         private boolean enabled = true;
 
+/** The resendCooldownMinutes. */
         private int resendCooldownMinutes = 5;
 
+/** The Min. */
         @Min(1)
         @Max(24)
         private int maxResendAttempts = 3;
@@ -260,6 +296,7 @@ public class AuthProperties {
          */
         private List<String> trustedProxyIps = List.of();
 
+/** The publicPaths. */
         private List<String> publicPaths =
                 List.of(
                         "/api/v1/auth/login",
@@ -274,8 +311,10 @@ public class AuthProperties {
                         "/swagger-ui/**",
                         "/v3/api-docs/**");
 
+/** The webhookSignatureRequired. */
         private boolean webhookSignatureRequired = false;
 
+/** The webhookSignatureHeader. */
         private String webhookSignatureHeader = "X-Efi-Signature";
     }
 }

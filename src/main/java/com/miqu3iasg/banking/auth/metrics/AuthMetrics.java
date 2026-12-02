@@ -72,13 +72,15 @@ public class AuthMetrics {
     /** The Registry. */
     private final MeterRegistry registry;
 
-    /**
-     * Constructs AuthMetrics with the given meter registry.
-     *
-     * @param registry the Micrometer meter registry, never {@code null}
-     */
-    public AuthMetrics(MeterRegistry registry) {
-        this.registry = registry;
+/**
+ *
+ * Constructs AuthMetrics with the given meter registry.
+ *
+ *
+ * @param registryValue the registryValue.
+ */
+    public AuthMetrics(MeterRegistry registryValue) {
+        this.registry = registryValue;
     }
 
     /**
@@ -198,13 +200,16 @@ public class AuthMetrics {
                 .increment();
     }
 
-    /**
-     * Times a login operation.
-     *
-     * @param operation the operation to time
-     * @param <T> the result type
-     * @return the result of the operation
-     */
+/**
+ * /**
+ * /**
+ * Times a login operation.
+ * /
+ * /
+ * @param <T> the type parameter T.
+ * @param operation the operation to time..
+ * @return the timed result.
+ */
     public <T> T timeLogin(Supplier<T> operation) {
         Timer timer =
                 Timer.builder(LOGIN_DURATION)

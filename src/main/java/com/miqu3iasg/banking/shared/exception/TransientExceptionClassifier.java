@@ -11,7 +11,7 @@ import org.springframework.dao.TransientDataAccessException;
  * <p>Retryable exceptions include optimistic lock failures, transient data access exceptions, and
  * PSP authentication exceptions. This class is not meant to be instantiated.
  */
-public class TransientExceptionClassifier {
+public final class TransientExceptionClassifier {
 
     private TransientExceptionClassifier() {}
 

@@ -37,6 +37,9 @@ import org.springframework.test.context.DynamicPropertySource;
 /** Class PixServiceIntegrationTest. */
 class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
+    /** The Wire Mock. */
+    static final WireMockServer WIRE_MOCK = new WireMockServer(wireMockConfig().dynamicPort());
+
     /** The Pix Key Value. */
     private static final String PIX_KEY_VALUE = "test-pix-key";
 
@@ -119,9 +122,6 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 		}
 		""";
 
-    /** The Wire Mock. */
-    static final WireMockServer wireMock = new WireMockServer(wireMockConfig().dynamicPort());
-
     /** The Account. */
     private UUID accountId;
 
@@ -130,9 +130,9 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @DynamicPropertySource
     static void overrideEfiProperties(DynamicPropertyRegistry registry) {
-        wireMock.start();
+        WIRE_MOCK.start();
 
-        WireMock.configureFor(wireMock.port());
+        WireMock.configureFor(WIRE_MOCK.port());
 
         registry.add("efi.pix.client-id", () -> "test-client-id");
         registry.add("efi.pix.client-secret", () -> "test-client-secret");
@@ -142,12 +142,12 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
         registry.add("efi.pix.charge-expires-in-seconds", () -> "3600");
         registry.add("efi.pix.response-timeout-in-seconds", () -> "10");
         registry.add("efi.pix.webhook-url", () -> "http://localhost/webhook");
-        registry.add("efi.pix.base-url-override", wireMock::baseUrl);
+        registry.add("efi.pix.base-url-override", WIRE_MOCK::baseUrl);
     }
 
     @AfterAll
     static void stopWireMock() {
-        wireMock.stop();
+        WIRE_MOCK.stop();
     }
 
     @BeforeEach
@@ -213,7 +213,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @AfterEach
     void resetWireMock() {
-        wireMock.resetAll();
+        WIRE_MOCK.resetAll();
     }
 
     @Nested
@@ -269,7 +269,7 @@ class PixServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void createChargeCachesOAuthTokenAcrossSubsequentCalls() {
             createCharge(new BigDecimal("150.00"));
 
-            wireMock.resetAll();
+            WIRE_MOCK.resetAll();
 
             stubFor(
                     put(urlPathMatching("/v2/cob/.*"))

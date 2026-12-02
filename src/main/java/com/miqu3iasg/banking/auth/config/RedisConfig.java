@@ -31,15 +31,18 @@ public class RedisConfig {
 
     public static class TokenBlacklistService {
 
+/** The BLACKLIST_PREFIX. */
         private static final String BLACKLIST_PREFIX = "auth:token:blacklist:";
 
+/** The redisTemplate. */
         private final RedisTemplate<String, String> redisTemplate;
 
+/** The failOpen. */
         private final boolean failOpen;
 
         public TokenBlacklistService(
-                RedisTemplate<String, String> redisTemplate, AuthProperties authProperties) {
-            this.redisTemplate = redisTemplate;
+                RedisTemplate<String, String> redisTemplateValue, AuthProperties authProperties) {
+            this.redisTemplate = redisTemplateValue;
             this.failOpen = authProperties.getRedis().isFailOpen();
         }
 

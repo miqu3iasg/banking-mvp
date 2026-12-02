@@ -16,17 +16,19 @@ public class SameAccountTransferException extends BusinessException {
     /** The Account. */
     private final UUID accountId;
 
-    /**
-     * Constructs an exception for the given account identifier.
-     *
-     * @param accountId the account identifier
-     */
-    public SameAccountTransferException(UUID accountId) {
+/**
+ *
+ * Constructs an exception for the given account identifier.
+ *
+ *
+ * @param accountIdValue the accountIdValue.
+ */
+    public SameAccountTransferException(UUID accountIdValue) {
         super(
-                String.format("Cannot transfer to the same account: %s", accountId),
+                String.format("Cannot transfer to the same account: %s", accountIdValue),
                 TransactionFaultCode.SAME_ACCOUNT_TRANSFER,
-                Map.of("accountId", accountId),
+                Map.of("accountId", accountIdValue),
                 null);
-        this.accountId = accountId;
+        this.accountId = accountIdValue;
     }
 }

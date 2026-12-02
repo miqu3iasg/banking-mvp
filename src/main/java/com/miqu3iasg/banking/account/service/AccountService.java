@@ -53,29 +53,31 @@ public class AccountService {
     /** The Retry Template. */
     private final RetryTemplate retryTemplate;
 
-    /**
-     * Constructs an AccountService.
-     *
-     * @param accountRepository the account repository
-     * @param metrics the account metrics
-     * @param documentValidator the document validator
-     * @param accountStateTransitions the account state transitions executor
-     * @param accountNumberGenerator the account number generator
-     * @param retryTemplate the retry template for lock contention
-     */
+/**
+ *
+ * Constructs an AccountService.
+ *
+ *
+ * @param accountRepositoryValue the accountRepositoryValue.
+ * @param metricsValue the metricsValue.
+ * @param documentValidatorValue the documentValidatorValue.
+ * @param accountStateTransitionsValue the accountStateTransitionsValue.
+ * @param accountNumberGeneratorValue the accountNumberGeneratorValue.
+ * @param retryTemplateValue the retryTemplateValue.
+ */
     public AccountService(
-            AccountRepository accountRepository,
-            AccountMetrics metrics,
-            DocumentValidator documentValidator,
-            AccountStateTransitions accountStateTransitions,
-            AccountNumberGenerator accountNumberGenerator,
-            @Qualifier("accountLockRetryTemplate") RetryTemplate retryTemplate) {
-        this.accountRepository = accountRepository;
-        this.metrics = metrics;
-        this.documentValidator = documentValidator;
-        this.accountStateTransitions = accountStateTransitions;
-        this.accountNumberGenerator = accountNumberGenerator;
-        this.retryTemplate = retryTemplate;
+            AccountRepository accountRepositoryValue,
+            AccountMetrics metricsValue,
+            DocumentValidator documentValidatorValue,
+            AccountStateTransitions accountStateTransitionsValue,
+            AccountNumberGenerator accountNumberGeneratorValue,
+            @Qualifier("accountLockRetryTemplate") RetryTemplate retryTemplateValue) {
+        this.accountRepository = accountRepositoryValue;
+        this.metrics = metricsValue;
+        this.documentValidator = documentValidatorValue;
+        this.accountStateTransitions = accountStateTransitionsValue;
+        this.accountNumberGenerator = accountNumberGeneratorValue;
+        this.retryTemplate = retryTemplateValue;
     }
 
     /**

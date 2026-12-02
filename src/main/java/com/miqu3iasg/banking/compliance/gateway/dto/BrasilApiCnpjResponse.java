@@ -7,11 +7,58 @@ import java.util.List;
 /**
  * Response model representing a CNPJ (Cadastro Nacional da Pessoa Jurídica) record as returned by
  * the BrasilAPI public API.
- *
  * <p>This record maps the full JSON response from the endpoint: {@code GET
  * https://brasilapi.com.br/api/cnpj/v1/{cnpj}}
- *
  * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+ * @param cnpj the cnpj.
+ * @param identificadorMatrizFilial the identificadorMatrizFilial.
+ * @param descricaoIdentificadorMatrizFilial the descricaoIdentificadorMatrizFilial.
+ * @param razaoSocial the razaoSocial.
+ * @param nomeFantasia the nomeFantasia.
+ * @param situacaoCadastral the situacaoCadastral.
+ * @param descricaoSituacaoCadastral the descricaoSituacaoCadastral.
+ * @param dataSituacaoCadastral the dataSituacaoCadastral.
+ * @param motivoSituacaoCadastral the motivoSituacaoCadastral.
+ * @param descricaoMotivoSituacaoCadastral the descricaoMotivoSituacaoCadastral.
+ * @param situacaoEspecial the situacaoEspecial.
+ * @param dataSituacaoEspecial the dataSituacaoEspecial.
+ * @param codigoNaturezaJuridica the codigoNaturezaJuridica.
+ * @param naturezaJuridica the naturezaJuridica.
+ * @param dataInicioAtividade the dataInicioAtividade.
+ * @param cnaeFiscal the cnaeFiscal.
+ * @param cnaeFiscalDescricao the cnaeFiscalDescricao.
+ * @param cnaesSecundarios the cnaesSecundarios.
+ * @param logradouro the logradouro.
+ * @param descricaoTipoDeLogradouro the descricaoTipoDeLogradouro.
+ * @param numero the numero.
+ * @param complemento the complemento.
+ * @param bairro the bairro.
+ * @param cep the cep.
+ * @param uf the uf.
+ * @param municipio the municipio.
+ * @param codigoMunicipio the codigoMunicipio.
+ * @param codigoMunicipioIbge the codigoMunicipioIbge.
+ * @param nomeCidadeNoExterior the nomeCidadeNoExterior.
+ * @param pais the pais.
+ * @param codigoPais the codigoPais.
+ * @param dddTelefone1 the dddTelefone1.
+ * @param dddTelefone2 the dddTelefone2.
+ * @param dddFax the dddFax.
+ * @param email the email.
+ * @param capitalSocial the capitalSocial.
+ * @param porte the porte.
+ * @param codigoPorte the codigoPorte.
+ * @param descricaoPorte the descricaoPorte.
+ * @param opcaoPeloSimples the opcaoPeloSimples.
+ * @param dataOpcaoPeloSimples the dataOpcaoPeloSimples.
+ * @param dataExclusaoDoSimples the dataExclusaoDoSimples.
+ * @param opcaoPeloMei the opcaoPeloMei.
+ * @param dataOpcaoPeloMei the dataOpcaoPeloMei.
+ * @param dataExclusaoDoMei the dataExclusaoDoMei.
+ * @param qualificacaoDoResponsavel the qualificacaoDoResponsavel.
+ * @param enteFederativoResponsavel the enteFederativoResponsavel.
+ * @param qsa the qsa.
+ * @param regimeTributario the regimeTributario.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BrasilApiCnpjResponse(
@@ -191,12 +238,13 @@ public record BrasilApiCnpjResponse(
          */
         @JsonProperty("regime_tributario") List<RegimeTributario> regimeTributario) {
 
-    /**
-     * Represents a secondary CNAE (Classificação Nacional de Atividades Econômicas) entry
-     * associated with the company.
-     *
-     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     */
+/**
+ * Represents a secondary CNAE (Classificação Nacional de Atividades Econômicas) entry
+ * associated with the company.
+ * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+ * @param codigo the codigo.
+ * @param descricao the descricao.
+ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CnaeSecundario(
 
@@ -206,12 +254,25 @@ public record BrasilApiCnpjResponse(
             /** Human-readable description of the CNAE activity. */
             @JsonProperty("descricao") String descricao) {}
 
-    /**
-     * Represents a partner, shareholder, or administrator (Sócio/Administrador) as listed in the
-     * QSA (Quadro de Sócios e Administradores).
-     *
-     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     */
+/**
+ * Represents a partner, shareholder, or administrator (Sócio/Administrador) as listed in the
+ * QSA (Quadro de Sócios e Administradores).
+ * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+ * @param identificadorDeSocio the identificadorDeSocio.
+ * @param nomeSocio the nomeSocio.
+ * @param cnpjCpfDoSocio the cnpjCpfDoSocio.
+ * @param codigoQualificacaoSocio the codigoQualificacaoSocio.
+ * @param qualificacaoSocio the qualificacaoSocio.
+ * @param dataEntradaSociedade the dataEntradaSociedade.
+ * @param pais the pais.
+ * @param codigoPais the codigoPais.
+ * @param cpfRepresentanteLegal the cpfRepresentanteLegal.
+ * @param nomeRepresentanteLegal the nomeRepresentanteLegal.
+ * @param codigoQualificacaoRepresentanteLegal the codigoQualificacaoRepresentanteLegal.
+ * @param qualificacaoRepresentanteLegal the qualificacaoRepresentanteLegal.
+ * @param faixaEtaria the faixaEtaria.
+ * @param codigoFaixaEtaria the codigoFaixaEtaria.
+ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Socio(
 
@@ -267,12 +328,15 @@ public record BrasilApiCnpjResponse(
             /** Numeric code for the partner's age range. */
             @JsonProperty("codigo_faixa_etaria") Integer codigoFaixaEtaria) {}
 
-    /**
-     * Represents a tax regime (Regime Tributário) record associated with the CNPJ for a given
-     * fiscal year.
-     *
-     * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     */
+/**
+ * Represents a tax regime (Regime Tributário) record associated with the CNPJ for a given
+ * fiscal year.
+ * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
+ * @param ano the ano.
+ * @param cnpjDaScp the cnpjDaScp.
+ * @param formaDeTributacao the formaDeTributacao.
+ * @param quantidadeDeEscritutacoes the quantidadeDeEscritutacoes.
+ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RegimeTributario(
 

@@ -23,7 +23,7 @@ class PixChargeExpirerTest {
     }
 
     @Test
-    void expireAndSave_whenChargeIsValid_expiresAndSaves() {
+    void expireAndSaveWhenChargeIsValidExpiresAndSaves() {
         PixCharge charge = mock(PixCharge.class);
 
         expirer.expireAndSave(charge);

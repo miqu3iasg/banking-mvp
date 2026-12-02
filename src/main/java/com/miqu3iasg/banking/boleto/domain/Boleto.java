@@ -49,6 +49,13 @@ public class Boleto extends AuditableEntity {
     @Column(name = "payer_name", nullable = false, length = 200)
     private String payerName;
 
+/**
+ * The Embedded.
+ * @param name the name.
+ * @param false the false.
+ * @param length the length.
+ * @return the result.
+ */
     @Embedded
     @AttributeOverrides({
         @AttributeOverride(
@@ -96,10 +103,14 @@ public class Boleto extends AuditableEntity {
     @Column(name = "provider_charge_id")
     private Long providerChargeId;
 
-    /**
-     * The barcode (linha digitável) of the boleto. Example: "00000.00000 00000.000000 00000.000000
-     * 0 00000000000000"
-     */
+/**
+ *
+ * The barcode (linha digitável) of the boleto. Example: "00000.00000 00000.000000 00000.000000
+ * 0 00000000000000"
+ *
+ * @param view the view.
+ * @return the result.
+ */
     @Column(columnDefinition = "TEXT")
     private String barcode;
 
@@ -160,35 +171,39 @@ public class Boleto extends AuditableEntity {
         return boleto;
     }
 
-    /**
-     * Enriches this boleto with provider data after issuance.
-     *
-     * @param providerChargeId the provider charge ID
-     * @param barcode the boleto barcode
-     * @param billetLink the public boleto link
-     * @param pdfUrl the PDF URL
-     */
+/**
+ *
+ * Enriches this boleto with provider data after issuance.
+ *
+ *
+ * @param providerChargeIdValue the providerChargeIdValue.
+ * @param barcodeValue the barcodeValue.
+ * @param billetLinkValue the billetLinkValue.
+ * @param pdfUrlValue the pdfUrlValue.
+ */
     public void enrichWithProviderData(
-            long providerChargeId, String barcode, String billetLink, String pdfUrl) {
-        this.providerChargeId = providerChargeId;
-        this.barcode = barcode;
-        this.billetLink = billetLink;
-        this.pdfUrl = pdfUrl;
+            long providerChargeIdValue, String barcodeValue, String billetLinkValue, String pdfUrlValue) {
+        this.providerChargeId = providerChargeIdValue;
+        this.barcode = barcodeValue;
+        this.billetLink = billetLinkValue;
+        this.pdfUrl = pdfUrlValue;
     }
 
-    /**
-     * Marks this boleto as paid.
-     *
-     * <p>Only PENDING boletos can be marked as paid.
-     *
-     * @param paidAt the instant the payment was received
-     * @throws InvalidBoletoStateTransitionException if the current status does not allow
-     *     transitioning to PAID
-     */
-    public void markAsPaid(Instant paidAt) {
+/**
+ *
+ * Marks this boleto as paid.
+ *
+ * <p>Only PENDING boletos can be marked as paid.
+ *
+ * @throws InvalidBoletoStateTransitionException if the current status does not allow
+ * transitioning to PAID
+ *
+ * @param paidAtValue the paidAtValue.
+ */
+    public void markAsPaid(Instant paidAtValue) {
         requireCanTransitionTo(BoletoStatus.PAID);
         this.status = BoletoStatus.PAID;
-        this.paidAt = paidAt;
+        this.paidAt = paidAtValue;
     }
 
     /**

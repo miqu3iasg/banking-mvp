@@ -63,6 +63,7 @@ public class User {
     @Column(name = "mfa_secret", length = 512)
     private String mfaSecret;
 
+/** The fetch. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "user_roles",

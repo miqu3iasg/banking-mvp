@@ -42,7 +42,13 @@ public class UserService {
     /** The Refresh Token Service. */
     private final com.miqu3iasg.banking.auth.security.RefreshTokenService refreshTokenService;
 
-    /** The Key Repository. */
+/**
+ * The Key Repository.
+ * @param email the email.
+ * @param password the password.
+ * @param consentEmail the consentEmail.
+ * @return the result.
+ */
     private final com.miqu3iasg.banking.auth.repository.ApiKeyRepository apiKeyRepository;
 
     @Transactional
@@ -80,7 +86,11 @@ public class UserService {
         return user;
     }
 
-    /** Generates and persists an email verification token for the user, returning the raw token. */
+/**
+ * Generates and persists an email verification token for the user, returning the raw token.
+ * @param user the user.
+ * @return the result.
+ */
     @Transactional
     public String generateEmailVerificationToken(User user) {
         emailVerificationTokenRepository.consumeAllTokensForUser(user.getId(), Instant.now());
@@ -104,10 +114,15 @@ public class UserService {
         return rawToken;
     }
 
-    /**
-     * Requests a password reset and returns the raw reset token (for email delivery). Returns an
-     * empty string if the user does not exist (to avoid email enumeration).
-     */
+/**
+ *
+ * Requests a password reset and returns the raw reset token (for email delivery). Returns an
+ * empty string if the user does not exist (to avoid email enumeration).
+ *
+ * @param email the email.
+ * @param ipHash the ipHash.
+ * @return the result.
+ */
     @Transactional
     public String requestPasswordResetAndReturnToken(String email, String ipHash) {
         Optional<User> userOpt = userRepository.findByEmailWithRoles(email);

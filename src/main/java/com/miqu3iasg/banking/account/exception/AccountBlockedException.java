@@ -15,20 +15,22 @@ public class AccountBlockedException extends BusinessException {
     /** The Status. */
     private final String status;
 
-    /**
-     * Constructs an exception for the given account number and status.
-     *
-     * @param accountNumber the account number
-     * @param status the current account status
-     */
-    public AccountBlockedException(String accountNumber, String status) {
+/**
+ *
+ * Constructs an exception for the given account number and status.
+ *
+ *
+ * @param accountNumber the account number
+ * @param statusValue the statusValue.
+ */
+    public AccountBlockedException(String accountNumber, String statusValue) {
         super(
                 String.format("Account %s is blocked", accountNumber),
                 AccountFaultCode.ACCOUNT_BLOCKED,
                 Map.of(
                         "accountNumber", accountNumber,
-                        "status", status),
+                        "status", statusValue),
                 null);
-        this.status = status;
+        this.status = statusValue;
     }
 }
