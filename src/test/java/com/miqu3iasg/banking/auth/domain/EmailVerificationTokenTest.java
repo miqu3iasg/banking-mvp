@@ -1,16 +1,19 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class EmailVerificationTokenTest. */
 class EmailVerificationTokenTest {
 
     @Test
-    void isExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isExpiredWhenExpiresAtInFutureReturnsFalse() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -18,7 +21,7 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void isExpired_whenExpiresAtInPast_returnsTrue() {
+    void isExpiredWhenExpiresAtInPastReturnsTrue() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -26,7 +29,7 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void isValid_whenNotConsumedAndNotExpired_returnsTrue() {
+    void isValidWhenNotConsumedAndNotExpiredReturnsTrue() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -35,7 +38,7 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void isValid_whenConsumed_returnsFalse() {
+    void isValidWhenConsumedReturnsFalse() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setConsumed(true);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -44,7 +47,7 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void isValid_whenExpired_returnsFalse() {
+    void isValidWhenExpiredReturnsFalse() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().minusSeconds(3600));
@@ -53,8 +56,9 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void consume_setsConsumedFlagAndTimestamp() {
+    void consumeSetsConsumedFlagAndTimestamp() {
         EmailVerificationToken token = new EmailVerificationToken();
+
         Instant beforeConsume = Instant.now();
 
         token.consume();
@@ -66,7 +70,7 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void incrementResendCount_incrementsCounter() {
+    void incrementResendCountIncrementsCounter() {
         EmailVerificationToken token = new EmailVerificationToken();
         token.setResendCount(0);
 
@@ -77,17 +81,19 @@ class EmailVerificationTokenTest {
     }
 
     @Test
-    void builder_createsValidToken() {
+    void builderCreatesValidToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        EmailVerificationToken token = EmailVerificationToken.builder()
-                .id(id)
-                .userId(userId)
-                .tokenHash("hash123")
-                .emailHash("emailhash")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        EmailVerificationToken token =
+                EmailVerificationToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .tokenHash("hash123")
+                        .emailHash("emailhash")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

@@ -1,16 +1,19 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class PasswordResetTokenTest. */
 class PasswordResetTokenTest {
 
     @Test
-    void isExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isExpiredWhenExpiresAtInFutureReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -18,7 +21,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isExpired_whenExpiresAtInPast_returnsTrue() {
+    void isExpiredWhenExpiresAtInPastReturnsTrue() {
         PasswordResetToken token = new PasswordResetToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -26,7 +29,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenNotConsumedAndNotExpired_returnsTrue() {
+    void isValidWhenNotConsumedAndNotExpiredReturnsTrue() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -35,7 +38,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenConsumed_returnsFalse() {
+    void isValidWhenConsumedReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(true);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -44,7 +47,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void isValid_whenExpired_returnsFalse() {
+    void isValidWhenExpiredReturnsFalse() {
         PasswordResetToken token = new PasswordResetToken();
         token.setConsumed(false);
         token.setExpiresAt(Instant.now().minusSeconds(3600));
@@ -53,8 +56,9 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void consume_setsConsumedFlagAndTimestamp() {
+    void consumeSetsConsumedFlagAndTimestamp() {
         PasswordResetToken token = new PasswordResetToken();
+
         Instant beforeConsume = Instant.now();
 
         token.consume();
@@ -66,7 +70,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void incrementAttempt_increasesCounter() {
+    void incrementAttemptIncreasesCounter() {
         PasswordResetToken token = new PasswordResetToken();
         token.setAttemptCount(0);
 
@@ -76,7 +80,7 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void incrementAttempt_whenMultipleAttempts_incrementsCorrectly() {
+    void incrementAttemptWhenMultipleAttemptsIncrementsCorrectly() {
         PasswordResetToken token = new PasswordResetToken();
         token.setAttemptCount(0);
 
@@ -88,16 +92,18 @@ class PasswordResetTokenTest {
     }
 
     @Test
-    void builder_createsValidToken() {
+    void builderCreatesValidToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        PasswordResetToken token = PasswordResetToken.builder()
-                .id(id)
-                .userId(userId)
-                .tokenHash("hash123")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        PasswordResetToken token =
+                PasswordResetToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .tokenHash("hash123")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

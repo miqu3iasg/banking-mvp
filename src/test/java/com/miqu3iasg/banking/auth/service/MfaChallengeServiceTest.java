@@ -1,24 +1,31 @@
 package com.miqu3iasg.banking.auth.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.*;
-
+/** Class MfaChallengeServiceTest. */
 class MfaChallengeServiceTest {
 
+    /** The Mfa Challenge Service. */
     private MfaChallengeService mfaChallengeService;
+
+    /** The Redis Template. */
     private StringRedisTemplate redisTemplate;
+
+    /** The valueOps. */
     private ValueOperations<String, String> valueOps;
 
     @BeforeEach
-    void setUp () {
+    void setUp() {
         redisTemplate = mock(StringRedisTemplate.class);
         valueOps = mock(ValueOperations.class);
         when(redisTemplate.opsForValue()).thenReturn(valueOps);
@@ -26,7 +33,7 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void recordCompletedChallenge_whenCalled_thenStoresMarkerWithShortTtl () {
+    void recordCompletedChallengeWhenCalledThenStoresMarkerWithShortTtl() {
         UUID userId = UUID.randomUUID();
 
         mfaChallengeService.recordCompletedChallenge(userId);
@@ -37,8 +44,9 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void hasCompletedChallenge_whenMarkerExists_thenReturnsTrue () {
+    void hasCompletedChallengeWhenMarkerExistsThenReturnsTrue() {
         UUID userId = UUID.randomUUID();
+
         String key = "mfa:challenge:" + userId;
 
         when(redisTemplate.hasKey(key)).thenReturn(true);
@@ -49,8 +57,9 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void hasCompletedChallenge_whenMarkerDoesNotExist_thenReturnsFalse () {
+    void hasCompletedChallengeWhenMarkerDoesNotExistThenReturnsFalse() {
         UUID userId = UUID.randomUUID();
+
         String key = "mfa:challenge:" + userId;
 
         when(redisTemplate.hasKey(key)).thenReturn(false);
@@ -61,8 +70,9 @@ class MfaChallengeServiceTest {
     }
 
     @Test
-    void clearChallenge_whenCalled_thenRemovesMarker () {
+    void clearChallengeWhenCalledThenRemovesMarker() {
         UUID userId = UUID.randomUUID();
+
         String key = "mfa:challenge:" + userId;
 
         mfaChallengeService.clearChallenge(userId);

@@ -6,187 +6,218 @@ import com.miqu3iasg.banking.auth.exception.AuthFaultCode;
 import com.miqu3iasg.banking.auth.exception.TokenException;
 import com.miqu3iasg.banking.auth.repository.RefreshTokenRepository;
 import com.miqu3iasg.banking.auth.service.HashingService;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
+/** Class RefreshTokenService. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
-	private static final String REVOKE_REASON_ROTATION = "ROTATION";
-	private static final String REVOKE_REASON_FAMILY_REUSE = "FAMILY_REUSE";
-	private static final String REVOKE_REASON_FAMILY_ATTACK = "FAMILY_REUSE_DETECTED";
+    /** The Revoke Reason Rotation. */
+    private static final String REVOKE_REASON_ROTATION = "ROTATION";
 
-	private final RefreshTokenRepository refreshTokenRepository;
-	private final AuthProperties authProperties;
-	private final HashingService hashingService;
+    /** The Revoke Reason Family Reuse. */
+    private static final String REVOKE_REASON_FAMILY_REUSE = "FAMILY_REUSE";
 
-	@Transactional
-	public RefreshTokenCreationResult createRefreshToken (
-		UUID userId, String ipHash, String userAgentHash, String deviceFingerprint) {
+    /** The Revoke Reason Family Attack. */
+    private static final String REVOKE_REASON_FAMILY_ATTACK = "FAMILY_REUSE_DETECTED";
 
-		String rawToken = hashingService.generateSecureToken();
+    /** The Refresh Token Repository. */
+    private final RefreshTokenRepository refreshTokenRepository;
 
-		String tokenHash = hashingService.hashToken(rawToken);
-		UUID familyId = UUID.randomUUID();
+    /** The Auth Properties. */
+    private final AuthProperties authProperties;
 
-		Instant expiresAt = Instant.now()
-			.plusSeconds(authProperties.getJwt().getRefreshTokenExpirySeconds());
+    /** The Hashing Service. */
+    private final HashingService hashingService;
 
-		RefreshToken entity = RefreshToken.builder()
-			.tokenHash(tokenHash)           // persisted field is the HASH
-			.userId(userId)
-			.familyId(familyId)
-			.ipHash(ipHash)
-			.userAgentHash(userAgentHash)
-			.deviceFingerprint(deviceFingerprint)
-			.expiresAt(expiresAt)
-			.createdFromIpHash(ipHash)
-			.build();
+    @Transactional
+    public RefreshTokenCreationResult createRefreshToken(
+            UUID userId, String ipHash, String userAgentHash, String deviceFingerprint) {
 
-		entity = refreshTokenRepository.save(entity);
+        String rawToken = hashingService.generateSecureToken();
 
-		log.debug("Created refresh token family {} for user {}", familyId, userId);
+        String tokenHash = hashingService.hashToken(rawToken);
 
-		return new RefreshTokenCreationResult(entity, rawToken);
-	}
+        UUID familyId = UUID.randomUUID();
 
-	@Transactional(isolation = Isolation.REPEATABLE_READ)
-	public RefreshToken rotateRefreshToken (
-		RefreshToken currentToken, String ipHash, String userAgentHash) {
+        Instant expiresAt =
+                Instant.now().plusSeconds(authProperties.getJwt().getRefreshTokenExpirySeconds());
 
-		// Acquire a pessimistic lock on the row to prevent concurrent rotation.
-		RefreshToken locked = refreshTokenRepository.findByIdForUpdate(currentToken.getId())
-			.orElseThrow(() -> new TokenException(AuthFaultCode.AUTH_007));
+        RefreshToken entity =
+                RefreshToken.builder()
+                        .tokenHash(tokenHash) // persisted field is the HASH
+                        .userId(userId)
+                        .familyId(familyId)
+                        .ipHash(ipHash)
+                        .userAgentHash(userAgentHash)
+                        .deviceFingerprint(deviceFingerprint)
+                        .expiresAt(expiresAt)
+                        .createdFromIpHash(ipHash)
+                        .build();
 
-		if (!locked.isValid()) {
-			throw new TokenException(AuthFaultCode.AUTH_007);
-		}
+        entity = refreshTokenRepository.save(entity);
 
-		// Detect token theft: if another active token exists in the same family,
-		// an attacker is replaying a previously-issued (and already-rotated) token.
-		List<RefreshToken> otherFamilyTokens = refreshTokenRepository.findActiveTokensInFamily(
-			locked.getFamilyId(), locked.getId(), Instant.now());
+        log.debug("Created refresh token family {} for user {}", familyId, userId);
 
-		if (!otherFamilyTokens.isEmpty()) {
-			log.warn("Token theft detected — revoking family {} for user {}",
-				locked.getFamilyId(), locked.getUserId());
+        return new RefreshTokenCreationResult(entity, rawToken);
+    }
 
-			refreshTokenRepository.revokeFamilyTokens(
-				locked.getFamilyId(), Instant.now(), REVOKE_REASON_FAMILY_ATTACK);
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public RefreshToken rotateRefreshToken(
+            RefreshToken currentToken, String ipHash, String userAgentHash) {
 
-			locked.setRevoked(true);
-			locked.setRevokedAt(Instant.now());
-			locked.setRevokedReason(REVOKE_REASON_FAMILY_REUSE);
-			refreshTokenRepository.save(locked);
+        // Acquire a pessimistic lock on the row to prevent concurrent rotation.
+        RefreshToken locked =
+                refreshTokenRepository
+                        .findByIdForUpdate(currentToken.getId())
+                        .orElseThrow(() -> new TokenException(AuthFaultCode.AUTH_007));
 
-			throw new TokenException(AuthFaultCode.AUTH_010);
-		}
+        if (!locked.isValid()) {
+            throw new TokenException(AuthFaultCode.AUTH_007);
+        }
 
-		// Revoke the consumed token.
-		locked.setRevoked(true);
-		locked.setRevokedAt(Instant.now());
-		locked.setRevokedReason(REVOKE_REASON_ROTATION);
-		refreshTokenRepository.save(locked);
+        // Detect token theft: if another active token exists in the same family,
+        // an attacker is replaying a previously-issued (and already-rotated) token.
+        List<RefreshToken> otherFamilyTokens =
+                refreshTokenRepository.findActiveTokensInFamily(
+                        locked.getFamilyId(), locked.getId(), Instant.now());
 
-		// Issue the new token in the same family.
-		RefreshTokenCreationResult newResult = createRefreshTokenInFamily(
-			locked.getUserId(),
-			locked.getFamilyId(),
-			locked.getCreatedFromIpHash(),
-			ipHash,
-			userAgentHash,
-			locked.getDeviceFingerprint());
+        if (!otherFamilyTokens.isEmpty()) {
+            log.warn(
+                    "Token theft detected — revoking family {} for user {}",
+                    locked.getFamilyId(),
+                    locked.getUserId());
 
-		// Link old → new for audit chain.
-		locked.setReplacedByTokenId(newResult.entity().getId());
-		refreshTokenRepository.save(locked);
+            refreshTokenRepository.revokeFamilyTokens(
+                    locked.getFamilyId(), Instant.now(), REVOKE_REASON_FAMILY_ATTACK);
 
-		log.debug("Rotated refresh token in family {} for user {}",
-			locked.getFamilyId(),
-			locked.getUserId());
+            locked.setRevoked(true);
+            locked.setRevokedAt(Instant.now());
+            locked.setRevokedReason(REVOKE_REASON_FAMILY_REUSE);
+            refreshTokenRepository.save(locked);
 
-		return newResult.entity();
-	}
+            throw new TokenException(AuthFaultCode.AUTH_010);
+        }
 
-	@Transactional
-	public RefreshToken validateRefreshToken (String rawToken) {
-		String tokenHash = hashingService.hashToken(rawToken);
+        // Revoke the consumed token.
+        locked.setRevoked(true);
+        locked.setRevokedAt(Instant.now());
+        locked.setRevokedReason(REVOKE_REASON_ROTATION);
+        refreshTokenRepository.save(locked);
 
-		RefreshToken token = refreshTokenRepository.findValidToken(tokenHash, Instant.now())
-			.orElseThrow(() -> new TokenException(AuthFaultCode.AUTH_007));
+        // Issue the new token in the same family.
+        RefreshTokenCreationResult newResult =
+                createRefreshTokenInFamily(
+                        locked.getUserId(),
+                        locked.getFamilyId(),
+                        locked.getCreatedFromIpHash(),
+                        ipHash,
+                        userAgentHash,
+                        locked.getDeviceFingerprint());
 
-		try {
-			token.setLastUsedAt(Instant.now());
-			refreshTokenRepository.save(token);
-		} catch (Exception e) {
-			log.warn("Could not update lastUsedAt for refresh token {}: {}", token.getId(), e.getMessage());
-		}
+        // Link old → new for audit chain.
+        locked.setReplacedByTokenId(newResult.entity().getId());
+        refreshTokenRepository.save(locked);
 
-		return token;
-	}
+        log.debug(
+                "Rotated refresh token in family {} for user {}",
+                locked.getFamilyId(),
+                locked.getUserId());
 
-	@Transactional
-	public void revokeToken (RefreshToken token, String reason) {
-		token.setRevoked(true);
-		token.setRevokedAt(Instant.now());
-		token.setRevokedReason(reason);
-		refreshTokenRepository.save(token);
-		log.debug("Revoked refresh token {} (reason: {})", token.getId(), reason);
-	}
+        return newResult.entity();
+    }
 
-	@Transactional
-	public void revokeAllUserTokens (UUID userId, String reason) {
-		int count = refreshTokenRepository.revokeAllUserTokens(userId, Instant.now(), reason);
-		log.info("Revoked {} refresh token(s) for user {} (reason: {})", count, userId, reason);
-	}
+    @Transactional
+    public RefreshToken validateRefreshToken(String rawToken) {
+        String tokenHash = hashingService.hashToken(rawToken);
 
-	@Transactional
-	public void revokeTokenFamily (UUID familyId, String reason) {
-		int count = refreshTokenRepository.revokeFamilyTokens(familyId, Instant.now(), reason);
-		log.debug("Revoked {} token(s) in family {} (reason: {})", count, familyId, reason);
-	}
+        RefreshToken token =
+                refreshTokenRepository
+                        .findValidToken(tokenHash, Instant.now())
+                        .orElseThrow(() -> new TokenException(AuthFaultCode.AUTH_007));
 
-	public boolean hasExceededSessionLimit (UUID userId) {
-		long active = refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
-		return active >= authProperties.getSession().getMaxConcurrentSessions();
-	}
+        try {
+            token.setLastUsedAt(Instant.now());
+            refreshTokenRepository.save(token);
+        } catch (Exception e) {
+            log.warn(
+                    "Could not update lastUsedAt for refresh token {}: {}",
+                    token.getId(),
+                    e.getMessage());
+        }
 
-	public int getActiveTokenCount (UUID userId) {
-		return (int) refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
-	}
+        return token;
+    }
 
-	private RefreshTokenCreationResult createRefreshTokenInFamily (
-		UUID userId, UUID familyId, String originalIpHash,
-		String currentIpHash, String userAgentHash, String deviceFingerprint) {
+    @Transactional
+    public void revokeToken(RefreshToken token, String reason) {
+        token.setRevoked(true);
+        token.setRevokedAt(Instant.now());
+        token.setRevokedReason(reason);
+        refreshTokenRepository.save(token);
+        log.debug("Revoked refresh token {} (reason: {})", token.getId(), reason);
+    }
 
-		String rawToken = hashingService.generateSecureToken();
-		String tokenHash = hashingService.hashToken(rawToken);
-		Instant expiresAt = Instant.now().plusSeconds(
-			authProperties.getJwt().getRefreshTokenExpirySeconds());
+    @Transactional
+    public void revokeAllUserTokens(UUID userId, String reason) {
+        int count = refreshTokenRepository.revokeAllUserTokens(userId, Instant.now(), reason);
+        log.info("Revoked {} refresh token(s) for user {} (reason: {})", count, userId, reason);
+    }
 
-		RefreshToken entity = RefreshToken.builder()
-			.tokenHash(tokenHash)
-			.userId(userId)
-			.familyId(familyId)
-			.ipHash(currentIpHash)
-			.userAgentHash(userAgentHash)
-			.deviceFingerprint(deviceFingerprint)
-			.expiresAt(expiresAt)
-			.createdFromIpHash(originalIpHash)
-			.build();
+    @Transactional
+    public void revokeTokenFamily(UUID familyId, String reason) {
+        int count = refreshTokenRepository.revokeFamilyTokens(familyId, Instant.now(), reason);
+        log.debug("Revoked {} token(s) in family {} (reason: {})", count, familyId, reason);
+    }
 
-		entity = refreshTokenRepository.save(entity);
-		return new RefreshTokenCreationResult(entity, rawToken);
-	}
+    public boolean hasExceededSessionLimit(UUID userId) {
+        long active = refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
 
-	public record RefreshTokenCreationResult(RefreshToken entity, String rawToken) { }
+        return active >= authProperties.getSession().getMaxConcurrentSessions();
+    }
+
+    public int getActiveTokenCount(UUID userId) {
+        return (int) refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
+    }
+
+    private RefreshTokenCreationResult createRefreshTokenInFamily(
+            UUID userId,
+            UUID familyId,
+            String originalIpHash,
+            String currentIpHash,
+            String userAgentHash,
+            String deviceFingerprint) {
+
+        String rawToken = hashingService.generateSecureToken();
+
+        String tokenHash = hashingService.hashToken(rawToken);
+        Instant expiresAt =
+                Instant.now().plusSeconds(authProperties.getJwt().getRefreshTokenExpirySeconds());
+
+        RefreshToken entity =
+                RefreshToken.builder()
+                        .tokenHash(tokenHash)
+                        .userId(userId)
+                        .familyId(familyId)
+                        .ipHash(currentIpHash)
+                        .userAgentHash(userAgentHash)
+                        .deviceFingerprint(deviceFingerprint)
+                        .expiresAt(expiresAt)
+                        .createdFromIpHash(originalIpHash)
+                        .build();
+
+        entity = refreshTokenRepository.save(entity);
+        return new RefreshTokenCreationResult(entity, rawToken);
+    }
+
+    public record RefreshTokenCreationResult(RefreshToken entity, String rawToken) {}
 }

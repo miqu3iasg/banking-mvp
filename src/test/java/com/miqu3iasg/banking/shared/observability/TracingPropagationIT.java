@@ -1,12 +1,13 @@
 package com.miqu3iasg.banking.shared.observability;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class TracingPropagationIT. */
 class TracingPropagationIT {
 
     @Test
@@ -21,17 +22,18 @@ class TracingPropagationIT {
     @Test
     void observationContextAcceptsHighCardinalityKeyValues() {
         var noopRegistry = ObservationRegistry.create();
+
         var context = new Observation.Context();
 
-        context.addHighCardinalityKeyValue(
-                KeyValue.of(TracingAttributes.OPERATION, "pixCharge")
-        );
+        context.addHighCardinalityKeyValue(KeyValue.of(TracingAttributes.OPERATION, "pixCharge"));
 
         var keyValues = context.getHighCardinalityKeyValues();
-        assertThat(keyValues).anySatisfy(kv -> {
-            assertThat(kv.getKey()).isEqualTo(TracingAttributes.OPERATION);
-            assertThat(kv.getValue()).isEqualTo("pixCharge");
-        });
+        assertThat(keyValues)
+                .anySatisfy(
+                        kv -> {
+                            assertThat(kv.getKey()).isEqualTo(TracingAttributes.OPERATION);
+                            assertThat(kv.getValue()).isEqualTo("pixCharge");
+                        });
     }
 
     @Test
@@ -39,22 +41,17 @@ class TracingPropagationIT {
         var context = new Observation.Context();
 
         context.addHighCardinalityKeyValue(
-                KeyValue.of(TracingAttributes.OPERATION, "createCharge")
-        );
-        context.addHighCardinalityKeyValue(
-                KeyValue.of(TracingAttributes.TXID, "abc123def")
-        );
-        context.addHighCardinalityKeyValue(
-                KeyValue.of(TracingAttributes.CNPJ, "12345678000190")
-        );
+                KeyValue.of(TracingAttributes.OPERATION, "createCharge"));
+        context.addHighCardinalityKeyValue(KeyValue.of(TracingAttributes.TXID, "abc123def"));
+        context.addHighCardinalityKeyValue(KeyValue.of(TracingAttributes.CNPJ, "12345678000190"));
 
         var keyValues = context.getHighCardinalityKeyValues();
-        assertThat(keyValues).anySatisfy(kv ->
-                assertThat(kv.getKey()).isEqualTo(TracingAttributes.OPERATION));
-        assertThat(keyValues).anySatisfy(kv ->
-                assertThat(kv.getKey()).isEqualTo(TracingAttributes.TXID));
-        assertThat(keyValues).anySatisfy(kv ->
-                assertThat(kv.getKey()).isEqualTo(TracingAttributes.CNPJ));
+        assertThat(keyValues)
+                .anySatisfy(kv -> assertThat(kv.getKey()).isEqualTo(TracingAttributes.OPERATION));
+        assertThat(keyValues)
+                .anySatisfy(kv -> assertThat(kv.getKey()).isEqualTo(TracingAttributes.TXID));
+        assertThat(keyValues)
+                .anySatisfy(kv -> assertThat(kv.getKey()).isEqualTo(TracingAttributes.CNPJ));
     }
 
     @Test

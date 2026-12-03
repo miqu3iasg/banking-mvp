@@ -6,6 +6,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -13,20 +16,21 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-import java.util.Optional;
-import java.util.stream.Collectors;
-
+/** Class ApiKeyAuthenticationFilter. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
+    /** The Key Header. */
     private static final String API_KEY_HEADER = "X-API-Key";
+
+    /** The Key Service. */
     private final ApiKeyService apiKeyService;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
         String rawKey = request.getHeader(API_KEY_HEADER);
@@ -43,9 +47,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             if (apiKeyOptional.isPresent()) {
                 ApiKey apiKey = apiKeyOptional.get();
 
-                var authorities = apiKey.getScopes().stream()
-                        .map(permission -> new SimpleGrantedAuthority("SCOPE_" + permission.name()))
-                        .collect(Collectors.toList());
+                var authorities =
+                        apiKey.getScopes().stream()
+                                .map(
+                                        permission ->
+                                                new SimpleGrantedAuthority(
+                                                        "SCOPE_" + permission.name()))
+                                .collect(Collectors.toList());
 
                 ApiKeyAuthenticationToken auth = new ApiKeyAuthenticationToken(apiKey, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);

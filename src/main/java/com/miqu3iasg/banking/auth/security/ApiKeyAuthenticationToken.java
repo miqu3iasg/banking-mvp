@@ -1,16 +1,19 @@
 package com.miqu3iasg.banking.auth.security;
 
 import com.miqu3iasg.banking.auth.domain.ApiKey;
+import java.util.Collection;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
-import java.util.Collection;
 
+/** Class ApiKeyAuthenticationToken. */
 public class ApiKeyAuthenticationToken extends AbstractAuthenticationToken {
+    /** The Key. */
     private final ApiKey apiKey;
 
-    public ApiKeyAuthenticationToken(ApiKey apiKey, Collection<? extends GrantedAuthority> authorities) {
+    public ApiKeyAuthenticationToken(
+            ApiKey apiKeyValue, Collection<? extends GrantedAuthority> authorities) {
         super(authorities);
-        this.apiKey = apiKey;
+        this.apiKey = apiKeyValue;
         setAuthenticated(true);
     }
 

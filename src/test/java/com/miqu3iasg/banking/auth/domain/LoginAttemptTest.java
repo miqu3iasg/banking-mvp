@@ -1,27 +1,30 @@
 package com.miqu3iasg.banking.auth.domain;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class LoginAttemptTest. */
 class LoginAttemptTest {
 
     @Test
-    void builder_createsValidLoginAttempt() {
+    void builderCreatesValidLoginAttempt() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        LoginAttempt attempt = LoginAttempt.builder()
-                .id(id)
-                .userId(userId)
-                .emailHash("emailhash")
-                .ipHash("iphash")
-                .userAgentHash("uahash")
-                .success(true)
-                .build();
+        LoginAttempt attempt =
+                LoginAttempt.builder()
+                        .id(id)
+                        .userId(userId)
+                        .emailHash("emailhash")
+                        .ipHash("iphash")
+                        .userAgentHash("uahash")
+                        .success(true)
+                        .build();
 
         assertEquals(id, attempt.getId());
         assertEquals(userId, attempt.getUserId());
@@ -31,8 +34,9 @@ class LoginAttemptTest {
     }
 
     @Test
-    void successFlag_returnsCorrectValue() {
+    void successFlagReturnsCorrectValue() {
         LoginAttempt successAttempt = LoginAttempt.builder().success(true).build();
+
         LoginAttempt failureAttempt = LoginAttempt.builder().success(false).build();
 
         assertTrue(successAttempt.isSuccess());
@@ -40,18 +44,17 @@ class LoginAttemptTest {
     }
 
     @Test
-    void failureReason_returnsCorrectValue() {
-        LoginAttempt attempt = LoginAttempt.builder()
-                .success(false)
-                .failureReason("INVALID_PASSWORD")
-                .build();
+    void failureReasonReturnsCorrectValue() {
+        LoginAttempt attempt =
+                LoginAttempt.builder().success(false).failureReason("INVALID_PASSWORD").build();
 
         assertEquals("INVALID_PASSWORD", attempt.getFailureReason());
     }
 
     @Test
-    void lockedOutFlag_returnsCorrectValue() {
+    void lockedOutFlagReturnsCorrectValue() {
         LoginAttempt lockedOut = LoginAttempt.builder().lockedOut(true).build();
+
         LoginAttempt notLockedOut = LoginAttempt.builder().lockedOut(false).build();
 
         assertTrue(lockedOut.isLockedOut());

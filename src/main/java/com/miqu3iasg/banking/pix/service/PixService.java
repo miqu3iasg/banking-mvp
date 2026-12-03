@@ -23,247 +23,382 @@ import com.miqu3iasg.banking.shared.idempotency.IdempotentOperationExecutor;
 import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import com.miqu3iasg.banking.transaction.service.TransactionEventPublisher;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.annotation.Observed;
+import java.time.Instant;
+import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Instant;
-import java.util.UUID;
-
+/**
+ * Service for PIX charge operations: creation, retrieval, cancellation, and webhook payment
+ * processing.
+ *
+ * <p>Uses {@link TransactionTemplate} for atomicity between charge persistence, gateway call
+ * outcome, and idempotency completion (ADR-014). All mutating operations are idempotent via {@link
+ * IdempotentOperationExecutor}.
+ */
 @Slf4j
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
 @Service
 public class PixService {
-	private static final String OPERATION_CREATE_CHARGE = "PIX_CREATE_CHARGE";
-	private static final String OPERATION_WEBHOOK_PAYMENT = "PIX_WEBHOOK_PAYMENT";
 
-	private final PixChargeRepository chargeRepository;
-	private final PixKeyRepository keyRepository;
-	private final AccountRepository accountRepository;
-	private final TransactionRepository transactionRepository;
-	private final PixGateway pixGateway;
-	private final IdempotentOperationExecutor idempotentOperationExecutor;
-	private final TransactionEventPublisher transactionEventPublisher;
-	private final PixMetrics metrics;
-	private final EfiPixProperties efiPixProperties;
-	private final TransactionTemplate transactionTemplate;
-	private final Timer pixChargeTimer;
-	private final Timer pixWebhookTimer;
+    /** The Operation Create Charge. */
+    private static final String OPERATION_CREATE_CHARGE = "PIX_CREATE_CHARGE";
 
-	public PixService (
-		PixChargeRepository chargeRepository,
-		PixKeyRepository keyRepository,
-		AccountRepository accountRepository,
-		TransactionRepository transactionRepository,
-		PixGateway pixGateway,
-		IdempotentOperationExecutor idempotentOperationExecutor,
-		TransactionEventPublisher transactionEventPublisher,
-		PixMetrics metrics,
-		EfiPixProperties efiPixProperties,
-		PlatformTransactionManager transactionManager,
-		MeterRegistry meterRegistry
-	) {
-		this.chargeRepository = chargeRepository;
-		this.keyRepository = keyRepository;
-		this.accountRepository = accountRepository;
-		this.transactionRepository = transactionRepository;
-		this.pixGateway = pixGateway;
-		this.idempotentOperationExecutor = idempotentOperationExecutor;
-		this.transactionEventPublisher = transactionEventPublisher;
-		this.metrics = metrics;
-		this.efiPixProperties = efiPixProperties;
-		this.transactionTemplate = new TransactionTemplate(transactionManager);
-		this.pixChargeTimer = Timer.builder("pix.charge.timer")
-			.description("PIX charge creation processing time")
-			.register(meterRegistry);
-		this.pixWebhookTimer = Timer.builder("pix.webhook.timer")
-			.description("PIX webhook payment processing time")
-			.register(meterRegistry);
-	}
+    /** The Operation Webhook Payment. */
+    private static final String OPERATION_WEBHOOK_PAYMENT = "PIX_WEBHOOK_PAYMENT";
 
-	@Observed(name = "pix.create-charge", contextualName = "PixService.createCharge")
-	public PixChargeResponse createCharge (
-		UUID accountId,
-		UUID userId,
-		CreatePixChargeRequest request,
-		String idempotencyKey
-	) {
-		return idempotentOperationExecutor.execute(
-			idempotencyKey,
-			OPERATION_CREATE_CHARGE,
-			PixChargeResponse.class,
-			() -> executeCreateCharge(accountId, userId, request, idempotencyKey)
-		);
-	}
+    /** The Charge Repository. */
+    private final PixChargeRepository chargeRepository;
 
-	PixChargeResponse executeCreateCharge (
-		UUID accountId,
-		UUID userId,
-		CreatePixChargeRequest request,
-		String idempotencyKey
-	) {
-		Timer.Sample sample = Timer.start();
-		PixChargeResponse result = transactionTemplate.execute(status -> {
-			Account account = accountRepository.findById(accountId)
-				.filter(a -> a.getCreatedBy() != null && a.getCreatedBy().equals(userId))
-				.orElseThrow(() -> new AccountNotFoundException(accountId));
+    /** The Key Repository. */
+    private final PixKeyRepository keyRepository;
 
-			String activeKey = keyRepository
-				.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE)
-				.stream()
-				.findFirst()
-				.map(PixKey::getValue)
-				.orElseThrow(() -> new PixKeyNotFoundException(
-					"No active PIX key found for accountId=[%s]".formatted(accountId)
-				));
+    /** The Account Repository. */
+    private final AccountRepository accountRepository;
 
-			String txid = generateTxid();
+    /** The Transaction Repository. */
+    private final TransactionRepository transactionRepository;
 
-			PixCharge charge = PixCharge.create(
-				accountId,
-				request.amount(),
-				request.payerName(),
-				request.payerCpfCnpj(),
-				txid,
-				efiPixProperties.chargeExpiresInSeconds()
-			);
+    /** The Pix Gateway. */
+    private final PixGateway pixGateway;
 
-			PixChargeRequest gatewayRequest = PixChargeRequest
-				.from(charge, activeKey, efiPixProperties.chargeExpiresInSeconds());
+    /** The Idempotent Operation Executor. */
+    private final IdempotentOperationExecutor idempotentOperationExecutor;
 
-			PixChargeCreationResponse gatewayResponse = metrics
-				.timeChargeCreation(() -> pixGateway.createCharge(gatewayRequest));
+    /** The Transaction Event Publisher. */
+    private final TransactionEventPublisher transactionEventPublisher;
 
-			charge.enrichWithProviderData(
-				gatewayResponse.txid(),
-				gatewayResponse.location(),
-				gatewayResponse.copyPaste()
-			);
+    /** The Metrics. */
+    private final PixMetrics metrics;
 
-			chargeRepository.save(charge);
+    /** The Efi Pix Properties. */
+    private final EfiPixProperties efiPixProperties;
 
-			log.info("PIX charge created: txid=[{}] account=[{}] amount=[{}]",
-				txid,
-				accountId,
-				request.amount());
+    /** The Transaction Template. */
+    private final TransactionTemplate transactionTemplate;
 
-			return PixChargeResponse.from(charge);
-		});
-		sample.stop(pixChargeTimer);
-		return result;
-	}
+    /** The Pix Charge Timer. */
+    private final Timer pixChargeTimer;
 
-	@Transactional(readOnly = true)
-	@Observed(name = "pix.get-charge", contextualName = "PixService.getCharge")
-	public PixChargeResponse getCharge (String txid, UUID accountId, UUID userId) {
-		return chargeRepository.findByTxid(txid)
-			.filter(c -> c.getAccountId().equals(accountId))
-			.map(charge -> {
-				Account account = accountRepository.findById(charge.getAccountId())
-					.orElseThrow(() -> new PixChargeNotFoundException(txid));
-				if (!account.isOwnedBy(userId)) {
-					throw new PixChargeNotFoundException(txid);
-				}
-				return PixChargeResponse.from(charge);
-			})
-			.orElseThrow(() -> new PixChargeNotFoundException(txid));
-	}
+    /** The Pix Webhook Timer. */
+    private final Timer pixWebhookTimer;
 
-	@Transactional
-	@Observed(name = "pix.cancel-charge", contextualName = "PixService.cancelCharge")
-	public void cancelCharge (String txid, UUID accountId, UUID userId) {
-		var charge = chargeRepository.findByTxid(txid)
-			.filter(c -> c.getAccountId().equals(accountId))
-			.orElseThrow(() -> new PixChargeNotFoundException(txid));
+    /**
+     * Constructs a PixService.
+     *
+     * @param chargeRepositoryValue the chargeRepositoryValue.
+     * @param keyRepositoryValue the keyRepositoryValue.
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param pixGatewayValue the pixGatewayValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionManager the platform transaction manager
+     * @param efiPixPropertiesValue the Efi Pix properties.
+     */
+    public PixService(
+            PixChargeRepository chargeRepositoryValue,
+            PixKeyRepository keyRepositoryValue,
+            AccountRepository accountRepositoryValue,
+            TransactionRepository transactionRepositoryValue,
+            PixGateway pixGatewayValue,
+            IdempotentOperationExecutor idempotentOperationExecutorValue,
+            TransactionEventPublisher transactionEventPublisherValue,
+            PixMetrics metricsValue,
+            EfiPixProperties efiPixPropertiesValue,
+            PlatformTransactionManager transactionManager) {
+        this.chargeRepository = chargeRepositoryValue;
+        this.keyRepository = keyRepositoryValue;
+        this.accountRepository = accountRepositoryValue;
+        this.transactionRepository = transactionRepositoryValue;
+        this.pixGateway = pixGatewayValue;
+        this.idempotentOperationExecutor = idempotentOperationExecutorValue;
+        this.transactionEventPublisher = transactionEventPublisherValue;
+        this.metrics = metricsValue;
+        this.efiPixProperties = efiPixPropertiesValue;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.pixChargeTimer =
+                Timer.builder("pix.charge.timer")
+                        .description("PIX charge creation processing time")
+                        .register(metrics.getRegistry());
+        this.pixWebhookTimer =
+                Timer.builder("pix.webhook.timer")
+                        .description("PIX webhook payment processing time")
+                        .register(metrics.getRegistry());
+    }
 
-		if (charge.isCancelled()) return;
+    /**
+     * Creates a PIX charge for the given account.
+     *
+     * <p>The operation is idempotent: replaying the same key returns the cached response. The
+     * charge is persisted locally as PENDING before calling the provider, ensuring traceability
+     * even on PSP timeouts.
+     *
+     * @param accountId the account identifier
+     * @param userId the authenticated user identifier
+     * @param request the charge creation request, never {@code null}
+     * @param idempotencyKey the idempotency key, never blank
+     * @return the charge response
+     */
+    @Observed(name = "pix.create-charge", contextualName = "PixService.createCharge")
+    public PixChargeResponse createCharge(
+            UUID accountId, UUID userId, CreatePixChargeRequest request, String idempotencyKey) {
+        return idempotentOperationExecutor.execute(
+                idempotencyKey,
+                OPERATION_CREATE_CHARGE,
+                PixChargeResponse.class,
+                () -> executeCreateCharge(accountId, userId, request, idempotencyKey));
+    }
 
-		Account account = accountRepository.findById(charge.getAccountId())
-			.orElseThrow(() -> new PixChargeNotFoundException(txid));
-		if (!account.isOwnedBy(userId)) {
-			throw new PixChargeNotFoundException(txid);
-		}
+    /**
+     * Internal execution of charge creation within a transaction template.
+     *
+     * @param accountId the accountId.
+     * @param userId the userId.
+     * @param request the request.
+     * @param idempotencyKey the idempotencyKey.
+     * @return the result.
+     */
+    PixChargeResponse executeCreateCharge(
+            UUID accountId, UUID userId, CreatePixChargeRequest request, String idempotencyKey) {
+        Timer.Sample sample = Timer.start();
+        PixChargeResponse result =
+                transactionTemplate.execute(
+                        status -> {
+                            Account account =
+                                    accountRepository
+                                            .findById(accountId)
+                                            .filter(
+                                                    a ->
+                                                            a.getCreatedBy() != null
+                                                                    && a.getCreatedBy()
+                                                                            .equals(userId))
+                                            .orElseThrow(
+                                                    () -> new AccountNotFoundException(accountId));
 
-		pixGateway.cancelCharge(txid);
+                            String activeKey =
+                                    keyRepository
+                                            .findByAccountIdAndStatus(
+                                                    accountId, PixKeyStatus.ACTIVE)
+                                            .stream()
+                                            .findFirst()
+                                            .map(PixKey::getValue)
+                                            .orElseThrow(
+                                                    () ->
+                                                            new PixKeyNotFoundException(
+                                                                    "No active PIX key found for accountId=[%s]"
+                                                                            .formatted(accountId)));
 
-		charge.cancel();
-		chargeRepository.save(charge);
+                            String txid = generateTxid();
 
-		log.info("PIX charge cancelled: txid={} accountId={}", txid, accountId);
-	}
+                            PixCharge charge =
+                                    PixCharge.create(
+                                            accountId,
+                                            request.amount(),
+                                            request.payerName(),
+                                            request.payerCpfCnpj(),
+                                            txid,
+                                            efiPixProperties.chargeExpiresInSeconds());
 
-	@Transactional
-	@Observed(name = "pix.process-webhook-payment", contextualName = "PixService.processWebhookPayment")
-	public void processWebhookPayment (String txid, Instant paidAt, String idempotencyKey) {
-		idempotentOperationExecutor.execute(
-			idempotencyKey,
-			OPERATION_WEBHOOK_PAYMENT,
-			PixChargeResponse.class,
-			() -> executeWebhookPayment(txid, paidAt)
-		);
-	}
+                            PixChargeRequest gatewayRequest =
+                                    PixChargeRequest.from(
+                                            charge,
+                                            activeKey,
+                                            efiPixProperties.chargeExpiresInSeconds());
 
-	PixChargeResponse executeWebhookPayment (String txid, Instant paidAt) {
-		Timer.Sample sample = Timer.start();
-		log.debug("executeWebhookPayment called: txid={}", txid);
-		PixChargeResponse result;
-		try {
-			result = transactionTemplate.execute(status -> {
-				PixCharge charge = chargeRepository.findByTxid(txid)
-					.orElseThrow(() -> new PixChargeNotFoundException(txid));
-				log.debug("Charge found: txid={}, status={}", charge.getTxid(), charge.getStatus());
+                            PixChargeCreationResponse gatewayResponse =
+                                    metrics.timeChargeCreation(
+                                            () -> pixGateway.createCharge(gatewayRequest));
 
-				// Idempotency: if charge is already PAID, skip processing
-				if (charge.getStatus() == PixChargeStatus.PAID) {
-					log.debug("Charge already PAID: txid={}", txid);
-					return PixChargeResponse.from(charge);
-				}
+                            charge.enrichWithProviderData(
+                                    gatewayResponse.txid(),
+                                    gatewayResponse.location(),
+                                    gatewayResponse.copyPaste());
 
-				Account account = accountRepository.findById(charge.getAccountId())
-					.orElseThrow(() -> new AccountNotFoundException(charge.getAccountId()));
+                            chargeRepository.save(charge);
 
-				charge.markAsPaid(paidAt);
-				chargeRepository.save(charge);
+                            log.info(
+                                    "PIX charge created: txid=[{}] account=[{}] amount=[{}]",
+                                    txid,
+                                    accountId,
+                                    request.amount());
 
-				account.credit(Money.of(charge.getAmount()));
-				accountRepository.save(account);
+                            return PixChargeResponse.from(charge);
+                        });
+        sample.stop(pixChargeTimer);
+        return result;
+    }
 
-				Transaction transaction = Transaction.credit(
-					account.getId(),
-					Money.brl(charge.getAmount()),
-					"PIX received; txid: " + txid,
-					txid
-				);
+    /**
+     * Retrieves a PIX charge by txid, scoped to the given account and user.
+     *
+     * @param txid the PIX transaction ID
+     * @param accountId the account identifier
+     * @param userId the authenticated user identifier
+     * @return the charge response
+     * @throws PixChargeNotFoundException if the charge is not found or not owned by the user
+     */
+    @Transactional(readOnly = true)
+    @Observed(name = "pix.get-charge", contextualName = "PixService.getCharge")
+    public PixChargeResponse getCharge(String txid, UUID accountId, UUID userId) {
+        return chargeRepository
+                .findByTxid(txid)
+                .filter(c -> c.getAccountId().equals(accountId))
+                .map(
+                        charge -> {
+                            Account account =
+                                    accountRepository
+                                            .findById(charge.getAccountId())
+                                            .orElseThrow(
+                                                    () -> new PixChargeNotFoundException(txid));
+                            if (!account.isOwnedBy(userId)) {
+                                throw new PixChargeNotFoundException(txid);
+                            }
+                            return PixChargeResponse.from(charge);
+                        })
+                .orElseThrow(() -> new PixChargeNotFoundException(txid));
+    }
 
-				transactionRepository.save(transaction);
+    /**
+     * Cancels a PIX charge.
+     *
+     * <p>No-op if the charge is already cancelled.
+     *
+     * @param txid the PIX transaction ID
+     * @param accountId the account identifier
+     * @param userId the authenticated user identifier
+     * @throws PixChargeNotFoundException if the charge is not found or not owned by the user
+     */
+    @Transactional
+    @Observed(name = "pix.cancel-charge", contextualName = "PixService.cancelCharge")
+    public void cancelCharge(String txid, UUID accountId, UUID userId) {
+        var charge =
+                chargeRepository
+                        .findByTxid(txid)
+                        .filter(c -> c.getAccountId().equals(accountId))
+                        .orElseThrow(() -> new PixChargeNotFoundException(txid));
 
-				transactionEventPublisher.schedulePostCommitEvent(transaction);
+        if (charge.isCancelled()) return;
 
-				metrics.recordPaymentReceived();
+        Account account =
+                accountRepository
+                        .findById(charge.getAccountId())
+                        .orElseThrow(() -> new PixChargeNotFoundException(txid));
+        if (!account.isOwnedBy(userId)) {
+            throw new PixChargeNotFoundException(txid);
+        }
 
-				log.info("PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
-					txid,
-					account.getId(),
-					charge.getAmount());
+        pixGateway.cancelCharge(txid);
 
-				return PixChargeResponse.from(charge);
-			});
-		} catch (Exception e) {
-			log.error("Webhook payment processing failed for txid={}: {}", txid, e.getMessage(), e);
-			throw e;
-		}
-		sample.stop(pixWebhookTimer);
-		return result;
-	}
+        charge.cancel();
+        chargeRepository.save(charge);
 
-	private String generateTxid () {
-		return UUID.randomUUID().toString().replace("-", "").substring(0, 26).toUpperCase();
-	}
+        log.info("PIX charge cancelled: txid={} accountId={}", txid, accountId);
+    }
+
+    /**
+     * Processes a PIX webhook payment notification.
+     *
+     * <p>The operation is idempotent: replaying the same key returns the cached response. If the
+     * charge is already PAID, processing is skipped.
+     *
+     * @param txid the PIX transaction ID
+     * @param paidAt the instant the payment was received
+     * @param idempotencyKey the idempotency key, never blank
+     */
+    @Transactional
+    @Observed(
+            name = "pix.process-webhook-payment",
+            contextualName = "PixService.processWebhookPayment")
+    public void processWebhookPayment(String txid, Instant paidAt, String idempotencyKey) {
+        idempotentOperationExecutor.execute(
+                idempotencyKey,
+                OPERATION_WEBHOOK_PAYMENT,
+                PixChargeResponse.class,
+                () -> executeWebhookPayment(txid, paidAt));
+    }
+
+    /**
+     * Internal execution of webhook payment processing within a transaction.
+     *
+     * @param txid the txid.
+     * @param paidAt the paidAt.
+     * @return the result.
+     */
+    PixChargeResponse executeWebhookPayment(String txid, Instant paidAt) {
+        Timer.Sample sample = Timer.start();
+        log.debug("executeWebhookPayment called: txid={}", txid);
+        PixChargeResponse result;
+        try {
+            result =
+                    transactionTemplate.execute(
+                            status -> {
+                                PixCharge charge =
+                                        chargeRepository
+                                                .findByTxid(txid)
+                                                .orElseThrow(
+                                                        () -> new PixChargeNotFoundException(txid));
+                                log.debug(
+                                        "Charge found: txid={}, status={}",
+                                        charge.getTxid(),
+                                        charge.getStatus());
+
+                                if (charge.getStatus() == PixChargeStatus.PAID) {
+                                    log.debug("Charge already PAID: txid={}", txid);
+                                    return PixChargeResponse.from(charge);
+                                }
+
+                                Account account =
+                                        accountRepository
+                                                .findById(charge.getAccountId())
+                                                .orElseThrow(
+                                                        () ->
+                                                                new AccountNotFoundException(
+                                                                        charge.getAccountId()));
+
+                                charge.markAsPaid(paidAt);
+                                chargeRepository.save(charge);
+
+                                account.credit(Money.of(charge.getAmount()));
+                                accountRepository.save(account);
+
+                                Transaction transaction =
+                                        Transaction.credit(
+                                                account.getId(),
+                                                Money.brl(charge.getAmount()),
+                                                "PIX received; txid: " + txid,
+                                                txid);
+
+                                transactionRepository.save(transaction);
+
+                                transactionEventPublisher.schedulePostCommitEvent(transaction);
+
+                                metrics.recordPaymentReceived();
+
+                                log.info(
+                                        "PIX payment processed: txid=[{}] account=[{}] amount=[{}]",
+                                        txid,
+                                        account.getId(),
+                                        charge.getAmount());
+
+                                return PixChargeResponse.from(charge);
+                            });
+        } catch (Exception e) {
+            log.error("Webhook payment processing failed for txid={}: {}", txid, e.getMessage(), e);
+            throw e;
+        }
+        sample.stop(pixWebhookTimer);
+        return result;
+    }
+
+    private String generateTxid() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 26).toUpperCase();
+    }
 }

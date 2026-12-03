@@ -11,99 +11,152 @@ import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import io.micrometer.observation.annotation.Observed;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.UUID;
-
+/**
+ * Service for depositing funds into an account.
+ *
+ * <p>Uses optimistic locking via {@code @Version} with retry (up to 3 attempts, per ADR-003). All
+ * mutations occur within a {@link TransactionTemplate} for atomicity, coordinated with idempotency
+ * via {@link IdempotentOperationExecutor}.
+ */
 @Slf4j
 @Service
 public class DepositService {
-	private static final String OPERATION_DEPOSIT = OperationType.DEPOSIT.name();
 
-	private final AccountRepository accountRepository;
-	private final TransactionRepository transactionRepository;
-	private final TransactionMetrics metrics;
-	private final TransactionEventPublisher transactionEventPublisher;
-	private final IdempotentOperationExecutor idempotentOperationExecutor;
-	private final TransactionTemplate transactionTemplate;
-	private final RetryTemplate retryTemplate;
+    /**
+     * The Operation Deposit.
+     *
+     * @return the result.
+     */
+    private static final String OPERATION_DEPOSIT = OperationType.DEPOSIT.name();
 
-	public DepositService (
-		AccountRepository accountRepository,
-		TransactionRepository transactionRepository,
-		TransactionMetrics metrics,
-		TransactionEventPublisher transactionEventPublisher,
-		IdempotentOperationExecutor idempotentOperationExecutor,
-		TransactionTemplate transactionTemplate,
-		@Qualifier("depositLockRetryTemplate") RetryTemplate retryTemplate
-	) {
-		this.accountRepository = accountRepository;
-		this.transactionRepository = transactionRepository;
-		this.metrics = metrics;
-		this.transactionEventPublisher = transactionEventPublisher;
-		this.idempotentOperationExecutor = idempotentOperationExecutor;
-		this.transactionTemplate = transactionTemplate;
-		this.retryTemplate = retryTemplate;
-	}
+    /** The Account Repository. */
+    private final AccountRepository accountRepository;
 
-	@Observed(name = "transaction.deposit", contextualName = "DepositService.deposit")
-	public TransactionResponse deposit (String idempotencyKey, UUID userId, DepositRequest request) {
-		return metrics.timeDeposit(request.currency(), () ->
-			idempotentOperationExecutor.execute(
-				idempotencyKey,
-				OPERATION_DEPOSIT,
-				TransactionResponse.class,
-				() -> executeDeposit(idempotencyKey, userId, request)
-			)
-		);
-	}
+    /** The Transaction Repository. */
+    private final TransactionRepository transactionRepository;
 
-	private TransactionResponse executeDeposit (String idempotencyKey, UUID userId, DepositRequest request) {
-		return retryTemplate.execute(context -> {
-			context.setAttribute("accountId", request.accountId().toString());
+    /** The Metrics. */
+    private final TransactionMetrics metrics;
 
-			return transactionTemplate.execute(status -> {
-				Account account = accountRepository.findById(request.accountId())
-					.orElseThrow(() -> new AccountNotFoundException(request.accountId()));
+    /** The Transaction Event Publisher. */
+    private final TransactionEventPublisher transactionEventPublisher;
 
-				if (!account.isOwnedBy(userId)) {
-					metrics.recordError("account_not_found");
-					throw new AccountNotFoundException(request.accountId());
-				}
+    /** The Idempotent Operation Executor. */
+    private final IdempotentOperationExecutor idempotentOperationExecutor;
 
-				Money amount = Money.of(request.amount(), request.currency());
+    /** The Transaction Template. */
+    private final TransactionTemplate transactionTemplate;
 
-				account.credit(amount);
-				accountRepository.save(account);
+    /** The Retry Template. */
+    private final RetryTemplate retryTemplate;
 
-				Transaction saved = transactionRepository.save(
-					Transaction.credit(
-						request.accountId(),
-						amount,
-						request.description(),
-						idempotencyKey
-					)
-				);
+    /**
+     * Constructs a DepositService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param transactionTemplateValue the transactionTemplateValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     */
+    public DepositService(
+            AccountRepository accountRepositoryValue,
+            TransactionRepository transactionRepositoryValue,
+            TransactionMetrics metricsValue,
+            TransactionEventPublisher transactionEventPublisherValue,
+            IdempotentOperationExecutor idempotentOperationExecutorValue,
+            TransactionTemplate transactionTemplateValue,
+            @Qualifier("depositLockRetryTemplate") RetryTemplate retryTemplateValue) {
+        this.accountRepository = accountRepositoryValue;
+        this.transactionRepository = transactionRepositoryValue;
+        this.metrics = metricsValue;
+        this.transactionEventPublisher = transactionEventPublisherValue;
+        this.idempotentOperationExecutor = idempotentOperationExecutorValue;
+        this.transactionTemplate = transactionTemplateValue;
+        this.retryTemplate = retryTemplateValue;
+    }
 
-				transactionEventPublisher.schedulePostCommitEvent(saved);
+    /**
+     * Deposits funds into an account.
+     *
+     * <p>The operation is idempotent: replaying the same key returns the cached response.
+     * Optimistic-lock conflicts are retried via {@link #retryTemplate}.
+     *
+     * @param idempotencyKey the idempotency key, never blank
+     * @param userId the authenticated user identifier
+     * @param request the deposit request, never {@code null}
+     * @return the transaction response
+     */
+    @Observed(name = "transaction.deposit", contextualName = "DepositService.deposit")
+    public TransactionResponse deposit(String idempotencyKey, UUID userId, DepositRequest request) {
+        return metrics.timeDeposit(
+                request.currency(),
+                () ->
+                        idempotentOperationExecutor.execute(
+                                idempotencyKey,
+                                OPERATION_DEPOSIT,
+                                TransactionResponse.class,
+                                () -> executeDeposit(idempotencyKey, userId, request)));
+    }
 
-				metrics.recordTransactionAmount(
-					TransactionType.CREDIT,
-					request.currency(),
-					request.amount().doubleValue()
-				);
+    private TransactionResponse executeDeposit(
+            String idempotencyKey, UUID userId, DepositRequest request) {
+        return retryTemplate.execute(
+                context -> {
+                    context.setAttribute("accountId", request.accountId().toString());
 
-				log.info("Deposit completed: account=[{}] amount=[{}] transactionId=[{}]",
-					account.getId(),
-					amount,
-					saved.getId());
+                    return transactionTemplate.execute(
+                            status -> {
+                                Account account =
+                                        accountRepository
+                                                .findById(request.accountId())
+                                                .orElseThrow(
+                                                        () ->
+                                                                new AccountNotFoundException(
+                                                                        request.accountId()));
 
-				return TransactionResponse.from(saved);
-			});
-		});
-	}
+                                if (!account.isOwnedBy(userId)) {
+                                    metrics.recordError("account_not_found");
+                                    throw new AccountNotFoundException(request.accountId());
+                                }
+
+                                Money amount = Money.of(request.amount(), request.currency());
+
+                                account.credit(amount);
+                                accountRepository.save(account);
+
+                                Transaction saved =
+                                        transactionRepository.save(
+                                                Transaction.credit(
+                                                        request.accountId(),
+                                                        amount,
+                                                        request.description(),
+                                                        idempotencyKey));
+
+                                transactionEventPublisher.schedulePostCommitEvent(saved);
+
+                                metrics.recordTransactionAmount(
+                                        TransactionType.CREDIT,
+                                        request.currency(),
+                                        request.amount().doubleValue());
+
+                                log.info(
+                                        "Deposit completed: account=[{}] amount=[{}] transactionId=[{}]",
+                                        account.getId(),
+                                        amount,
+                                        saved.getId());
+
+                                return TransactionResponse.from(saved);
+                            });
+                });
+    }
 }

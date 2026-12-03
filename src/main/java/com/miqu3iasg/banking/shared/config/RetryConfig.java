@@ -7,6 +7,7 @@ import com.miqu3iasg.banking.shared.observability.RetryMetrics;
 import com.miqu3iasg.banking.transaction.listener.TransactionRetryListener;
 import com.miqu3iasg.banking.transaction.service.TransactionMetrics;
 import jakarta.persistence.OptimisticLockException;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -17,84 +18,120 @@ import org.springframework.retry.backoff.ExponentialRandomBackOffPolicy;
 import org.springframework.retry.policy.SimpleRetryPolicy;
 import org.springframework.retry.support.RetryTemplate;
 
-import java.util.Map;
-
+/**
+ * Configures RetryTemplate beans for different domains and operations.
+ *
+ * <p>Provides retry templates for Efí Pix, Efí Boleto, account lock contention, deposit lock
+ * contention, withdrawal lock contention, and transfer lock contention. Each template uses
+ * exponential backoff with jitter.
+ */
 @Configuration
 @RequiredArgsConstructor
 @EnableConfigurationProperties(RetryProperties.class)
 public class RetryConfig {
 
-	private static final Map<Class<? extends Throwable>, Boolean> OPTIMISTIC_LOCK_EXCEPTIONS = Map.of(
-		OptimisticLockException.class, true,
-		OptimisticLockingFailureException.class, true,
-		TransientDataAccessException.class, true
-	);
+    /** The OPTIMISTIC_LOCK_EXCEPTIONS. */
+    private static final Map<Class<? extends Throwable>, Boolean> OPTIMISTIC_LOCK_EXCEPTIONS =
+            Map.of(
+                    OptimisticLockException.class, true,
+                    OptimisticLockingFailureException.class, true,
+                    TransientDataAccessException.class, true);
 
-	private final RetryProperties props;
-	private final TransactionMetrics transactionMetrics;
-	private final AccountMetrics accountMetrics;
+    /** The Props. */
+    private final RetryProperties props;
 
-	@Bean("efiPixRetryTemplate")
-	public RetryTemplate efiPixRetryTemplate () {
-		return buildTemplate(Map.of(PixAuthenticationException.class, true), null);
-	}
+    /** The Transaction Metrics. */
+    private final TransactionMetrics transactionMetrics;
 
-	@Bean("efiBoletoRetryTemplate")
-	public RetryTemplate efiBoletoRetryTemplate () {
-		return buildTemplate(Map.of(BoletoAuthenticationException.class, true), null);
-	}
+    /** The Account Metrics. */
+    private final AccountMetrics accountMetrics;
 
-	@Bean("accountLockRetryTemplate")
-	public RetryTemplate accountLockRetryTemplate () {
-		return buildLockRetryTemplate(accountMetrics);
-	}
+    /**
+     * Retry template for Efí Pix operations.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("efiPixRetryTemplate")
+    public RetryTemplate efiPixRetryTemplate() {
+        return buildTemplate(Map.of(PixAuthenticationException.class, true), null);
+    }
 
-	@Bean("depositLockRetryTemplate")
-	public RetryTemplate depositLockRetryTemplate () {
-		return buildLockRetryTemplate(transactionMetrics);
-	}
+    /**
+     * Retry template for Efí Boleto operations.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("efiBoletoRetryTemplate")
+    public RetryTemplate efiBoletoRetryTemplate() {
+        return buildTemplate(Map.of(BoletoAuthenticationException.class, true), null);
+    }
 
-	@Bean("withdrawalLockRetryTemplate")
-	public RetryTemplate withdrawalLockRetryTemplate () {
-		return buildLockRetryTemplate(transactionMetrics);
-	}
+    /**
+     * Retry template for account lock contention.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("accountLockRetryTemplate")
+    public RetryTemplate accountLockRetryTemplate() {
+        return buildLockRetryTemplate(accountMetrics);
+    }
 
-	@Bean("transferLockRetryTemplate")
-	public RetryTemplate transferLockRetryTemplate () {
-		return buildLockRetryTemplate(transactionMetrics);
-	}
+    /**
+     * Retry template for deposit lock contention.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("depositLockRetryTemplate")
+    public RetryTemplate depositLockRetryTemplate() {
+        return buildLockRetryTemplate(transactionMetrics);
+    }
 
-	private RetryTemplate buildLockRetryTemplate (RetryMetrics retryMetrics) {
-		return buildTemplate(OPTIMISTIC_LOCK_EXCEPTIONS, retryMetrics);
-	}
+    /**
+     * Retry template for withdrawal lock contention.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("withdrawalLockRetryTemplate")
+    public RetryTemplate withdrawalLockRetryTemplate() {
+        return buildLockRetryTemplate(transactionMetrics);
+    }
 
-	private RetryTemplate buildTemplate (
-		Map<Class<? extends Throwable>, Boolean> retryableExceptions,
-		RetryMetrics metrics
-	) {
-		SimpleRetryPolicy retryPolicy = new SimpleRetryPolicy(
-			props.maxAttempts(),
-			retryableExceptions,
-			/* traverseCauses= */ true,
-			/* defaultValue= */ false
-		);
+    /**
+     * Retry template for transfer lock contention.
+     *
+     * @return a configured RetryTemplate
+     */
+    @Bean("transferLockRetryTemplate")
+    public RetryTemplate transferLockRetryTemplate() {
+        return buildLockRetryTemplate(transactionMetrics);
+    }
 
-		ExponentialRandomBackOffPolicy backOff = new ExponentialRandomBackOffPolicy();
+    private RetryTemplate buildLockRetryTemplate(RetryMetrics retryMetrics) {
+        return buildTemplate(OPTIMISTIC_LOCK_EXCEPTIONS, retryMetrics);
+    }
 
-		backOff.setInitialInterval(props.baseDelayMs());
-		backOff.setMultiplier(props.multiplier());
-		backOff.setMaxInterval(props.maxDelayMs());
+    private RetryTemplate buildTemplate(
+            Map<Class<? extends Throwable>, Boolean> retryableExceptions, RetryMetrics metrics) {
+        SimpleRetryPolicy retryPolicy =
+                new SimpleRetryPolicy(
+                        props.maxAttempts(),
+                        retryableExceptions,
+                        /* traverseCauses= */ true,
+                        /* defaultValue= */ false);
 
-		RetryTemplate template = RetryTemplate.builder()
-			.customPolicy(retryPolicy)
-			.customBackoff(backOff)
-			.build();
+        ExponentialRandomBackOffPolicy backOff = new ExponentialRandomBackOffPolicy();
 
+        backOff.setInitialInterval(props.baseDelayMs());
+        backOff.setMultiplier(props.multiplier());
+        backOff.setMaxInterval(props.maxDelayMs());
 
-		if (metrics != null) {
-			template.registerListener(new TransactionRetryListener(metrics, props.maxAttempts()));
-		}
+        RetryTemplate template =
+                RetryTemplate.builder().customPolicy(retryPolicy).customBackoff(backOff).build();
 
-		return template;
-	}
+        if (metrics != null) {
+            template.registerListener(new TransactionRetryListener(metrics, props.maxAttempts()));
+        }
+
+        return template;
+    }
 }

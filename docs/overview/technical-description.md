@@ -12,43 +12,43 @@ The project is a **Spring Boot 4.0.3** application (parent `spring-boot-starter-
 
 ### Production dependencies (from `pom.xml`)
 
-| Dependency | Purpose |
-|---|---|
-| `spring-boot-starter-data-jpa` | Persistence ORM with Spring Data JPA + Hibernate |
-| `spring-boot-starter-flyway` | Database schema versioning |
-| `spring-boot-starter-webmvc` | Synchronous REST API (Spring MVC) |
-| `spring-boot-starter-webflux` | WebClient for reactive HTTP clients (PSPs) |
-| `datasource-micrometer-spring-boot` | JDBC connection observation via Micrometer |
-| `spring-boot-starter-validation` | Jakarta Validation of DTOs |
-| `spring-boot-starter-security` | Spring Security (authentication/authorization) |
-| `spring-boot-starter-data-redis` | Shared security state in Redis |
-| `spring-cloud-starter-circuitbreaker-reactor-resilience4j` | Circuit breaker for PSP calls |
-| `flyway-database-postgresql` | Flyway migration driver for PostgreSQL |
-| `springdoc-openapi-starter-webmvc-ui` | OpenAPI 3 / Swagger UI generated from code |
-| `spring-boot-docker-compose` | Docker Compose integration in dev |
-| `postgresql` | PostgreSQL 17 JDBC driver |
-| `commons-codec` | Codec utilities (fixed version 1.19.0) |
-| `jjwt-api/impl/jackson` (0.12.6) | RS256 JWT creation and validation |
-| `shedlock-spring` + `shedlock-provider-jdbc-template` | Distributed locking for schedulers (table `shedlock`) |
-| `spring-boot-starter-cache` + `caffeine` | Local in-process cache (OAuth tokens, CNPJ) |
-| `spring-retry` + `spring-aspects` | Programmatic retry (`RetryTemplate`, `@Retryable`) |
-| `spring-boot-starter-opentelemetry` | Distributed tracing and metrics via Micrometer OTLP |
-| `lombok` (optional) | Constructor, getter, log generation (`@RequiredArgsConstructor`, `@Slf4j`) |
+| Dependency                                                 | Purpose                                                                    |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `spring-boot-starter-data-jpa`                             | Persistence ORM with Spring Data JPA + Hibernate                           |
+| `spring-boot-starter-flyway`                               | Database schema versioning                                                 |
+| `spring-boot-starter-webmvc`                               | Synchronous REST API (Spring MVC)                                          |
+| `spring-boot-starter-webflux`                              | WebClient for reactive HTTP clients (PSPs)                                 |
+| `datasource-micrometer-spring-boot`                        | JDBC connection observation via Micrometer                                 |
+| `spring-boot-starter-validation`                           | Jakarta Validation of DTOs                                                 |
+| `spring-boot-starter-security`                             | Spring Security (authentication/authorization)                             |
+| `spring-boot-starter-data-redis`                           | Shared security state in Redis                                             |
+| `spring-cloud-starter-circuitbreaker-reactor-resilience4j` | Circuit breaker for PSP calls                                              |
+| `flyway-database-postgresql`                               | Flyway migration driver for PostgreSQL                                     |
+| `springdoc-openapi-starter-webmvc-ui`                      | OpenAPI 3 / Swagger UI generated from code                                 |
+| `spring-boot-docker-compose`                               | Docker Compose integration in dev                                          |
+| `postgresql`                                               | PostgreSQL 17 JDBC driver                                                  |
+| `commons-codec`                                            | Codec utilities (fixed version 1.19.0)                                     |
+| `jjwt-api/impl/jackson` (0.12.6)                           | RS256 JWT creation and validation                                          |
+| `shedlock-spring` + `shedlock-provider-jdbc-template`      | Distributed locking for schedulers (table `shedlock`)                      |
+| `spring-boot-starter-cache` + `caffeine`                   | Local in-process cache (OAuth tokens, CNPJ)                                |
+| `spring-retry` + `spring-aspects`                          | Programmatic retry (`RetryTemplate`, `@Retryable`)                         |
+| `spring-boot-starter-opentelemetry`                        | Distributed tracing and metrics via Micrometer OTLP                        |
+| `lombok` (optional)                                        | Constructor, getter, log generation (`@RequiredArgsConstructor`, `@Slf4j`) |
 
 ### Test dependencies (scope `test`)
 
-| Dependency | Purpose |
-|---|---|
-| `spring-boot-starter-test` | Spring Boot test support |
-| `spring-boot-test-autoconfigure` | Test auto-configuration |
-| `spring-boot-starter-data-jpa-test` | JPA repository slice tests |
-| `spring-boot-starter-flyway-test` | Flyway migration tests |
-| `spring-boot-starter-webflux-test` | WebFlux slice tests |
-| `spring-boot-starter-webmvc-test` | Spring MVC slice tests |
-| `spring-boot-testcontainers` | Testcontainers for integration |
-| `testcontainers-junit-jupiter` + `testcontainers-postgresql` | Ephemeral PostgreSQL 17 containers |
-| `wiremock-standalone` (3.6.0) | External API simulation (Efí Bank sandbox) |
-| `awaitility` (4.2.0) | Asynchronous assertions with polling |
+| Dependency                                                   | Purpose                                    |
+| ------------------------------------------------------------ | ------------------------------------------ |
+| `spring-boot-starter-test`                                   | Spring Boot test support                   |
+| `spring-boot-test-autoconfigure`                             | Test auto-configuration                    |
+| `spring-boot-starter-data-jpa-test`                          | JPA repository slice tests                 |
+| `spring-boot-starter-flyway-test`                            | Flyway migration tests                     |
+| `spring-boot-starter-webflux-test`                           | WebFlux slice tests                        |
+| `spring-boot-starter-webmvc-test`                            | Spring MVC slice tests                     |
+| `spring-boot-testcontainers`                                 | Testcontainers for integration             |
+| `testcontainers-junit-jupiter` + `testcontainers-postgresql` | Ephemeral PostgreSQL 17 containers         |
+| `wiremock-standalone` (3.6.0)                                | External API simulation (Efí Bank sandbox) |
+| `awaitility` (4.2.0)                                         | Asynchronous assertions with polling       |
 
 ### Build plugins
 
@@ -134,15 +134,15 @@ flowchart TD
 
 ## 3. Modules and responsibilities
 
-| Module | Package | Responsibilities |
-|---|---|---|
-| `account` | `.../banking/account` | Account opening, query, blocking, unblocking, closing; document validation; account number generation; state transitions |
-| `transaction` | `.../banking/transaction` | Deposit, withdrawal, transfer; history; transaction auditing; audit listeners and retry |
-| `pix` | `.../banking/pix` | PIX charges, PIX keys, payment webhook, charge expiration, webhook registration, mTLS integration with Efí Bank |
-| `boleto` | `.../banking/boleto` | Boleto issuance, payment webhook, expiration scheduling, mTLS integration with Efí Bank |
-| `auth` | `.../banking/auth` | Registration, login, RS256 JWT + key rotation, JWKS, TOTP MFA, API Keys, RBAC, lockout, rate limiting, audit log |
-| `compliance` | `.../banking/compliance` | CPF/CNPJ validation via BrasilAPI |
-| `shared` | `.../banking/shared` | Idempotency, outbox, global exceptions, observability (tracing/metrics), shared config, schedulers (ShedLock), shared audit |
+| Module        | Package                   | Responsibilities                                                                                                            |
+| ------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `account`     | `.../banking/account`     | Account opening, query, blocking, unblocking, closing; document validation; account number generation; state transitions    |
+| `transaction` | `.../banking/transaction` | Deposit, withdrawal, transfer; history; transaction auditing; audit listeners and retry                                     |
+| `pix`         | `.../banking/pix`         | PIX charges, PIX keys, payment webhook, charge expiration, webhook registration, mTLS integration with Efí Bank             |
+| `boleto`      | `.../banking/boleto`      | Boleto issuance, payment webhook, expiration scheduling, mTLS integration with Efí Bank                                     |
+| `auth`        | `.../banking/auth`        | Registration, login, RS256 JWT + key rotation, JWKS, TOTP MFA, API Keys, RBAC, lockout, rate limiting, audit log            |
+| `compliance`  | `.../banking/compliance`  | CPF/CNPJ validation via BrasilAPI                                                                                           |
+| `shared`      | `.../banking/shared`      | Idempotency, outbox, global exceptions, observability (tracing/metrics), shared config, schedulers (ShedLock), shared audit |
 
 ### Dependency rules between modules
 
@@ -189,9 +189,9 @@ The application listens on port `8085` (`server.port=8085` in `application.prope
 2. `SecurityConfig` builds the filter chain: `ApiKeyAuthenticationFilter` and `JwtAuthenticationFilter` (before `UsernamePasswordAuthenticationFilter`). Session is `STATELESS`.
 3. The controller (API layer) validates the request DTO with Jakarta Validation and delegates to the service.
 4. The service runs within a transaction (`@Transactional` or `TransactionTemplate`):
-   - Queries/updates domain entities via JPA repository.
-   - For mutating operations, uses `IdempotentOperationExecutor` (key claim, action execution, key completion).
-   - If it emits events, writes to `outbox_events` in the same transaction.
+    - Queries/updates domain entities via JPA repository.
+    - For mutating operations, uses `IdempotentOperationExecutor` (key claim, action execution, key completion).
+    - If it emits events, writes to `outbox_events` in the same transaction.
 5. The controller returns the response (usually `201 Created` with `Location` header).
 6. The `OutboxProcessor` (scheduled, default interval 5s) queries pending events, dispatches each one, and marks it as processed.
 
@@ -248,13 +248,13 @@ All entities extend `AuditableEntity` (`createdBy`, `updatedBy`, `created_at`, `
 
 ### Critical indexes (documented in the README)
 
-| Index | Columns | Type | Purpose |
-|---|---|---|---|
-| `idx_transactions_account_created` | `(account_id, created_at DESC)` | B-tree | Statement and balance consistency |
-| `idx_transactions_idempotency` | `(idempotency_key, type)` | Unique | Prevents duplicate transactions on retries |
-| `idx_pix_charges_expiration` | `(expires_at) WHERE status = 'PENDING'` | Partial | Expiration job scans only pending charges |
-| `idx_pix_keys_active_value` | `(value) WHERE status = 'ACTIVE'` | Unique partial | Enforces BACEN active PIX key uniqueness |
-| `idx_outbox_status_created` | `(status, created_at) WHERE status = 'PENDING'` | Partial | Outbox processor queries only pending events |
+| Index                              | Columns                                         | Type           | Purpose                                      |
+| ---------------------------------- | ----------------------------------------------- | -------------- | -------------------------------------------- |
+| `idx_transactions_account_created` | `(account_id, created_at DESC)`                 | B-tree         | Statement and balance consistency            |
+| `idx_transactions_idempotency`     | `(idempotency_key, type)`                       | Unique         | Prevents duplicate transactions on retries   |
+| `idx_pix_charges_expiration`       | `(expires_at) WHERE status = 'PENDING'`         | Partial        | Expiration job scans only pending charges    |
+| `idx_pix_keys_active_value`        | `(value) WHERE status = 'ACTIVE'`               | Unique partial | Enforces BACEN active PIX key uniqueness     |
+| `idx_outbox_status_created`        | `(status, created_at) WHERE status = 'PENDING'` | Partial        | Outbox processor queries only pending events |
 
 ---
 
@@ -325,13 +325,13 @@ Each notification is processed in an independent transaction, isolating failures
 
 ### Spring profiles
 
-| Profile | Use | Key characteristics |
-|---|---|---|
-| `prod` | Production (default) | `ddl-auto=validate`, WARN/ERROR logs, circuit breaker active, tracing sampling 0.10 |
-| `dev` | Local development | `ddl-auto=update`, DEBUG logs, show-sql, tracing sampling 1.0 |
-| `integration-test` | Integration tests | Testcontainers PostgreSQL 17 + Redis 7, `ddl-auto=create-drop`, outbox disabled |
-| `e2e-test` | E2E against Efí sandbox | Requires real credentials |
-| `auth-test` | Auth tests | Auth-specific configuration |
+| Profile            | Use                     | Key characteristics                                                                 |
+| ------------------ | ----------------------- | ----------------------------------------------------------------------------------- |
+| `prod`             | Production (default)    | `ddl-auto=validate`, WARN/ERROR logs, circuit breaker active, tracing sampling 0.10 |
+| `dev`              | Local development       | `ddl-auto=update`, DEBUG logs, show-sql, tracing sampling 1.0                       |
+| `integration-test` | Integration tests       | Testcontainers PostgreSQL 17 + Redis 7, `ddl-auto=create-drop`, outbox disabled     |
+| `e2e-test`         | E2E against Efí sandbox | Requires real credentials                                                           |
+| `auth-test`        | Auth tests              | Auth-specific configuration                                                         |
 
 ### Configuration files
 

@@ -7,25 +7,26 @@ import java.util.StringTokenizer;
 /**
  * Allowlist of IP addresses permitted to deliver PIX webhooks.
  *
- * <p>Supports exact IP matches and CIDR-style prefixes (e.g. {@code 10.0.0.0/8})
- * using simple prefix matching on the IP string. Replaces the hardcoded single
- * IP constant for resilience against Efí Bank webhook IP changes.
+ * <p>Supports exact IP matches and CIDR-style prefixes (e.g. {@code 10.0.0.0/8}) using simple
+ * prefix matching on the IP string. Replaces the hardcoded single IP constant for resilience
+ * against Efí Bank webhook IP changes.
  */
 public class WebhookIpAllowlist {
 
+    /** The Allowed Ips. */
     private final List<String> allowedIps;
 
     /**
      * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
      *
-     * @param allowedIps comma-separated list (e.g. {@code "34.193.116.226,10.0.0.0/8"})
+     * @param allowedIpsValue the allowedIpsValue.
      */
-    public WebhookIpAllowlist (String allowedIps) {
+    public WebhookIpAllowlist(String allowedIpsValue) {
         this.allowedIps = new ArrayList<>();
-        if (allowedIps == null || allowedIps.isBlank()) {
+        if (allowedIpsValue == null || allowedIpsValue.isBlank()) {
             return;
         }
-        StringTokenizer tokenizer = new StringTokenizer(allowedIps, ",");
+        StringTokenizer tokenizer = new StringTokenizer(allowedIpsValue, ",");
         while (tokenizer.hasMoreTokens()) {
             String token = tokenizer.nextToken().trim();
             if (!token.isEmpty()) {
@@ -40,7 +41,7 @@ public class WebhookIpAllowlist {
      * @param ip the IP address to check
      * @return {@code true} if the IP matches an entry in the allowlist
      */
-    public boolean isAllowed (String ip) {
+    public boolean isAllowed(String ip) {
         if (ip == null || ip.isEmpty()) {
             return false;
         }
@@ -58,12 +59,13 @@ public class WebhookIpAllowlist {
         return false;
     }
 
-    private boolean ipMatchesCidr (String ip, String cidr) {
+    private boolean ipMatchesCidr(String ip, String cidr) {
         String[] parts = cidr.split("/");
         if (parts.length != 2) {
             return false;
         }
         String network = parts[0];
+
         int prefixLength;
         try {
             prefixLength = Integer.parseInt(parts[1]);
@@ -72,6 +74,7 @@ public class WebhookIpAllowlist {
         }
 
         long ipLong = ipToLong(ip);
+
         long networkLong = ipToLong(network);
 
         long mask;
@@ -84,7 +87,7 @@ public class WebhookIpAllowlist {
         return (ipLong & mask) == (networkLong & mask);
     }
 
-    private long ipToLong (String ip) {
+    private long ipToLong(String ip) {
         String[] octets = ip.split("\\.");
         long result = 0;
         for (String octet : octets) {

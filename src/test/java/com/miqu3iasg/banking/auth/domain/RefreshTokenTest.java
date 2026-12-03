@@ -1,16 +1,18 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class RefreshTokenTest. */
 class RefreshTokenTest {
 
     @Test
-    void isExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isExpiredWhenExpiresAtInFutureReturnsFalse() {
         RefreshToken token = new RefreshToken();
         token.setExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -18,7 +20,7 @@ class RefreshTokenTest {
     }
 
     @Test
-    void isExpired_whenExpiresAtInPast_returnsTrue() {
+    void isExpiredWhenExpiresAtInPastReturnsTrue() {
         RefreshToken token = new RefreshToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -26,7 +28,7 @@ class RefreshTokenTest {
     }
 
     @Test
-    void isValid_whenNotRevokedAndNotExpired_returnsTrue() {
+    void isValidWhenNotRevokedAndNotExpiredReturnsTrue() {
         RefreshToken token = new RefreshToken();
         token.setRevoked(false);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -35,7 +37,7 @@ class RefreshTokenTest {
     }
 
     @Test
-    void isValid_whenRevoked_returnsFalse() {
+    void isValidWhenRevokedReturnsFalse() {
         RefreshToken token = new RefreshToken();
         token.setRevoked(true);
         token.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -44,7 +46,7 @@ class RefreshTokenTest {
     }
 
     @Test
-    void isValid_whenExpired_returnsFalse() {
+    void isValidWhenExpiredReturnsFalse() {
         RefreshToken token = new RefreshToken();
         token.setRevoked(false);
         token.setExpiresAt(Instant.now().minusSeconds(3600));
@@ -53,19 +55,22 @@ class RefreshTokenTest {
     }
 
     @Test
-    void builder_createsValidRefreshToken() {
+    void builderCreatesValidRefreshToken() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
+
         UUID familyId = UUID.randomUUID();
 
-        RefreshToken token = RefreshToken.builder()
-                .id(id)
-                .userId(userId)
-                .familyId(familyId)
-                .tokenHash("hash123")
-                .deviceFingerprint("test-device")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        RefreshToken token =
+                RefreshToken.builder()
+                        .id(id)
+                        .userId(userId)
+                        .familyId(familyId)
+                        .tokenHash("hash123")
+                        .deviceFingerprint("test-device")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, token.getId());
         assertEquals(userId, token.getUserId());

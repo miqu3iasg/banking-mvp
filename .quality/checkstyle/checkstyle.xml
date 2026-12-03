@@ -36,16 +36,23 @@
         <!-- ==== Imports ==== -->
         <module name="RedundantImport"/>
         <module name="UnusedImports"/>
-        <module name="ImportOrder">
-            <property name="groups" value="*,javax,java"/>
-            <property name="ordered" value="true"/>
-            <property name="separated" value="true"/>
-        </module>
-        <module name="CustomImportOrder"/>
+        <!--
+          Import formatting/ordering is owned by Spotless (Google Java Format),
+          which is verified by `spotless:check`. Checkstyle therefore does not
+          re-implement ImportOrder here, to avoid contradictory rulings between
+          the two formatters (e.g. GJF's leading `import static` block vs.
+          Checkstyle's group separation). Wildcard imports are still banned via
+          AvoidStarImport below.
+        -->
         <module name="AvoidStarImport"/>
 
-        <!-- ==== Whitespace ==== -->
-        <module name="WhitespaceAround"/>
+        <!--
+          Whitespace/formatting around tokens is owned by Spotless (Google Java
+          Format), verified by `spotless:check`. Checkstyle therefore does not
+          re-implement WhitespaceAround here to avoid contradictory rulings (e.g.
+          GJF formats empty blocks as `{}` while Checkstyle's WhitespaceAround
+          wants `{ }`).
+        -->
         <module name="WhitespaceAfter"/>
         <module name="EmptyLineSeparator"/>
         <module name="RegexpSinglelineJava">

@@ -1,19 +1,30 @@
 package com.miqu3iasg.banking.auth.exception;
 
 import com.miqu3iasg.banking.shared.exception.BusinessException;
-import com.miqu3iasg.banking.shared.exception.FaultCode;
+import java.util.Map;
 
+/**
+ * Thrown when authentication fails.
+ *
+ * <p>Carries the {@link AuthFaultCode#INVALID_CREDENTIALS} fault code.
+ */
 public class AuthenticationException extends BusinessException {
 
-    public AuthenticationException(FaultCode faultCode) {
-        super(faultCode.getDefaultMessage(), faultCode);
+    /**
+     * Constructs an authentication exception.
+     *
+     * @param message the error message
+     */
+    public AuthenticationException(String message) {
+        super(message, AuthFaultCode.INVALID_CREDENTIALS, Map.of(), null);
     }
 
-    public AuthenticationException(String message, FaultCode faultCode) {
-        super(message, faultCode);
-    }
-
-    public AuthenticationException(FaultCode faultCode, Throwable cause) {
-        super(faultCode.getDefaultMessage(), faultCode, cause);
+    /**
+     * Constructs an authentication exception with a fault code.
+     *
+     * @param faultCode the fault code
+     */
+    public AuthenticationException(AuthFaultCode faultCode) {
+        super(faultCode.getDefaultMessage(), faultCode, Map.of(), null);
     }
 }

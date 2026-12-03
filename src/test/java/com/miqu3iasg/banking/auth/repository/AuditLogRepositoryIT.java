@@ -1,6 +1,11 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.AuditLog;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,29 +13,28 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
-
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class AuditLogRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class AuditLogRepositoryIT {
 
+    /** The Container. */
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
+    /** The Audit Log Repository. */
+    @Autowired private AuditLogRepository auditLogRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -42,12 +46,9 @@ class AuditLogRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private AuditLogRepository auditLogRepository;
-
     @Test
     @Transactional
-    void save_persistsAuditLog() {
+    void savePersistsAuditLog() {
         AuditLog log = createLog();
 
         AuditLog saved = auditLogRepository.save(log);
@@ -58,7 +59,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByUserId_returnsLogs() {
+    void findByUserIdReturnsLogs() {
         UUID userId = UUID.randomUUID();
         createAndSaveLog(userId, "LOGIN_SUCCESS");
         createAndSaveLog(userId, "LOGOUT");
@@ -70,7 +71,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByEventType_returnsLogs() {
+    void findByEventTypeReturnsLogs() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
@@ -81,7 +82,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByOutcome_returnsLogs() {
+    void findByOutcomeReturnsLogs() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
@@ -92,7 +93,7 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void findByTraceId_returnsLogs() {
+    void findByTraceIdReturnsLogs() {
         String traceId = "trace_" + UUID.randomUUID();
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", traceId);
 
@@ -103,36 +104,43 @@ class AuditLogRepositoryIT {
 
     @Test
     @Transactional
-    void countByEventTypeAndOutcomeSince_returnsCount() {
+    void countByEventTypeAndOutcomeSinceReturnsCount() {
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS");
 
-        long count = auditLogRepository.countByEventTypeAndOutcomeSince("LOGIN_SUCCESS", "SUCCESS", Instant.now().minusSeconds(3600));
+        long count =
+                auditLogRepository.countByEventTypeAndOutcomeSince(
+                        "LOGIN_SUCCESS", "SUCCESS", Instant.now().minusSeconds(3600));
 
         assertThat(count).isEqualTo(2);
     }
 
     @Test
     @Transactional
-    void findByUserIdAndDateRange_returnsLogs() {
+    void findByUserIdAndDateRangeReturnsLogs() {
         UUID userId = UUID.randomUUID();
+
         Instant now = Instant.now();
         createAndSaveLog(userId, "LOGIN_SUCCESS");
         createAndSaveLog(userId, "LOGOUT");
 
-        List<AuditLog> logs = auditLogRepository.findByUserIdAndDateRange(userId, now.minusSeconds(3600), now.plusSeconds(3600));
+        List<AuditLog> logs =
+                auditLogRepository.findByUserIdAndDateRange(
+                        userId, now.minusSeconds(3600), now.plusSeconds(3600));
 
         assertThat(logs).hasSize(2);
     }
 
     @Test
     @Transactional
-    void findRecentByIpHash_returnsLogs() {
+    void findRecentByIpHashReturnsLogs() {
         String ipHash = "iphash_" + UUID.randomUUID();
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", ipHash);
         createAndSaveLog(UUID.randomUUID(), "LOGIN_SUCCESS", ipHash);
 
-        var logs = auditLogRepository.findRecentByIpHash(ipHash, Instant.now().minusSeconds(3600), PageRequest.of(0, 10));
+        var logs =
+                auditLogRepository.findRecentByIpHash(
+                        ipHash, Instant.now().minusSeconds(3600), PageRequest.of(0, 10));
 
         assertThat(logs.getContent()).hasSize(2);
     }

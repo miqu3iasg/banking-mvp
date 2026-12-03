@@ -1,26 +1,29 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class PasswordHistoryTest. */
 class PasswordHistoryTest {
 
     @Test
-    void builder_createsValidPasswordHistory() {
+    void builderCreatesValidPasswordHistory() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
+
         Instant now = Instant.now();
 
-        PasswordHistory history = PasswordHistory.builder()
-                .id(id)
-                .userId(userId)
-                .passwordHash("bcrypt_hash_value")
-                .createdAt(now)
-                .build();
+        PasswordHistory history =
+                PasswordHistory.builder()
+                        .id(id)
+                        .userId(userId)
+                        .passwordHash("bcrypt_hash_value")
+                        .createdAt(now)
+                        .build();
 
         assertEquals(id, history.getId());
         assertEquals(userId, history.getUserId());
@@ -29,21 +32,19 @@ class PasswordHistoryTest {
     }
 
     @Test
-    void createdAt_returnsCorrectTimestamp() {
+    void createdAtReturnsCorrectTimestamp() {
         Instant createdAt = Instant.now().minusSeconds(3600);
-        PasswordHistory history = PasswordHistory.builder()
-                .createdAt(createdAt)
-                .build();
+
+        PasswordHistory history = PasswordHistory.builder().createdAt(createdAt).build();
 
         assertEquals(createdAt, history.getCreatedAt());
     }
 
     @Test
-    void passwordHash_returnsCorrectHash() {
+    void passwordHashReturnsCorrectHash() {
         String hash = "bcrypt$12$abcdefghijklmnopqrstuv";
-        PasswordHistory history = PasswordHistory.builder()
-                .passwordHash(hash)
-                .build();
+
+        PasswordHistory history = PasswordHistory.builder().passwordHash(hash).build();
 
         assertEquals(hash, history.getPasswordHash());
     }

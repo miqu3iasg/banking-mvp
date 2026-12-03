@@ -1,17 +1,21 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class MfaBackupCodeTest. */
 class MfaBackupCodeTest {
 
     @Test
-    void markUsed_setsUsedFlagAndTimestamp() {
+    void markUsedSetsUsedFlagAndTimestamp() {
         MfaBackupCode backupCode = new MfaBackupCode();
+
         Instant beforeMark = Instant.now();
 
         backupCode.markUsed();
@@ -23,15 +27,13 @@ class MfaBackupCodeTest {
     }
 
     @Test
-    void builder_createsValidBackupCode() {
+    void builderCreatesValidBackupCode() {
         UUID id = UUID.randomUUID();
+
         UUID userId = UUID.randomUUID();
 
-        MfaBackupCode backupCode = MfaBackupCode.builder()
-                .id(id)
-                .userId(userId)
-                .codeHash("codehash123")
-                .build();
+        MfaBackupCode backupCode =
+                MfaBackupCode.builder().id(id).userId(userId).codeHash("codehash123").build();
 
         assertEquals(id, backupCode.getId());
         assertEquals(userId, backupCode.getUserId());
@@ -40,10 +42,8 @@ class MfaBackupCodeTest {
     }
 
     @Test
-    void codeHash_returnsCorrectValue() {
-        MfaBackupCode backupCode = MfaBackupCode.builder()
-                .codeHash("test_hash_value")
-                .build();
+    void codeHashReturnsCorrectValue() {
+        MfaBackupCode backupCode = MfaBackupCode.builder().codeHash("test_hash_value").build();
 
         assertEquals("test_hash_value", backupCode.getCodeHash());
     }

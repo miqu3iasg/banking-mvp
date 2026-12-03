@@ -1,27 +1,40 @@
 package com.miqu3iasg.banking.compliance.exception;
 
-import com.miqu3iasg.banking.shared.exception.BusinessException;
 import com.miqu3iasg.banking.compliance.exception.code.ComplianceFaultCode;
-
+import com.miqu3iasg.banking.shared.exception.BusinessException;
 import java.util.Map;
 
+/**
+ * Thrown when a CPF document number is invalid.
+ *
+ * <p>Carries the {@link ComplianceFaultCode#INVALID_CPF} fault code.
+ */
 public class InvalidCpfException extends BusinessException {
 
-	public InvalidCpfException (String cpf) {
-		super(
-			"Invalid CPF: check digits do not match.",
-			ComplianceFaultCode.INVALID_CPF,
-			Map.of("cpf", cpf),
-			null
-		);
-	}
+    /**
+     * Constructs an exception for an invalid CPF.
+     *
+     * @param cpf the invalid CPF
+     */
+    public InvalidCpfException(String cpf) {
+        super(
+                "Invalid CPF: check digits do not match.",
+                ComplianceFaultCode.INVALID_CPF,
+                Map.of("cpf", cpf),
+                null);
+    }
 
-	public InvalidCpfException (String cpf, String reason) {
-		super(
-			"Invalid CPF: " + reason,
-			ComplianceFaultCode.INVALID_CPF,
-			Map.of("cpf", cpf, "reason", reason),
-			null
-		);
-	}
+    /**
+     * Constructs an exception for an invalid CPF with a reason.
+     *
+     * @param cpf the invalid CPF
+     * @param reason the reason for invalidity
+     */
+    public InvalidCpfException(String cpf, String reason) {
+        super(
+                "Invalid CPF: " + reason,
+                ComplianceFaultCode.INVALID_CPF,
+                Map.of("cpf", cpf, "reason", reason),
+                null);
+    }
 }

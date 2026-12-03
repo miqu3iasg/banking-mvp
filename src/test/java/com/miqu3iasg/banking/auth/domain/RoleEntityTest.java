@@ -1,26 +1,31 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class RoleEntityTest. */
 class RoleEntityTest {
 
     @Test
-    void builder_createsValidRole() {
+    void builderCreatesValidRole() {
         UUID id = UUID.randomUUID();
+
         String name = "ROLE_USER";
+
         String description = "Standard user role";
 
-        RoleEntity role = RoleEntity.builder()
-                .id(id)
-                .name(Role.valueOf(name))
-                .description(description)
-                .mfaRequired(false)
-                .build();
+        RoleEntity role =
+                RoleEntity.builder()
+                        .id(id)
+                        .name(Role.valueOf(name))
+                        .description(description)
+                        .mfaRequired(false)
+                        .build();
 
         assertEquals(id, role.getId());
         assertEquals(Role.ROLE_USER, role.getName());
@@ -29,12 +34,10 @@ class RoleEntityTest {
     }
 
     @Test
-    void permissionsSet_containsAllPermissions() {
+    void permissionsSetContainsAllPermissions() {
         var permissions = EnumSet.of(Permission.ACCOUNT_READ, Permission.USER_READ);
 
-        RoleEntity role = RoleEntity.builder()
-                .permissions(permissions)
-                .build();
+        RoleEntity role = RoleEntity.builder().permissions(permissions).build();
 
         assertEquals(2, role.getPermissions().size());
         assertTrue(role.getPermissions().contains(Permission.ACCOUNT_READ));
@@ -42,8 +45,9 @@ class RoleEntityTest {
     }
 
     @Test
-    void mfaRequired_returnsCorrectValue() {
+    void mfaRequiredReturnsCorrectValue() {
         RoleEntity roleWithMfa = RoleEntity.builder().mfaRequired(true).build();
+
         RoleEntity roleWithoutMfa = RoleEntity.builder().mfaRequired(false).build();
 
         assertTrue(roleWithMfa.isMfaRequired());

@@ -1,7 +1,15 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.ApiKey;
 import com.miqu3iasg.banking.auth.domain.Permission;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,26 +21,23 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Instant;
-import java.util.EnumSet;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class ApiKeyRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class ApiKeyRepositoryIT {
 
+    /** The Container. */
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
+    /** The Key Repository. */
+    @Autowired private ApiKeyRepository apiKeyRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -44,11 +49,8 @@ class ApiKeyRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private ApiKeyRepository apiKeyRepository;
-
     @Test
-    void save_persistsApiKey() {
+    void savePersistsApiKey() {
         ApiKey apiKey = createApiKey();
 
         ApiKey saved = apiKeyRepository.save(apiKey);
@@ -59,7 +61,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findByKeyHash_returnsApiKey() {
+    void findByKeyHashReturnsApiKey() {
         ApiKey apiKey = createApiKey();
         apiKeyRepository.save(apiKey);
 
@@ -70,7 +72,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findValidKey_returnsValidKey() {
+    void findValidKeyReturnsValidKey() {
         ApiKey apiKey = createApiKey();
         apiKeyRepository.save(apiKey);
 
@@ -80,7 +82,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findValidKey_whenRevoked_returnsEmpty() {
+    void findValidKeyWhenRevokedReturnsEmpty() {
         ApiKey apiKey = createApiKey();
         apiKey.setRevoked(true);
         apiKeyRepository.save(apiKey);
@@ -91,7 +93,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findValidKey_whenExpired_returnsEmpty() {
+    void findValidKeyWhenExpiredReturnsEmpty() {
         ApiKey apiKey = createApiKey();
         apiKey.setExpiresAt(Instant.now().minusSeconds(3600));
         apiKeyRepository.save(apiKey);
@@ -102,7 +104,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findByOwnerId_returnsKeys() {
+    void findByOwnerIdReturnsKeys() {
         UUID ownerId = UUID.randomUUID();
         createAndSaveKey(ownerId, "key1");
         createAndSaveKey(ownerId, "key2");
@@ -113,7 +115,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findByKeyPrefix_returnsKeysWithPrefix() {
+    void findByKeyPrefixReturnsKeysWithPrefix() {
         createApiKey();
 
         List<ApiKey> keys = apiKeyRepository.findByKeyPrefix("test_");
@@ -122,7 +124,7 @@ class ApiKeyRepositoryIT {
     }
 
     @Test
-    void findByOwnerIdAndRevokedFalse_returnsActiveKeys() {
+    void findByOwnerIdAndRevokedFalseReturnsActiveKeys() {
         UUID ownerId = UUID.randomUUID();
         createAndSaveKey(ownerId, "active1");
         createAndSaveKey(ownerId, "active2");
@@ -137,7 +139,7 @@ class ApiKeyRepositoryIT {
 
     @Test
     @Transactional
-    void revokeAllByOwnerId_revokesKeys() {
+    void revokeAllByOwnerIdRevokesKeys() {
         UUID ownerId = UUID.randomUUID();
         createAndSaveKey(ownerId, "key1");
         createAndSaveKey(ownerId, "key2");
@@ -149,20 +151,22 @@ class ApiKeyRepositoryIT {
 
     @Test
     @Transactional
-    void findExpiredKeys_returnsExpiredKeys() {
+    void findExpiredKeysReturnsExpiredKeys() {
         Instant now = Instant.now();
+
         String uniqueHash = "hash_expired_" + UUID.randomUUID();
-        ApiKey expired = ApiKey.builder()
-                .keyHash(uniqueHash)
-                .keyPrefix("test_")
-                .ownerId(UUID.randomUUID())
-                .name("Expired Key")
-                .description("Test API Key")
-                .scopes(EnumSet.of(Permission.ACCOUNT_READ))
-                .allowedIps(new HashSet<>())
-                .expiresAt(now.minusSeconds(3600))
-                .revoked(false)
-                .build();
+        ApiKey expired =
+                ApiKey.builder()
+                        .keyHash(uniqueHash)
+                        .keyPrefix("test_")
+                        .ownerId(UUID.randomUUID())
+                        .name("Expired Key")
+                        .description("Test API Key")
+                        .scopes(EnumSet.of(Permission.ACCOUNT_READ))
+                        .allowedIps(new HashSet<>())
+                        .expiresAt(now.minusSeconds(3600))
+                        .revoked(false)
+                        .build();
         apiKeyRepository.save(expired);
 
         List<ApiKey> expiredKeys = apiKeyRepository.findExpiredKeys(now);
@@ -190,6 +194,7 @@ class ApiKeyRepositoryIT {
 
     private ApiKey createAndSaveKey(UUID ownerId, String name) {
         ApiKey apiKey = createApiKey(ownerId, name);
+
         return apiKeyRepository.save(apiKey);
     }
 }

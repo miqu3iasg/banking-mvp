@@ -58,13 +58,13 @@ docker compose up -d
 
 **Useful local endpoints:**
 
-| Service | Address |
-|---|---|
-| Application | `http://localhost:8085` |
-| PostgreSQL | `localhost:5434` |
-| Redis | `localhost:6379` |
-| Swagger UI | `http://localhost:8085/swagger-ui.html` |
-| Health check | `http://localhost:8085/actuator/health` |
+| Service            | Address                                     |
+| ------------------ | ------------------------------------------- |
+| Application        | `http://localhost:8085`                     |
+| PostgreSQL         | `localhost:5434`                            |
+| Redis              | `localhost:6379`                            |
+| Swagger UI         | `http://localhost:8085/swagger-ui.html`     |
+| Health check       | `http://localhost:8085/actuator/health`     |
 | Prometheus metrics | `http://localhost:8085/actuator/prometheus` |
 
 ---
@@ -73,9 +73,9 @@ docker compose up -d
 
 1. **Open an issue** for any change beyond an obvious one-line fix, so the approach is agreed before work begins. Comment to claim it.
 2. **Create a branch** from `main` using `<type>/<kebab-description>`, e.g.:
-   - `feat/pix-charge-expiration`
-   - `fix/boleto-webhook-ip`
-   - `docs/adr-outbox-retry`
+    - `feat/pix-charge-expiration`
+    - `fix/boleto-webhook-ip`
+    - `docs/adr-outbox-retry`
 3. **Write the test first (TDD).** See [`docs/guides/create-change.md`](./docs/guides/create-change.md) for the full TDD → code → commit → PR flow. A bug fix starts with a failing test or scenario.
 4. **Implement the minimal change** that makes the test pass. Document every class and method via JavaDocs; document every non-obvious decision or behavior (hidden flows, hidden dependencies).
 5. **Refactor**, if needed, keeping all tests green. Refactoring commits go separate from behavior-change commits.
@@ -174,16 +174,16 @@ A PR is merged only with CI green, all review threads resolved, and branch up to
 
 ## How to report bugs and propose improvements
 
-| Type | Where |
-|---|---|
-| Bug: wrong behavior, data loss, violated invariant, crash, recovery failure | Bug issue |
-| Change or addition within planned scope | Feature/improvement issue |
-| Architecture decision to propose or question | ADR / design proposal issue |
-| Error, gap, or contradiction in documentation | Documentation issue |
-| Missing test, invariant, or verification capability | Test/verification gap issue |
-| Question or "how do I...?" | Discussions (Q&A) |
-| Open idea or research direction | Discussions (Ideas) |
-| Security vulnerability | Private security advisory. Do **not** open a public issue. |
+| Type                                                                        | Where                                                      |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Bug: wrong behavior, data loss, violated invariant, crash, recovery failure | Bug issue                                                  |
+| Change or addition within planned scope                                     | Feature/improvement issue                                  |
+| Architecture decision to propose or question                                | ADR / design proposal issue                                |
+| Error, gap, or contradiction in documentation                               | Documentation issue                                        |
+| Missing test, invariant, or verification capability                         | Test/verification gap issue                                |
+| Question or "how do I...?"                                                  | Discussions (Q&A)                                          |
+| Open idea or research direction                                             | Discussions (Ideas)                                        |
+| Security vulnerability                                                      | Private security advisory. Do **not** open a public issue. |
 
 Always search open and closed issues for duplicates before creating a new one.
 
@@ -191,11 +191,11 @@ Always search open and closed issues for duplicates before creating a new one.
 
 ## Related guides
 
-| Guide | What it covers |
-|---|---|
-| [`docs/guides/create-change.md`](./docs/guides/create-change.md) | TDD → code → JavaDoc → commit (hunks) → PR flow for every change |
-| [`docs/guides/commit-guidelines.md`](./docs/guides/commit-guidelines.md) | Conventional Commits, scopes, one commit per file, hunks, detailed git tree |
-| [`docs/guides/pull-request-guidelines.md`](./docs/guides/pull-request-guidelines.md) | Size, template, checklist, review, merge |
-| [`docs/guides/documentation-guidelines.md`](./docs/guides/documentation-guidelines.md) | Docs layout, ADR lifecycle, synchronization with code |
-| [`docs/guides/testing-guidelines.md`](./docs/guides/testing-guidelines.md) | TDD, test layers, organization, flaky tests |
-| [`docs/guides/coding-guidelines.md`](./docs/guides/coding-guidelines.md) | Code standards, organization, naming, errors, logging, JavaDocs |
+| Guide                                                                                  | What it covers                                                              |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [`docs/guides/create-change.md`](./docs/guides/create-change.md)                       | TDD → code → JavaDoc → commit (hunks) → PR flow for every change            |
+| [`docs/guides/commit-guidelines.md`](./docs/guides/commit-guidelines.md)               | Conventional Commits, scopes, one commit per file, hunks, detailed git tree |
+| [`docs/guides/pull-request-guidelines.md`](./docs/guides/pull-request-guidelines.md)   | Size, template, checklist, review, merge                                    |
+| [`docs/guides/documentation-guidelines.md`](./docs/guides/documentation-guidelines.md) | Docs layout, ADR lifecycle, synchronization with code                       |
+| [`docs/guides/testing-guidelines.md`](./docs/guides/testing-guidelines.md)             | TDD, test layers, organization, flaky tests                                 |
+| [`docs/guides/coding-guidelines.md`](./docs/guides/coding-guidelines.md)               | Code standards, organization, naming, errors, logging, JavaDocs             |

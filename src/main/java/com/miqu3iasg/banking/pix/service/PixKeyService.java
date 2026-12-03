@@ -5,81 +5,124 @@ import com.miqu3iasg.banking.pix.api.dto.RegisterPixKeyRequest;
 import com.miqu3iasg.banking.pix.domain.PixKey;
 import com.miqu3iasg.banking.pix.domain.PixKeyStatus;
 import com.miqu3iasg.banking.pix.domain.PixKeyType;
-import com.miqu3iasg.banking.pix.gateway.EfiEvpGateway;
-import com.miqu3iasg.banking.pix.repository.PixKeyRepository;
 import com.miqu3iasg.banking.pix.exception.PixKeyAlreadyExistsException;
 import com.miqu3iasg.banking.pix.exception.PixKeyNotFoundException;
+import com.miqu3iasg.banking.pix.gateway.EfiEvpGateway;
+import com.miqu3iasg.banking.pix.repository.PixKeyRepository;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.UUID;
-
+/**
+ * Service for PIX key management: registration, listing, and deletion.
+ *
+ * <p>EVP (random) keys are created via {@link EfiEvpGateway} at Efí Bank/BACEN DICT. Other key
+ * types (CPF, CNPJ, email, phone) must be registered in the Efí Bank dashboard first.
+ */
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 @Transactional
 public class PixKeyService {
-	private final PixKeyRepository keyRepository;
-	private final EfiEvpGateway efiEvpGateway;
 
-	public PixKeyResponse registerKey (UUID accountId, RegisterPixKeyRequest req) {
-		PixKeyType type = PixKeyType.fromString(req.keyType().toUpperCase());
+    /** The Key Repository. */
+    private final PixKeyRepository keyRepository;
 
-		if (type != PixKeyType.RANDOM && (req.keyValue() == null || req.keyValue().isBlank())) {
-			throw new IllegalArgumentException(
-				"keyValue is required for key type %s. Register it in the Efí Bank dashboard first."
-					.formatted(type)
-			);
-		}
+    /** The Efi Evp Gateway. */
+    private final EfiEvpGateway efiEvpGateway;
 
-		String keyValue = type == PixKeyType.RANDOM ? efiEvpGateway.createEvpKey() : req.keyValue();
+    /**
+     * Registers a new PIX key for the given account.
+     *
+     * <p>For RANDOM key type, a new EVP key is created via Efí Bank. For other types, the caller
+     * must have already registered the key in the Efí Bank dashboard.
+     *
+     * @param accountId the account identifier
+     * @param req the key registration request, never {@code null}
+     * @return the registered key response
+     * @throws PixKeyAlreadyExistsException if an active key with the same value exists
+     */
+    public PixKeyResponse registerKey(UUID accountId, RegisterPixKeyRequest req) {
+        PixKeyType type = PixKeyType.fromString(req.keyType().toUpperCase());
 
-		if (keyRepository.existsByValueAndStatus(keyValue, PixKeyStatus.ACTIVE)) {
-			throw new PixKeyAlreadyExistsException(keyValue);
-		}
+        if (type != PixKeyType.RANDOM && (req.keyValue() == null || req.keyValue().isBlank())) {
+            throw new IllegalArgumentException(
+                    "keyValue is required for key type %s. Register it in the Efí Bank dashboard first."
+                            .formatted(type));
+        }
 
-		PixKey key = PixKey.register(accountId, type, keyValue);
+        String keyValue = type == PixKeyType.RANDOM ? efiEvpGateway.createEvpKey() : req.keyValue();
 
-		PixKey saved = keyRepository.save(key);
+        if (keyRepository.existsByValueAndStatus(keyValue, PixKeyStatus.ACTIVE)) {
+            throw new PixKeyAlreadyExistsException(keyValue);
+        }
 
-		log.info("PIX key registered: accountId={} type={} value={}",
-			accountId,
-			type,
-			key.getValue());
+        PixKey key = PixKey.register(accountId, type, keyValue);
 
-		return PixKeyResponse.from(saved);
-	}
+        PixKey saved = keyRepository.save(key);
 
-	@Transactional(readOnly = true)
-	public List<PixKeyResponse> listKeys (UUID accountId) {
-		return keyRepository.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE)
-			.stream()
-			.map(PixKeyResponse::from)
-			.toList();
-	}
+        log.info(
+                "PIX key registered: accountId={} type={} value={}",
+                accountId,
+                type,
+                key.getValue());
 
-	public void deleteKey (UUID accountId, UUID keyId) {
-		var key = keyRepository.findById(keyId)
-			.filter(k -> k.getAccountId().equals(accountId))
-			.filter(PixKey::isActive)
-			.orElseThrow(() -> new PixKeyNotFoundException(keyId.toString()));
+        return PixKeyResponse.from(saved);
+    }
 
-		if (key.getType() == PixKeyType.RANDOM) {
-			efiEvpGateway.deleteEvpKey(key.getValue());
+    /**
+     * Lists all active PIX keys for the given account.
+     *
+     * @param accountId the account identifier
+     * @return a list of key responses, never {@code null}
+     */
+    @Transactional(readOnly = true)
+    public List<PixKeyResponse> listKeys(UUID accountId) {
+        return keyRepository.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE).stream()
+                .map(PixKeyResponse::from)
+                .toList();
+    }
 
-			log.warn("EVP key permanently deleted from Efí Bank/BACEN DICT: accountId={} keyId={} chave={}",
-				accountId,
-				keyId,
-				key.getValue());
-		}
+    /**
+     * Deletes a PIX key by marking it as DELETED.
+     *
+     * <p>For RANDOM (EVP) keys, the key is also deleted at Efí Bank/BACEN DICT, which is
+     * irreversible.
+     *
+     * @param accountId the account identifier
+     * @param keyId the key identifier
+     * @throws PixKeyNotFoundException if the key is not found, not owned by the account, or not
+     *     active
+     */
+    public void deleteKey(UUID accountId, UUID keyId) {
+        var key =
+                keyRepository
+                        .findById(keyId)
+                        .filter(k -> k.getAccountId().equals(accountId))
+                        .filter(PixKey::isActive)
+                        .orElseThrow(() -> new PixKeyNotFoundException(keyId.toString()));
 
-		key.delete();
+        if (key.getType() == PixKeyType.RANDOM) {
+            efiEvpGateway.deleteEvpKey(key.getValue());
 
-		log.info("PIX key soft-deleted: accountId={} keyId={} type={}", accountId, keyId, key.getType());
-	}
+            log.warn(
+                    "EVP key permanently deleted from Efí Bank/BACEN DICT: accountId={} keyId={} chave={}",
+                    accountId,
+                    keyId,
+                    key.getValue());
+        }
+
+        key.delete();
+
+        log.info(
+                "PIX key soft-deleted: accountId={} keyId={} type={}",
+                accountId,
+                keyId,
+                key.getType());
+    }
 }

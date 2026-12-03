@@ -2,15 +2,18 @@ package com.miqu3iasg.banking.account.domain;
 
 import lombok.Getter;
 
+/** Type of bank account, with a human-readable description. */
 @Getter
 public enum AccountType {
-	CHECKING("Checking Account"),
-	SAVINGS("Savings Account");
+    /** The CHECKING. */
+    CHECKING("Checking Account"),
+    /** The SAVINGS. */
+    SAVINGS("Savings Account");
 
-	private final String description;
+    /** The Description. */
+    private final String description;
 
-	AccountType (String description) {
-		this.description = description;
-	}
-
+    AccountType(String descriptionValue) {
+        this.description = descriptionValue;
+    }
 }
