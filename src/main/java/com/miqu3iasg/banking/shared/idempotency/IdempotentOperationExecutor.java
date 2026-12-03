@@ -16,13 +16,18 @@ import org.springframework.stereotype.Component;
  * <p>Every mutating endpoint requires an {@code X-Idempotency-Key} header, and this executor is the
  * entry point for all idempotent operations (deposits, withdrawals, transfers, PIX charges, boleto
  * issuance).
+ *
+ * <p>Void operations take a different path: they skip the response cache, store a {@code null}
+ * response, and suppress duplicates once the claim is lost.
+ *
+ * <p>Design: ADR-0002 ({@code docs/adr/0002-database-based-idempotency.md}).
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class IdempotentOperationExecutor {
 
-    /** The Idempotency Service. */
+    /** Claim, complete, await and delete operations for idempotency rows. */
     private final IdempotencyService idempotencyService;
 
     /**
@@ -32,12 +37,18 @@ public class IdempotentOperationExecutor {
      * Otherwise, a cached response is returned on a hit, the key is claimed, the action runs, and
      * the result is stored.
      *
+     * <p>The action runs only for the claim winner. A loser waits for the winner's response; if it
+     * does not arrive within the wait budget, the call fails with {@link
+     * IdempotencyTimeoutException} rather than executing the action a second time. If the action
+     * throws, the pending key is deleted before the exception propagates, so a retry can claim it.
+     *
      * @param idempotencyKey the idempotency key, never {@code null}
      * @param operation the operation type, never {@code null}
      * @param responseType the expected response type, never {@code null}
      * @param action the business action to execute, never {@code null}
      * @param <T> the response type
-     * @return the action result, or the cached result if the key was already processed
+     * @return the action result, or the cached result if the key was already processed; {@code
+     *     null} for a {@code Void} response type
      * @throws IdempotencyTimeoutException if the winner does not complete in time
      */
     public <T> T execute(
@@ -76,8 +87,12 @@ public class IdempotentOperationExecutor {
     }
 
     /**
-     * Executes a void (no-return) action idempotently. Duplicates from losing threads are
-     * suppressed.
+     * Executes a void action idempotently, suppressing duplicates from losing threads.
+     *
+     * <p>There is no response to replay, so the cache is not consulted: a duplicate is detected by
+     * losing the claim and then silently ignored. The winner stores a {@code null} response to mark
+     * the key complete. As in {@link #execute}, a failure deletes the pending key so a retry can
+     * run the action again.
      *
      * @param idempotencyKey the idempotency key, never {@code null}
      * @param operation the operation type, never {@code null}
@@ -103,6 +118,15 @@ public class IdempotentOperationExecutor {
         }
     }
 
+    /**
+     * Tells whether the response type means "no response".
+     *
+     * <p>Both {@code Void.class} (a generic argument) and {@code void.class} (a literal type) are
+     * treated as void so either spelling reaches {@link #executeVoid}.
+     *
+     * @param type the response type
+     * @return {@code true} for {@code Void.class} or {@code void.class}
+     */
     private boolean isVoid(Class<?> type) {
         return type == Void.class || type == void.class;
     }
