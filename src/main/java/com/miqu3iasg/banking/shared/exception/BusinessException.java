@@ -8,30 +8,39 @@ import lombok.Getter;
 /**
  * Base class for all business exceptions in the banking-mvp domain.
  *
- * <p>Carries a {@link FaultCode}, an HTTP status derived from the fault code, an immutable
- * timestamp, and an optional context map. Instances are immutable after construction.
+ * <p>Carries a {@link FaultCode}, an HTTP status derived from the fault code, a timestamp captured
+ * at construction, and an optional context map.
+ *
+ * <p>Stack traces are disabled ({@code writableStackTrace = false}): these exceptions represent
+ * expected domain rejections, and the fault code, timestamp and context are the diagnostic record.
  *
  * <p>Use the static {@link #of(FaultCode)} and {@link #of(FaultCode, Map)} factory methods for
- * typical construction. Subclasses should call the protected constructors with a specific {@link
+ * typical construction. Subclasses call the protected constructors with a specific {@link
  * FaultCode}.
+ *
+ * <p>The context is wrapped with {@link Collections#unmodifiableMap(Map)}, not copied, so later
+ * mutations of the caller's map remain visible through {@code getContext()}.
  */
 @Getter
 public class BusinessException extends RuntimeException {
 
-    /** The Fault Code. */
+    /**
+     * Fault code supplied at construction; never {@code null}, as validated by {@link
+     * #validateFaultCode}.
+     */
     private final FaultCode faultCode;
 
-    /** The Timestamp. */
+    /** Creation instant from {@link Instant#now()}, fixed for the exception's lifetime. */
     private final Instant timestamp;
 
-    /** The context. */
+    /** Unmodifiable view of the map supplied at construction; never {@code null}. */
     private final Map<String, Object> context;
 
     /**
      * Constructs a business exception with a message, fault code, and no cause.
      *
      * @param message the human-readable error message
-     * @param faultCodeValue the faultCodeValue.
+     * @param faultCodeValue the fault code identifying the error and supplying its HTTP status
      */
     protected BusinessException(String message, FaultCode faultCodeValue) {
         this(message, faultCodeValue, Collections.emptyMap(), null);
@@ -41,7 +50,7 @@ public class BusinessException extends RuntimeException {
      * Constructs a business exception with a message, fault code, and cause.
      *
      * @param message the human-readable error message
-     * @param faultCodeValue the faultCodeValue.
+     * @param faultCodeValue the fault code identifying the error and supplying its HTTP status
      * @param cause the underlying cause, or {@code null}
      */
     protected BusinessException(String message, FaultCode faultCodeValue, Throwable cause) {
@@ -52,8 +61,9 @@ public class BusinessException extends RuntimeException {
      * Constructs a business exception with full context.
      *
      * @param message the human-readable error message
-     * @param faultCodeValue the faultCodeValue.
-     * @param contextValue the contextValue.
+     * @param faultCodeValue the fault code identifying the error and supplying its HTTP status
+     * @param contextValue additional entries exposed through {@code getContext()}; wrapped, not
+     *     copied, never {@code null}
      * @param cause the underlying cause, or {@code null}
      */
     protected BusinessException(

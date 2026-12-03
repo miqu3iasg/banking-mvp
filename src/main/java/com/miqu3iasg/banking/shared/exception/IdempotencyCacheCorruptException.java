@@ -4,7 +4,8 @@ package com.miqu3iasg.banking.shared.exception;
  * Thrown when an idempotency cache entry cannot be deserialized to its target type.
  *
  * <p>The payload is truncated to 200 characters in the message to avoid exposing excessively large
- * content in logs.
+ * content in logs. Extends {@link IllegalStateException}, not {@link BusinessException}, so it is
+ * mapped to {@code 500 INTERNAL_ERROR}.
  */
 public class IdempotencyCacheCorruptException extends IllegalStateException {
 

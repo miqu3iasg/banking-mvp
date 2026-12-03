@@ -11,13 +11,13 @@ import java.util.Map;
  */
 public class InvalidCurrencyException extends BusinessException {
 
-    /** The Currency Code. */
+    /** Offending code, also stored in the exception context under {@code currencyCode}. */
     private final String currencyCode;
 
     /**
      * Constructs an exception for the given currency code.
      *
-     * @param currencyCodeValue the currencyCodeValue.
+     * @param currencyCodeValue the code that could not be resolved to an ISO 4217 currency
      */
     public InvalidCurrencyException(String currencyCodeValue) {
         super(
@@ -31,7 +31,7 @@ public class InvalidCurrencyException extends BusinessException {
     /**
      * Constructs an exception for the given currency code with a cause.
      *
-     * @param currencyCodeValue the currencyCodeValue.
+     * @param currencyCodeValue the code that could not be resolved to an ISO 4217 currency
      * @param cause the underlying cause, or {@code null}
      */
     public InvalidCurrencyException(String currencyCodeValue, Throwable cause) {

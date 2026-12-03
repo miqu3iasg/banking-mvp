@@ -8,7 +8,7 @@ import java.util.Map;
  * Thrown when an operation involves monetary amounts in different currencies.
  *
  * <p>Carries the {@link TransactionFaultCode#CURRENCY_MISMATCH} fault code and both currency codes
- * in the exception context.
+ * in the exception context, under {@code leftCurrency} and {@code rightCurrency}.
  */
 public final class CurrencyMismatchException extends BusinessException {
 
