@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Spring Data JPA repository for {@link IdempotencyKey} entities.
  *
  * <p>Provides key lookup by natural key, batch deletion of expired keys, and atomic claim-insertion
- * via {@code INSERT ... ON CONFLICT DO NOTHING}.
+ * via {@code INSERT ... ON CONFLICT DO NOTHING}. The two modifying queries are native SQL and
+ * declare {@code @Transactional}, so they join the caller's transaction when one exists.
  */
 @Repository
 public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, String> {
@@ -28,6 +29,10 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
 
     /**
      * Deletes expired idempotency keys up to the given batch size.
+     *
+     * <p>Rows are selected by a {@code LIMIT} subquery with no ordering, so a batch contains an
+     * arbitrary set of expired rows. Callers loop until fewer than {@code batchSize} rows are
+     * deleted.
      *
      * @param expiredBefore the expiration threshold
      * @param batchSize the maximum number of rows to delete
@@ -51,7 +56,10 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
 
     /**
      * Atomically inserts a PENDING idempotency key, doing nothing if the key already exists.
-     * Returns 1 if inserted, 0 if a conflict occurred.
+     *
+     * <p>The insert leaves {@code response_body} {@code NULL} and sets {@code status = 'PENDING'};
+     * the conflict clause makes the claim atomic, so exactly one concurrent caller receives {@code
+     * 1}.
      *
      * @param key the idempotency key
      * @param operationType the operation type
