@@ -5,11 +5,12 @@ package com.miqu3iasg.banking.shared.exception;
  * attempts.
  *
  * <p>Indicates that the database sequence is likely corrupted or out of sync and requires immediate
- * investigation.
+ * investigation. Extends {@link RuntimeException}, not {@link BusinessException}, so {@link
+ * GlobalExceptionHandler} maps it to {@code 500 INTERNAL_ERROR} rather than a client fault.
  */
 public class AccountNumberGenerationException extends RuntimeException {
 
-    /** The Message Template. */
+    /** Message template whose only format argument is the number of failed attempts. */
     private static final String MESSAGE_TEMPLATE =
             "Unable to generate a unique account number after %d attempts. "
                     + "The database sequence is likely corrupted or out of sync — immediate investigation required.";

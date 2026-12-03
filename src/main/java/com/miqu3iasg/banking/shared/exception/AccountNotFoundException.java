@@ -9,6 +9,9 @@ import java.util.UUID;
  *
  * <p>Carries the {@link AccountFaultCode#ACCOUNT_NOT_FOUND} fault code and the account identifier
  * in the exception context.
+ *
+ * <p>The same exception is raised when the account exists but is not owned by the caller, so a
+ * client cannot distinguish "absent" from "not yours" and ownership is not leaked.
  */
 public class AccountNotFoundException extends BusinessException {
 

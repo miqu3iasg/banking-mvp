@@ -1,15 +1,21 @@
 package com.miqu3iasg.banking.shared.exception;
 
-/** Thrown when an idempotency operation times out waiting for a concurrent winner to complete. */
+/**
+ * Thrown when an idempotency operation times out waiting for a concurrent winner to complete.
+ *
+ * <p>Raised by {@code IdempotentOperationExecutor} when the winner does not complete before its
+ * polling budget is exhausted. Not a {@link BusinessException}, so it surfaces as {@code 500
+ * INTERNAL_ERROR}.
+ */
 public class IdempotencyTimeoutException extends RuntimeException {
 
-    /** The Idempotency Key. */
+    /** Key whose winner did not complete in time; exposed through {@link #getIdempotencyKey()}. */
     private final String idempotencyKey;
 
     /**
      * Constructs an exception for the given idempotency key.
      *
-     * @param idempotencyKeyValue the idempotencyKeyValue.
+     * @param idempotencyKeyValue the key that timed out
      */
     public IdempotencyTimeoutException(String idempotencyKeyValue) {
         super("Timed out waiting for idempotency winner: key=[%s]".formatted(idempotencyKeyValue));
