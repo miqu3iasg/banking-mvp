@@ -1,16 +1,18 @@
 package com.miqu3iasg.banking.auth.domain;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+/** Class ApiKeyTest. */
 class ApiKeyTest {
 
     @Test
-    void isExpired_whenExpiresAtInFuture_returnsFalse() {
+    void isExpiredWhenExpiresAtInFutureReturnsFalse() {
         ApiKey apiKey = new ApiKey();
         apiKey.setExpiresAt(Instant.now().plusSeconds(3600));
 
@@ -18,7 +20,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isExpired_whenExpiresAtInPast_returnsTrue() {
+    void isExpiredWhenExpiresAtInPastReturnsTrue() {
         ApiKey apiKey = new ApiKey();
         apiKey.setExpiresAt(Instant.now().minusSeconds(3600));
 
@@ -26,7 +28,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isInRotationGracePeriod_whenWithinGraceWindow_returnsTrue() {
+    void isInRotationGracePeriodWhenWithinGraceWindowReturnsTrue() {
         ApiKey apiKey = new ApiKey();
         apiKey.setRotationGracePeriodEnd(Instant.now().plusSeconds(3600));
 
@@ -34,7 +36,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isInRotationGracePeriod_whenOutsideGraceWindow_returnsFalse() {
+    void isInRotationGracePeriodWhenOutsideGraceWindowReturnsFalse() {
         ApiKey apiKey = new ApiKey();
         apiKey.setRotationGracePeriodEnd(Instant.now().minusSeconds(3600));
 
@@ -42,7 +44,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isValid_whenNotRevokedAndNotExpired_returnsTrue() {
+    void isValidWhenNotRevokedAndNotExpiredReturnsTrue() {
         ApiKey apiKey = new ApiKey();
         apiKey.setRevoked(false);
         apiKey.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -51,7 +53,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isValid_whenRevoked_returnsFalse() {
+    void isValidWhenRevokedReturnsFalse() {
         ApiKey apiKey = new ApiKey();
         apiKey.setRevoked(true);
         apiKey.setExpiresAt(Instant.now().plusSeconds(3600));
@@ -60,7 +62,7 @@ class ApiKeyTest {
     }
 
     @Test
-    void isValid_whenExpired_returnsFalse() {
+    void isValidWhenExpiredReturnsFalse() {
         ApiKey apiKey = new ApiKey();
         apiKey.setRevoked(false);
         apiKey.setExpiresAt(Instant.now().minusSeconds(3600));
@@ -69,18 +71,20 @@ class ApiKeyTest {
     }
 
     @Test
-    void builder_createsValidApiKey() {
+    void builderCreatesValidApiKey() {
         UUID id = UUID.randomUUID();
+
         UUID ownerId = UUID.randomUUID();
 
-        ApiKey apiKey = ApiKey.builder()
-                .id(id)
-                .ownerId(ownerId)
-                .name("Test Key")
-                .keyHash("hash123")
-                .keyPrefix("bank_")
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        ApiKey apiKey =
+                ApiKey.builder()
+                        .id(id)
+                        .ownerId(ownerId)
+                        .name("Test Key")
+                        .keyHash("hash123")
+                        .keyPrefix("bank_")
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
 
         assertEquals(id, apiKey.getId());
         assertEquals(ownerId, apiKey.getOwnerId());

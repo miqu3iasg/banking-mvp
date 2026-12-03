@@ -1,20 +1,21 @@
 package com.miqu3iasg.banking.shared.outbox;
 
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-
+/** Class OutboxEventSchedulerTest. */
 @ExtendWith(MockitoExtension.class)
 class OutboxEventSchedulerTest {
+    /** The Scheduler. */
+    @Mock private OutboxProcessor outboxProcessor;
 
-    @Mock
-    private OutboxProcessor outboxProcessor;
-
+    /** The scheduler. */
     private OutboxEventScheduler scheduler;
 
     @BeforeEach
@@ -23,28 +24,28 @@ class OutboxEventSchedulerTest {
     }
 
     @Test
-    void processOutboxEvents_shouldDelegateToProcessor() {
+    void processOutboxEventsShouldDelegateToProcessor() {
         scheduler.processOutboxEvents();
 
         verify(outboxProcessor, times(1)).poolAndProcess();
     }
 
     @Test
-    void execute_shouldDelegateToProcessor() {
+    void executeShouldDelegateToProcessor() {
         scheduler.execute();
 
         verify(outboxProcessor, times(1)).poolAndProcess();
     }
 
     @Test
-    void getName_shouldReturnCorrectName() {
+    void getNameShouldReturnCorrectName() {
         String name = scheduler.getName();
 
         org.assertj.core.api.Assertions.assertThat(name).isEqualTo("OutboxEventScheduler");
     }
 
     @Test
-    void getCronExpression_shouldReturnFiveMinuteCron() {
+    void getCronExpressionShouldReturnFiveMinuteCron() {
         String cronExpression = scheduler.getCronExpression();
 
         org.assertj.core.api.Assertions.assertThat(cronExpression).isEqualTo("*/5 * * * * *");

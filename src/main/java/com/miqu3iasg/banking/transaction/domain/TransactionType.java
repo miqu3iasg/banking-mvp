@@ -1,13 +1,19 @@
 package com.miqu3iasg.banking.transaction.domain;
 
+/** Type of financial transaction. */
 public enum TransactionType {
-	DEBIT,
-	CREDIT,
-
-	TRANSFER_DEBIT,
-	TRANSFER_CREDIT,
-
-	PIX_DEBIT,
-	PIX_CREDIT,
-	BOLETO_PAYMENT;
+    /** The DEBIT. */
+    DEBIT,
+    /** The CREDIT. */
+    CREDIT,
+    /** The TRANSFER_DEBIT. */
+    TRANSFER_DEBIT,
+    /** The TRANSFER_CREDIT. */
+    TRANSFER_CREDIT,
+    /** The PIX_DEBIT. */
+    PIX_DEBIT,
+    /** The PIX_CREDIT. */
+    PIX_CREDIT,
+    /** The BOLETO_PAYMENT. */
+    BOLETO_PAYMENT;
 }

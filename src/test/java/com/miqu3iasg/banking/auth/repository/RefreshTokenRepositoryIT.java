@@ -1,6 +1,12 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.RefreshToken;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,24 +18,23 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class RefreshTokenRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class RefreshTokenRepositoryIT {
 
+    /** The Container. */
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
+    /** The Refresh Token Repository. */
+    @Autowired private RefreshTokenRepository refreshTokenRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -41,11 +46,8 @@ class RefreshTokenRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private RefreshTokenRepository refreshTokenRepository;
-
     @Test
-    void save_persistsRefreshToken() {
+    void savePersistsRefreshToken() {
         RefreshToken token = createToken();
 
         RefreshToken saved = refreshTokenRepository.save(token);
@@ -56,8 +58,9 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByTokenHash_returnsToken() {
+    void findByTokenHashReturnsToken() {
         String tokenHash = "hash_" + UUID.randomUUID();
+
         RefreshToken token = createToken();
         token.setTokenHash(tokenHash);
         refreshTokenRepository.save(token);
@@ -69,35 +72,37 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByTokenHash_whenNotFound_returnsEmpty() {
+    void findByTokenHashWhenNotFoundReturnsEmpty() {
         Optional<RefreshToken> found = refreshTokenRepository.findByTokenHash("nonexistent");
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void findValidToken_returnsValidToken() {
+    void findValidTokenReturnsValidToken() {
         RefreshToken token = createToken();
         refreshTokenRepository.save(token);
 
-        Optional<RefreshToken> found = refreshTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
+        Optional<RefreshToken> found =
+                refreshTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
 
         assertThat(found).isPresent();
     }
 
     @Test
-    void findValidToken_whenExpired_returnsEmpty() {
+    void findValidTokenWhenExpiredReturnsEmpty() {
         RefreshToken token = createToken();
         token.setExpiresAt(Instant.now().minusSeconds(3600));
         refreshTokenRepository.save(token);
 
-        Optional<RefreshToken> found = refreshTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
+        Optional<RefreshToken> found =
+                refreshTokenRepository.findValidToken(token.getTokenHash(), Instant.now());
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void findByUserIdAndRevokedFalse_returnsActiveTokens() {
+    void findByUserIdAndRevokedFalseReturnsActiveTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -108,7 +113,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void findByFamilyId_returnsTokens() {
+    void findByFamilyIdReturnsTokens() {
         UUID familyId = UUID.randomUUID();
         createAndSaveTokenWithFamily(familyId);
         createAndSaveTokenWithFamily(familyId);
@@ -119,7 +124,7 @@ class RefreshTokenRepositoryIT {
     }
 
     @Test
-    void countActiveTokensByUser_returnsCount() {
+    void countActiveTokensByUserReturnsCount() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -131,7 +136,7 @@ class RefreshTokenRepositoryIT {
 
     @Test
     @Transactional
-    void revokeAllUserTokens_revokesTokens() {
+    void revokeAllUserTokensRevokesTokens() {
         UUID userId = UUID.randomUUID();
         createAndSaveToken(userId);
         createAndSaveToken(userId);
@@ -143,7 +148,7 @@ class RefreshTokenRepositoryIT {
 
     @Test
     @Transactional
-    void revokeFamilyTokens_revokesTokens() {
+    void revokeFamilyTokensRevokesTokens() {
         UUID familyId = UUID.randomUUID();
         createAndSaveTokenWithFamily(familyId);
 
@@ -166,30 +171,32 @@ class RefreshTokenRepositoryIT {
     }
 
     private RefreshToken createAndSaveToken(UUID userId) {
-        RefreshToken token = RefreshToken.builder()
-                .tokenHash("hash_" + UUID.randomUUID())
-                .userId(userId)
-                .familyId(UUID.randomUUID())
-                .deviceFingerprint("test-device")
-                .ipHash("iphash")
-                .userAgentHash("uahash")
-                .revoked(false)
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        RefreshToken token =
+                RefreshToken.builder()
+                        .tokenHash("hash_" + UUID.randomUUID())
+                        .userId(userId)
+                        .familyId(UUID.randomUUID())
+                        .deviceFingerprint("test-device")
+                        .ipHash("iphash")
+                        .userAgentHash("uahash")
+                        .revoked(false)
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
         return refreshTokenRepository.save(token);
     }
 
     private RefreshToken createAndSaveTokenWithFamily(UUID familyId) {
-        RefreshToken token = RefreshToken.builder()
-                .tokenHash("hash_" + UUID.randomUUID())
-                .userId(UUID.randomUUID())
-                .familyId(familyId)
-                .deviceFingerprint("test-device")
-                .ipHash("iphash")
-                .userAgentHash("uahash")
-                .revoked(false)
-                .expiresAt(Instant.now().plusSeconds(3600))
-                .build();
+        RefreshToken token =
+                RefreshToken.builder()
+                        .tokenHash("hash_" + UUID.randomUUID())
+                        .userId(UUID.randomUUID())
+                        .familyId(familyId)
+                        .deviceFingerprint("test-device")
+                        .ipHash("iphash")
+                        .userAgentHash("uahash")
+                        .revoked(false)
+                        .expiresAt(Instant.now().plusSeconds(3600))
+                        .build();
         return refreshTokenRepository.save(token);
     }
 }

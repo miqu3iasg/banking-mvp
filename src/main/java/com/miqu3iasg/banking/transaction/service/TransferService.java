@@ -11,131 +11,189 @@ import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import io.micrometer.observation.annotation.Observed;
+import java.util.List;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.retry.support.RetryTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.List;
-import java.util.UUID;
-
+/**
+ * Service for transferring funds between accounts.
+ *
+ * <p>Acquires pessimistic write locks on both accounts in ascending UUID order (ADR-003) to prevent
+ * deadlocks. All mutations occur within a {@link TransactionTemplate} for atomicity, coordinated
+ * with idempotency via {@link IdempotentOperationExecutor}.
+ */
 @Slf4j
 @Service
 public class TransferService {
-	private static final String OPERATION_TRANSFER = OperationType.TRANSFER.name();
 
-	private final AccountRepository accountRepository;
-	private final TransactionRepository transactionRepository;
-	private final TransactionMetrics metrics;
-	private final TransactionEventPublisher transactionEventPublisher;
-	private final IdempotentOperationExecutor idempotentOperationExecutor;
-	private final RetryTemplate retryTemplate;
-	private final TransactionTemplate transactionTemplate;
+    /**
+     * The Operation Transfer.
+     *
+     * @return the result.
+     */
+    private static final String OPERATION_TRANSFER = OperationType.TRANSFER.name();
 
-	public TransferService (
-		AccountRepository accountRepository,
-		TransactionRepository transactionRepository,
-		TransactionMetrics metrics,
-		TransactionEventPublisher transactionEventPublisher,
-		IdempotentOperationExecutor idempotentOperationExecutor,
-		@Qualifier("transferLockRetryTemplate") RetryTemplate retryTemplate,
-		TransactionTemplate transactionTemplate
-	) {
-		this.accountRepository = accountRepository;
-		this.transactionRepository = transactionRepository;
-		this.metrics = metrics;
-		this.transactionEventPublisher = transactionEventPublisher;
-		this.idempotentOperationExecutor = idempotentOperationExecutor;
-		this.retryTemplate = retryTemplate;
-		this.transactionTemplate = transactionTemplate;
-	}
+    /** The Account Repository. */
+    private final AccountRepository accountRepository;
 
-	@Observed(name = "transaction.transfer", contextualName = "TransferService.transfer")
-	public TransactionResponse transfer (String idempotencyKey, UUID userId, TransferRequest request) {
-		return metrics.timeTransfer(request.currency(), () ->
-			idempotentOperationExecutor.execute(
-				idempotencyKey,
-				OPERATION_TRANSFER,
-				TransactionResponse.class,
-				() -> executeTransfer(idempotencyKey, userId, request)
-			)
-		);
-	}
+    /** The Transaction Repository. */
+    private final TransactionRepository transactionRepository;
 
-	private TransactionResponse executeTransfer (String idempotencyKey, UUID userId, TransferRequest request) {
-		return retryTemplate.execute(context -> {
-			context.setAttribute("originAccountId", request.originAccountId().toString());
-			context.setAttribute("destinationAccountId", request.destinationAccountId().toString());
+    /** The Metrics. */
+    private final TransactionMetrics metrics;
 
-			return transactionTemplate.execute(status -> {
-				TransactionEventPublisher.AccountPair accounts =
-					loadAndLockAccounts(request.originAccountId(), request.destinationAccountId());
+    /** The Transaction Event Publisher. */
+    private final TransactionEventPublisher transactionEventPublisher;
 
-				if (!accounts.origin().isOwnedBy(userId)) {
-					metrics.recordError("account_not_found");
-					throw new AccountNotFoundException(request.originAccountId());
-				}
+    /** The Idempotent Operation Executor. */
+    private final IdempotentOperationExecutor idempotentOperationExecutor;
 
-				Money amount = Money.of(request.amount(), request.currency());
+    /** The Retry Template. */
+    private final RetryTemplate retryTemplate;
 
-				accounts.origin().debit(amount);
-				accounts.destination().credit(amount);
+    /** The Transaction Template. */
+    private final TransactionTemplate transactionTemplate;
 
-				accountRepository.saveAll(List.of(accounts.origin(), accounts.destination()));
+    /**
+     * Constructs a TransferService.
+     *
+     * @param accountRepositoryValue the accountRepositoryValue.
+     * @param transactionRepositoryValue the transactionRepositoryValue.
+     * @param metricsValue the metricsValue.
+     * @param transactionEventPublisherValue the transactionEventPublisherValue.
+     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
+     * @param retryTemplateValue the retryTemplateValue.
+     * @param transactionTemplateValue the transactionTemplateValue.
+     */
+    public TransferService(
+            AccountRepository accountRepositoryValue,
+            TransactionRepository transactionRepositoryValue,
+            TransactionMetrics metricsValue,
+            TransactionEventPublisher transactionEventPublisherValue,
+            IdempotentOperationExecutor idempotentOperationExecutorValue,
+            @Qualifier("transferLockRetryTemplate") RetryTemplate retryTemplateValue,
+            TransactionTemplate transactionTemplateValue) {
+        this.accountRepository = accountRepositoryValue;
+        this.transactionRepository = transactionRepositoryValue;
+        this.metrics = metricsValue;
+        this.transactionEventPublisher = transactionEventPublisherValue;
+        this.idempotentOperationExecutor = idempotentOperationExecutorValue;
+        this.retryTemplate = retryTemplateValue;
+        this.transactionTemplate = transactionTemplateValue;
+    }
 
-				List<Transaction> transactions = transactionRepository.saveAll(
-					Transaction.transfer(
-						accounts.origin().getId(),
-						accounts.destination().getId(),
-						amount,
-						request.description(),
-						idempotencyKey
-					)
-				);
+    /**
+     * Transfers funds from the origin account to the destination account.
+     *
+     * <p>The operation is idempotent: replaying the same key returns the cached response. Locks are
+     * acquired in ascending UUID order to prevent deadlocks.
+     *
+     * @param idempotencyKey the idempotency key, never blank
+     * @param userId the authenticated user identifier
+     * @param request the transfer request, never {@code null}
+     * @return the debit-leg transaction response
+     */
+    @Observed(name = "transaction.transfer", contextualName = "TransferService.transfer")
+    public TransactionResponse transfer(
+            String idempotencyKey, UUID userId, TransferRequest request) {
+        return metrics.timeTransfer(
+                request.currency(),
+                () ->
+                        idempotentOperationExecutor.execute(
+                                idempotencyKey,
+                                OPERATION_TRANSFER,
+                                TransactionResponse.class,
+                                () -> executeTransfer(idempotencyKey, userId, request)));
+    }
 
-				Transaction debitTransaction = transactions.get(0);
-				Transaction creditTransaction = transactions.get(1);
+    private TransactionResponse executeTransfer(
+            String idempotencyKey, UUID userId, TransferRequest request) {
+        return retryTemplate.execute(
+                context -> {
+                    context.setAttribute("originAccountId", request.originAccountId().toString());
+                    context.setAttribute(
+                            "destinationAccountId", request.destinationAccountId().toString());
 
-				transactionEventPublisher.schedulePostCommitEvents(debitTransaction, creditTransaction, accounts);
+                    return transactionTemplate.execute(
+                            status -> {
+                                TransactionEventPublisher.AccountPair accounts =
+                                        loadAndLockAccounts(
+                                                request.originAccountId(),
+                                                request.destinationAccountId());
 
-				log.info("Transfer completed: origin={} destination={} amount={} referenceId={} debitTx={} creditTx={}",
-					accounts.origin().getId(),
-					accounts.destination().getId(),
-					amount,
-					debitTransaction.getReferenceId(),
-					debitTransaction.getId(),
-					creditTransaction.getId());
+                                if (!accounts.origin().isOwnedBy(userId)) {
+                                    metrics.recordError("account_not_found");
+                                    throw new AccountNotFoundException(request.originAccountId());
+                                }
 
-				metrics.recordTransactionAmount(
-					TransactionType.TRANSFER_DEBIT,
-					request.currency(),
-					request.amount().doubleValue()
-				);
+                                Money amount = Money.of(request.amount(), request.currency());
 
-				return TransactionResponse.from(debitTransaction);
-			});
-		});
-	}
+                                accounts.origin().debit(amount);
+                                accounts.destination().credit(amount);
 
-	private TransactionEventPublisher.AccountPair loadAndLockAccounts (UUID originId, UUID destinationId) {
-		List<UUID> sorted = sortedIds(originId, destinationId);
+                                accountRepository.saveAll(
+                                        List.of(accounts.origin(), accounts.destination()));
 
-		Account first = loadLockedAccount(sorted.get(0));
-		Account second = loadLockedAccount(sorted.get(1));
+                                List<Transaction> transactions =
+                                        transactionRepository.saveAll(
+                                                Transaction.transfer(
+                                                        accounts.origin().getId(),
+                                                        accounts.destination().getId(),
+                                                        amount,
+                                                        request.description(),
+                                                        idempotencyKey));
 
-		boolean firstIsOrigin = first.getId().equals(originId);
+                                Transaction debitTransaction = transactions.get(0);
 
-		return new TransactionEventPublisher
-			.AccountPair(firstIsOrigin ? first : second, firstIsOrigin ? second : first);
-	}
+                                Transaction creditTransaction = transactions.get(1);
 
-	private Account loadLockedAccount (UUID id) {
-		return accountRepository.findByIdWithPessimisticLock(id)
-			.orElseThrow(() -> new AccountNotFoundException(id));
-	}
+                                transactionEventPublisher.schedulePostCommitEvents(
+                                        debitTransaction, creditTransaction, accounts);
 
-	private static List<UUID> sortedIds (UUID a, UUID b) {
-		return a.compareTo(b) <= 0 ? List.of(a, b) : List.of(b, a);
-	}
+                                log.info(
+                                        "Transfer completed: origin={} destination={} amount={} referenceId={} debitTx={} creditTx={}",
+                                        accounts.origin().getId(),
+                                        accounts.destination().getId(),
+                                        amount,
+                                        debitTransaction.getReferenceId(),
+                                        debitTransaction.getId(),
+                                        creditTransaction.getId());
+
+                                metrics.recordTransactionAmount(
+                                        TransactionType.TRANSFER_DEBIT,
+                                        request.currency(),
+                                        request.amount().doubleValue());
+
+                                return TransactionResponse.from(debitTransaction);
+                            });
+                });
+    }
+
+    private TransactionEventPublisher.AccountPair loadAndLockAccounts(
+            UUID originId, UUID destinationId) {
+        List<UUID> sorted = sortedIds(originId, destinationId);
+
+        Account first = loadLockedAccount(sorted.get(0));
+
+        Account second = loadLockedAccount(sorted.get(1));
+
+        boolean firstIsOrigin = first.getId().equals(originId);
+
+        return new TransactionEventPublisher.AccountPair(
+                firstIsOrigin ? first : second, firstIsOrigin ? second : first);
+    }
+
+    private Account loadLockedAccount(UUID id) {
+        return accountRepository
+                .findByIdWithPessimisticLock(id)
+                .orElseThrow(() -> new AccountNotFoundException(id));
+    }
+
+    private static List<UUID> sortedIds(UUID a, UUID b) {
+        return a.compareTo(b) <= 0 ? List.of(a, b) : List.of(b, a);
+    }
 }

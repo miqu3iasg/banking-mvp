@@ -1,18 +1,26 @@
 package com.miqu3iasg.banking.auth.fixture;
 
-import com.miqu3iasg.banking.auth.domain.*;
-
+import com.miqu3iasg.banking.auth.domain.AccountStatus;
+import com.miqu3iasg.banking.auth.domain.ApiKey;
+import com.miqu3iasg.banking.auth.domain.AuditLog;
+import com.miqu3iasg.banking.auth.domain.EmailVerificationToken;
+import com.miqu3iasg.banking.auth.domain.LoginAttempt;
+import com.miqu3iasg.banking.auth.domain.MfaBackupCode;
+import com.miqu3iasg.banking.auth.domain.PasswordHistory;
+import com.miqu3iasg.banking.auth.domain.PasswordResetToken;
+import com.miqu3iasg.banking.auth.domain.Permission;
+import com.miqu3iasg.banking.auth.domain.RefreshToken;
+import com.miqu3iasg.banking.auth.domain.Role;
+import com.miqu3iasg.banking.auth.domain.RoleEntity;
+import com.miqu3iasg.banking.auth.domain.User;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashSet;
-import java.util.Set;
 import java.util.UUID;
 
-/**
- * Test data builder for auth domain objects.
- */
-public class AuthFixture {
+/** Test data builder for auth domain objects. */
+public final class AuthFixture {
 
     private AuthFixture() {}
 
@@ -157,8 +165,11 @@ public class AuthFixture {
     private static String hash(String input) {
         try {
             return java.util.Base64.getEncoder()
-                    .encodeToString(java.security.MessageDigest.getInstance("SHA-256")
-                            .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                    .encodeToString(
+                            java.security.MessageDigest.getInstance("SHA-256")
+                                    .digest(
+                                            input.getBytes(
+                                                    java.nio.charset.StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new RuntimeException("SHA-256 not available", e);
         }

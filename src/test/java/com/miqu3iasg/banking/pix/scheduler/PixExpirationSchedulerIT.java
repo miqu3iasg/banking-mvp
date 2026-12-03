@@ -1,67 +1,61 @@
 package com.miqu3iasg.banking.pix.scheduler;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.domain.PixChargeStatus;
-import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
-import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.math.BigDecimal;
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class PixExpirationSchedulerIT. */
 class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
-    @Autowired
-    private PixChargeRepository chargeRepository;
+    /** The scheduler. */
+    @Autowired private PixExpirationScheduler scheduler;
 
-    @Autowired
-    private AccountRepository accountRepository;
+    /** The jdbcTemplate. */
+    @Autowired private JdbcTemplate jdbcTemplate;
 
-    @Autowired
-    private PixExpirationScheduler scheduler;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private EntityManager entityManager;
+    /** The entityManager. */
+    @Autowired private EntityManager entityManager;
 
     @BeforeEach
     void cleanUp() {
-        chargeRepository.deleteAll();
-        accountRepository.deleteAll();
+        getChargeRepository().deleteAll();
+        getAccountRepository().deleteAll();
         jdbcTemplate.execute("DELETE FROM shedlock");
     }
 
     private UUID insertExpiredCharge() {
         var accountId = openChecking(CPF_1).id();
+
         var txid = "txid-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+
         var now = Instant.now();
 
-        PixCharge charge = PixCharge.create(
-                accountId,
-                new BigDecimal("100.00"),
-                "Test User",
-                "52998224725",
-                txid,
-                3600
-        );
+        PixCharge charge =
+                PixCharge.create(
+                        accountId,
+                        new BigDecimal("100.00"),
+                        "Test User",
+                        "52998224725",
+                        txid,
+                        3600);
         charge.enrichWithProviderData(txid, "qr-code", "copy-paste");
-        charge = chargeRepository.save(charge);
+        charge = getChargeRepository().save(charge);
 
         jdbcTemplate.update(
                 "UPDATE pix_charges SET expires_at = ? WHERE id = ?",
-                Timestamp.from(now.minusSeconds(3600)), charge.getId()
-        );
+                Timestamp.from(now.minusSeconds(3600)),
+                charge.getId());
         entityManager.clear();
 
         return charge.getId();
@@ -69,54 +63,56 @@ class PixExpirationSchedulerIT extends AbstractIntegrationTestSupport {
 
     private UUID insertValidPendingCharge() {
         var accountId = openChecking(CPF_2).id();
+
         var txid = "txid-" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
 
-        PixCharge charge = PixCharge.create(
-                accountId,
-                new BigDecimal("50.00"),
-                "Test User",
-                "87748248800",
-                txid,
-                86400
-        );
+        PixCharge charge =
+                PixCharge.create(
+                        accountId,
+                        new BigDecimal("50.00"),
+                        "Test User",
+                        "87748248800",
+                        txid,
+                        86400);
         charge.enrichWithProviderData(txid, "qr-code", "copy-paste");
-        charge = chargeRepository.save(charge);
+        charge = getChargeRepository().save(charge);
 
         return charge.getId();
     }
 
     @Test
-    void expireCharges_whenChargeIsExpired_transitionsToExpiredStatus() {
+    void expireChargesWhenChargeIsExpiredTransitionsToExpiredStatus() {
         UUID expiredChargeId = insertExpiredCharge();
 
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
     }
 
     @Test
-    void expireCharges_whenChargeIsNotExpired_remainsPending() {
+    void expireChargesWhenChargeIsNotExpiredRemainsPending() {
         UUID validChargeId = insertValidPendingCharge();
 
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(validChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(validChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.PENDING);
     }
 
     @Test
-    void expireCharges_whenRunTwice_secondRunIsNoOp() {
+    void expireChargesWhenRunTwiceSecondRunIsNoOp() {
         UUID expiredChargeId = insertExpiredCharge();
 
         scheduler.expirePendingCharges();
         scheduler.expirePendingCharges();
 
-        PixCharge updated = chargeRepository.findById(expiredChargeId).orElseThrow();
+        PixCharge updated = getChargeRepository().findById(expiredChargeId).orElseThrow();
         assertThat(updated.getStatus()).isEqualTo(PixChargeStatus.EXPIRED);
 
-        Long expiredCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM pix_charges WHERE status = 'EXPIRED'", Long.class);
+        Long expiredCount =
+                jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM pix_charges WHERE status = 'EXPIRED'", Long.class);
         assertThat(expiredCount).isEqualTo(1);
     }
 }

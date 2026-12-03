@@ -12,8 +12,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class BankingMvpApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(BankingMvpApplication.class, args);
-	}
-
+    public static void main(String[] args) {
+        SpringApplication.run(BankingMvpApplication.class, args);
+    }
 }

@@ -9,19 +9,20 @@ import org.springframework.stereotype.Component;
 
 /**
  * Scheduler for processing outbox events.
- * <p>
- * Runs every 5 seconds to process pending outbox events.
+ *
+ * <p>Runs every 5 seconds to process pending outbox events.
  */
 @Slf4j
 @Component
 @ConditionalOnProperty(
-    name = "outbox.processor.enabled",
-    havingValue = "true",
-    matchIfMissing = true
-)
+        name = "outbox.processor.enabled",
+        havingValue = "true",
+        matchIfMissing = true)
+/** Class OutboxEventScheduler. */
 @RequiredArgsConstructor
 public class OutboxEventScheduler implements Scheduler {
 
+    /** The Outbox Processor. */
     private final OutboxProcessor outboxProcessor;
 
     @Override
@@ -35,8 +36,8 @@ public class OutboxEventScheduler implements Scheduler {
     }
 
     /**
-     * Scheduled method to process outbox events.
-     * Delegates to OutboxProcessor for the actual business logic.
+     * Scheduled method to process outbox events. Delegates to OutboxProcessor for the actual
+     * business logic.
      */
     @Scheduled(fixedDelayString = "${outbox.processor.interval-ms:5000}")
     public void processOutboxEvents() {

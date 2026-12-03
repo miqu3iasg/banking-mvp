@@ -7,11 +7,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * End-to-end authentication flow - placeholder for future implementation.
- * This test is disabled until the WebTestClient configuration is properly set up.
+ * End-to-end authentication flow - placeholder for future implementation. This test is disabled
+ * until the WebTestClient configuration is properly set up.
  */
 @Disabled("Pending WebTestClient configuration fix")
-@SpringBootTest(classes = TestContainersConfig.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        classes = TestContainersConfig.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/** Class FullAuthFlowE2eTest. */
 @ActiveProfiles("test")
 class FullAuthFlowE2eTest {
 

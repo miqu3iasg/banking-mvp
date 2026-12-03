@@ -16,15 +16,15 @@ It is a **modular monolith**: business modules (`account`, `transaction`, `pix`,
 
 ## 2. Read before changing anything
 
-| Document | Language | Use for |
-|---|---|---|
-| [`README.md`](./README.md) | en | Overview, flows, data model, API, summarized ADRs, operations |
-| [`docs/overview/`](./docs/overview) | en | General description and detailed technical description |
-| [`docs/adr/`](./docs/adr) | en | Architecture decisions and rejected alternatives |
-| [`docs/guides/`](./docs/guides) | en | Commits, PRs, documentation, tests, and coding guidelines |
-| [`GLOSSARY.md`](./GLOSSARY.md) | en | Shared vocabulary |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | en | How to contribute |
-| [`AGENTS.md`](./AGENTS.md) | en | Non-negotiable rules for agents |
+| Document                               | Language | Use for                                                       |
+| -------------------------------------- | -------- | ------------------------------------------------------------- |
+| [`README.md`](./README.md)             | en       | Overview, flows, data model, API, summarized ADRs, operations |
+| [`docs/overview/`](./docs/overview)    | en       | General description and detailed technical description        |
+| [`docs/adr/`](./docs/adr)              | en       | Architecture decisions and rejected alternatives              |
+| [`docs/guides/`](./docs/guides)        | en       | Commits, PRs, documentation, tests, and coding guidelines     |
+| [`GLOSSARY.md`](./GLOSSARY.md)         | en       | Shared vocabulary                                             |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | en       | How to contribute                                             |
+| [`AGENTS.md`](./AGENTS.md)             | en       | Non-negotiable rules for agents                               |
 
 ---
 
@@ -161,17 +161,17 @@ docker build -t banking-mvp .
 
 **Local infrastructure endpoints:**
 
-| Service | Address |
-|---|---|
-| Application | `http://localhost:8085` |
-| PostgreSQL | `localhost:5434` |
-| Redis | `localhost:6379` |
-| Swagger UI | `http://localhost:8085/swagger-ui.html` |
-| Health check | `http://localhost:8085/actuator/health` |
+| Service            | Address                                     |
+| ------------------ | ------------------------------------------- |
+| Application        | `http://localhost:8085`                     |
+| PostgreSQL         | `localhost:5434`                            |
+| Redis              | `localhost:6379`                            |
+| Swagger UI         | `http://localhost:8085/swagger-ui.html`     |
+| Health check       | `http://localhost:8085/actuator/health`     |
 | Prometheus metrics | `http://localhost:8085/actuator/prometheus` |
-| Prometheus UI | `http://localhost:9090` |
-| Grafana | `http://localhost:3000` |
-| Jaeger UI | `http://localhost:16686` |
+| Prometheus UI      | `http://localhost:9090`                     |
+| Grafana            | `http://localhost:3000`                     |
+| Jaeger UI          | `http://localhost:16686`                    |
 
 ---
 

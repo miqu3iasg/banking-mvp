@@ -59,25 +59,30 @@ banking-mvp answers these problems with idempotency mechanisms, transactional ou
 ## 6. Main capabilities
 
 ### Accounts
+
 - Open checking or savings accounts with holder document validation.
 - Query balance and transaction statement.
 - Block, unblock, and close accounts.
 
 ### Transactions
+
 - Deposit and withdraw funds.
 - Transfer funds between accounts, with ordered locking to avoid deadlocks.
 - Query transaction history by account.
 
 ### PIX payments
+
 - Create PIX charges with QR Code and copy and paste.
 - Register, list, and remove PIX keys.
 - Receive payment notifications via webhook and credit the destination account.
 
 ### Boletos
+
 - Issue bank boletos with barcode, link, and PDF.
 - Receive boleto payment notifications.
 
 ### Identity and security
+
 - Register and authenticate users (login with JWT, refresh token, logout).
 - Password change and reset with history.
 - Multi-factor authentication (MFA) based on TOTP.
@@ -87,24 +92,25 @@ banking-mvp answers these problems with idempotency mechanisms, transactional ou
 - Account blocking after failed login attempts and rate limiting.
 
 ### Compliance
+
 - CPF and CNPJ validation via BrasilAPI.
 
 ---
 
 ## 7. Main use cases
 
-| Use case | Description |
-|---|---|
-| Open account | A user creates a checking or savings account providing holder, document, type, and email. |
-| Deposit | A client credits funds to their account, idempotently. |
-| Withdraw | A client debits funds from their account, validating sufficient balance. |
-| Transfer | A client transfers funds between two accounts, atomically and without deadlocks. |
-| Create PIX charge | A client generates a PIX charge with QR Code to receive a payment. |
-| Register PIX key | A client associates a key (CPF, email, phone, random) with their account. |
-| Receive PIX payment | The system receives a webhook from the provider and credits the destination account. |
-| Issue boleto | The system generates a boleto with due date, barcode, and PDF. |
-| Login with MFA | A user authenticates and, if MFA is enabled, completes the TOTP challenge. |
-| Revoke access | A session token is blacklisted and rejected even during session system failures. |
+| Use case            | Description                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| Open account        | A user creates a checking or savings account providing holder, document, type, and email. |
+| Deposit             | A client credits funds to their account, idempotently.                                    |
+| Withdraw            | A client debits funds from their account, validating sufficient balance.                  |
+| Transfer            | A client transfers funds between two accounts, atomically and without deadlocks.          |
+| Create PIX charge   | A client generates a PIX charge with QR Code to receive a payment.                        |
+| Register PIX key    | A client associates a key (CPF, email, phone, random) with their account.                 |
+| Receive PIX payment | The system receives a webhook from the provider and credits the destination account.      |
+| Issue boleto        | The system generates a boleto with due date, barcode, and PDF.                            |
+| Login with MFA      | A user authenticates and, if MFA is enabled, completes the TOTP challenge.                |
+| Revoke access       | A session token is blacklisted and rejected even during session system failures.          |
 
 ---
 
@@ -157,20 +163,20 @@ The [`GLOSSARY.md`](../../GLOSSARY.md) gathers these and other definitions in on
 
 ## 12. Documentation index
 
-| Document | Location | Purpose |
-|---|---|---|
-| README | `README.md` | Entry point: overview, flows, data model, API, operation, summarized ADRs |
-| General description | `docs/overview/general-description.md` | Conceptual and functional explanation (this document) |
-| Technical description | `docs/overview/technical-description.md` | Implementation detail, architecture, flows, and data |
-| Glossary | `GLOSSARY.md` | Shared domain and technical vocabulary |
-| Commit guidelines | `docs/guides/commit-guidelines.md` | Commit message conventions |
-| Documentation guidelines | `docs/guides/documentation-guidelines.md` | How to write and maintain documentation |
-| Pull request guidelines | `docs/guides/pull-request-guidelines.md` | PR workflow |
-| Testing guidelines | `docs/guides/testing-guidelines.md` | Testing strategy and practices |
-| Coding guidelines | `docs/guides/coding-guidelines.md` | Code standards, organization, naming, errors, logging |
-| Agent instructions (IA) | `AGENTS.md` | Operational guide for AI coding agents |
-| Claude Code instructions | `CLAUDE.md` | Context specific to Claude Code |
-| Contribution guide | `CONTRIBUTING.md` | How to contribute to the project |
-| ADRs (architecture decisions) | `docs/adr/` | Recorded architecture decisions |
-| ADR template | `docs/templates/adr-template.md` | Template for new ADRs |
-| PR template | `.github/PULL_REQUEST_TEMPLATE.md` | Pull request template |
+| Document                      | Location                                  | Purpose                                                                   |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
+| README                        | `README.md`                               | Entry point: overview, flows, data model, API, operation, summarized ADRs |
+| General description           | `docs/overview/general-description.md`    | Conceptual and functional explanation (this document)                     |
+| Technical description         | `docs/overview/technical-description.md`  | Implementation detail, architecture, flows, and data                      |
+| Glossary                      | `GLOSSARY.md`                             | Shared domain and technical vocabulary                                    |
+| Commit guidelines             | `docs/guides/commit-guidelines.md`        | Commit message conventions                                                |
+| Documentation guidelines      | `docs/guides/documentation-guidelines.md` | How to write and maintain documentation                                   |
+| Pull request guidelines       | `docs/guides/pull-request-guidelines.md`  | PR workflow                                                               |
+| Testing guidelines            | `docs/guides/testing-guidelines.md`       | Testing strategy and practices                                            |
+| Coding guidelines             | `docs/guides/coding-guidelines.md`        | Code standards, organization, naming, errors, logging                     |
+| Agent instructions (IA)       | `AGENTS.md`                               | Operational guide for AI coding agents                                    |
+| Claude Code instructions      | `CLAUDE.md`                               | Context specific to Claude Code                                           |
+| Contribution guide            | `CONTRIBUTING.md`                         | How to contribute to the project                                          |
+| ADRs (architecture decisions) | `docs/adr/`                               | Recorded architecture decisions                                           |
+| ADR template                  | `docs/templates/adr-template.md`          | Template for new ADRs                                                     |
+| PR template                   | `.github/PULL_REQUEST_TEMPLATE.md`        | Pull request template                                                     |

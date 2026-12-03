@@ -1,6 +1,10 @@
 package com.miqu3iasg.banking.auth.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.miqu3iasg.banking.auth.domain.PasswordHistory;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -12,22 +16,23 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import java.util.List;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
+/** Class PasswordHistoryRepositoryIT. */
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
 class PasswordHistoryRepositoryIT {
 
+    /** The Container. */
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
-            .withDatabaseName("banking_test")
-            .withUsername("test")
-            .withPassword("test")
-            .withReuse(true);
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>("postgres:17-alpine")
+                    .withDatabaseName("banking_test")
+                    .withUsername("test")
+                    .withPassword("test")
+                    .withReuse(true);
+
+    /** The Password History Repository. */
+    @Autowired private PasswordHistoryRepository passwordHistoryRepository;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -39,11 +44,8 @@ class PasswordHistoryRepositoryIT {
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
-    @Autowired
-    private PasswordHistoryRepository passwordHistoryRepository;
-
     @Test
-    void save_persistsPasswordHistory() {
+    void savePersistsPasswordHistory() {
         PasswordHistory history = createHistory();
 
         PasswordHistory saved = passwordHistoryRepository.save(history);
@@ -54,18 +56,19 @@ class PasswordHistoryRepositoryIT {
     }
 
     @Test
-    void findByUserIdOrderByCreatedAtDesc_returnsHistory() {
+    void findByUserIdOrderByCreatedAtDescReturnsHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
 
-        List<PasswordHistory> history = passwordHistoryRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<PasswordHistory> history =
+                passwordHistoryRepository.findByUserIdOrderByCreatedAtDesc(userId);
 
         assertThat(history).hasSize(2);
     }
 
     @Test
-    void findRecentByUserId_returnsLimitedHistory() {
+    void findRecentByUserIdReturnsLimitedHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
@@ -77,13 +80,15 @@ class PasswordHistoryRepositoryIT {
     }
 
     @Test
-    void findByUserIdOrderByCreatedAtDesc_returnsPagedHistory() {
+    void findByUserIdOrderByCreatedAtDescReturnsPagedHistory() {
         UUID userId = UUID.randomUUID();
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
         createAndSaveHistory(userId);
 
-        var page = passwordHistoryRepository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, 2));
+        var page =
+                passwordHistoryRepository.findByUserIdOrderByCreatedAtDesc(
+                        userId, PageRequest.of(0, 2));
 
         assertThat(page.getContent()).hasSize(2);
         assertThat(page.getTotalElements()).isEqualTo(3);
