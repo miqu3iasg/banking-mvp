@@ -13,13 +13,23 @@ import org.springframework.stereotype.Repository;
 /**
  * Spring Data JPA repository for {@link OutboxEvent} entities.
  *
- * <p>Provides pessimistic-locked queries for fetching pending events eligible for processing.
+ * <p>Provides the locked batch query that feeds {@link OutboxProcessor}. The lock is what keeps two
+ * processor instances from dispatching the same row at the same time.
  */
 @Repository
 public interface OutboxRepository extends JpaRepository<OutboxEvent, UUID> {
 
     /**
      * Finds pending outbox events eligible for processing, locked for update.
+     *
+     * <p>Eligibility is {@code status = PENDING} and either no previous attempt or a {@code
+     * lastAttemptAt} older than {@code retryBefore}. The caller passes the current instant, so
+     * there is no backoff window beyond the polling interval.
+     *
+     * <p>{@code PESSIMISTIC_WRITE} holds a row lock until the caller's transaction ends, and the
+     * batch size is capped by {@code limit} (oldest first). There is no {@code SKIP LOCKED}, so a
+     * second processor instance waits on the first instance's locked rows instead of moving on to
+     * the next batch.
      *
      * @param retryBefore the retry threshold instant
      * @param limit the maximum number of events to return
