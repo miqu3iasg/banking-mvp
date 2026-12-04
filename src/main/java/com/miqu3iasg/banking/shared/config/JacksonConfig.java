@@ -6,13 +6,20 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Configures the ObjectMapper bean with the JavaTimeModule for JSR-310 date and time type support.
+ * Configures the {@link ObjectMapper} bean used for JSON serialization.
+ *
+ * <p>Creates a plain mapper with only {@link JavaTimeModule} registered for JSR-310 types. Because
+ * this bean replaces Spring Boot's auto-configured mapper, Boot's Jackson defaults (for example
+ * ignoring unknown properties) are not applied.
  */
 @Configuration
 public class JacksonConfig {
 
     /**
      * Creates an ObjectMapper with the JavaTimeModule registered.
+     *
+     * <p>The mapper is not built from Boot's {@code Jackson2ObjectMapperBuilder}, so application
+     * properties under {@code spring.jackson.*} do not configure it.
      *
      * @return a configured ObjectMapper
      */

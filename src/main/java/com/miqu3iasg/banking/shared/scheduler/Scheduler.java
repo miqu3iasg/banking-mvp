@@ -1,24 +1,29 @@
 package com.miqu3iasg.banking.shared.scheduler;
 
 /**
- * Common interface for all schedulers to ensure consistent implementation.
+ * Common interface for the application's schedulers.
  *
- * <p>Implementations expose a name, a cron expression, and an executable method.
+ * <p>Gives every scheduled job the same shape: a name, a cron expression and an executable method.
+ * The cron value is informational only; Spring scheduling comes from the {@code @Scheduled}
+ * annotation on each implementation, so the two can disagree. Implementations are {@code
+ * IdempotencyPurgeScheduler} and {@code OutboxEventScheduler}.
  */
 public interface Scheduler {
 
-    /** Execute the scheduler's main logic. */
+    /** Runs the scheduler's main logic. */
     void execute();
 
     /**
-     * Get the name of this scheduler.
+     * Returns the scheduler's name, used for logging and identification.
      *
      * @return the scheduler name
      */
     String getName();
 
     /**
-     * Get the cron expression for this scheduler.
+     * Returns the cron expression describing the intended schedule.
+     *
+     * <p>This value is not used to register the job; it is a declaration for operators and tests.
      *
      * @return the cron expression
      */

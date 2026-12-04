@@ -9,7 +9,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 // The mTLS enforcement happens at the infrastructure layer (ALB or Nginx)
-/** Class WebhookMtlsConfig. */
+/**
+ * Supplies the reference data and the IP allowlist used for Efí Bank webhooks.
+ *
+ * <p>mTLS for inbound webhooks is enforced at the infrastructure layer (ALB or Nginx), not in this
+ * application. The certificate-chain URLs below are the values an operator downloads and installs
+ * there. As an application-level control, this configuration exposes a {@link WebhookIpAllowlist}
+ * built from {@code webhook.efi.ips}, defaulting to Efí's documented delivery IP.
+ *
+ * <p>Created unless {@code efi.webclient.enabled=false}.
+ */
 @Slf4j
 @Configuration
 @ConditionalOnProperty(name = "efi.webclient.enabled", havingValue = "true", matchIfMissing = true)
@@ -17,26 +26,30 @@ import org.springframework.context.annotation.Configuration;
 public class WebhookMtlsConfig {
 
     /**
-     * Certificate chain URLs for Efí Bank webhook mTLS. These must be downloaded and configured at
-     * the infrastructure layer.
+     * Certificate chain URL for the sandbox webhook mTLS. Reference value for the infrastructure
+     * configuration; not fetched by the application.
      */
     public static final String CERT_SANDBOX_URL =
             "https://certificados.efipay.com.br/webhooks/certificate-chain-homolog.crt";
 
-    /** The Cert Production. */
+    /**
+     * Certificate chain URL for the production webhook mTLS. Reference value for the infrastructure
+     * configuration; not fetched by the application.
+     */
     public static final String CERT_PRODUCTION_URL =
             "https://certificados.efipay.com.br/webhooks/certificate-chain-prod.crt";
 
     /**
-     * Efí Bank's current IP used for webhook delivery from official docs. Used for IP allowlisting
-     * when skip-mTLS mode is active.
+     * Efí Bank's documented webhook delivery IP, used as the allowlist default when {@code
+     * webhook.efi.ips} is not set.
      */
     public static final String EFI_WEBHOOK_IP = "34.193.116.226";
 
     /**
-     * Configurable allowlist of IPs permitted to deliver PIX/Boleto webhooks. Configured via
-     * WEBHOOK_EFI_IPS environment variable (comma-separated IPs or CIDR prefixes). Falls back to
-     * Efí Bank's documented IP if not set.
+     * Builds the allowlist of IPs permitted to deliver PIX/Boleto webhooks.
+     *
+     * <p>Configured via {@code webhook.efi.ips} (comma-separated IPs or CIDR prefixes). When unset,
+     * only {@link #EFI_WEBHOOK_IP} is allowed; an explicitly empty value allows no one.
      *
      * @param allowedIps comma-separated IPs or CIDR prefixes
      * @return a configured WebhookIpAllowlist bean
