@@ -4,34 +4,40 @@ import com.miqu3iasg.banking.transaction.domain.TransactionStatus;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 
 /**
- * Enumeration of auditable actions performed on domain entities.
+ * Actions recorded in the shared audit trail.
  *
- * <p>Provides a mapping from transaction type and status to the corresponding audit action.
+ * <p>Each constant names what happened rather than which module reported it: {@code CREATE}, {@code
+ * UPDATE}, {@code DELETE} and {@code STATUS_CHANGE} come from account lifecycle flows, while the
+ * money-movement constants are derived from a transaction by {@link #from}.
  */
 public enum AuditAction {
-    /** The CREATE. */
+    /** An entity was created. */
     CREATE,
-    /** The UPDATE. */
+    /** An entity was updated in place. */
     UPDATE,
-    /** The DELETE. */
+    /** An entity was deleted. */
     DELETE,
-    /** The STATUS_CHANGE. */
+    /** An entity changed status without changing its data. */
     STATUS_CHANGE,
-    /** The DEPOSIT. */
+    /** Money was deposited. */
     DEPOSIT,
-    /** The WITHDRAWAL. */
+    /** Money was withdrawn. */
     WITHDRAWAL,
-    /** The TRANSFER. */
+    /** One leg of an account-to-account transfer. */
     TRANSFER,
-    /** The PIX. */
+    /** One leg of a PIX transaction. */
     PIX,
-    /** The BOLETO_PAYMENT. */
+    /** A boleto was paid. */
     BOLETO_PAYMENT,
-    /** The REVERSAL. */
+    /** A transaction was reversed. */
     REVERSAL;
 
     /**
      * Maps a transaction type and status to an audit action.
+     *
+     * <p>{@code REVERSED} takes precedence over the type, so a reversed deposit is audited as
+     * {@code REVERSAL}. Otherwise the type decides, and both legs of a transfer or PIX map to the
+     * same constant. The transaction types are exhaustive, so the switch has no default.
      *
      * @param type the transaction type
      * @param status the transaction status
