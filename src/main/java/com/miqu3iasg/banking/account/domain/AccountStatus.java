@@ -1,11 +1,16 @@
 package com.miqu3iasg.banking.account.domain;
 
-/** Lifecycle status of a bank account. */
+/**
+ * Lifecycle status of a bank account.
+ *
+ * <p>{@code ACTIVE} accounts can transact and be blocked or closed. {@code BLOCKED} accounts cannot
+ * transact and can only be unblocked. {@code CLOSED} is terminal and has no outgoing transition.
+ */
 public enum AccountStatus {
-    /** The ACTIVE. */
+    /** Usable for deposits, withdrawals, transfers and PIX. */
     ACTIVE,
-    /** The BLOCKED. */
+    /** Temporarily unusable; can be returned to {@code ACTIVE} by an unblock. */
     BLOCKED,
-    /** The CLOSED. */
+    /** Permanently unusable; cannot be reopened. */
     CLOSED
 }

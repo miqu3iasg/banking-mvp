@@ -22,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Service for account lifecycle operations: opening, lookup, and status transitions.
  *
- * <p>All mutating methods are transactional. Optimistic-lock conflicts on status transitions are
- * retried via a dedicated {@link RetryTemplate} (up to 3 attempts, per ADR-003).
+ * <p>{@link #openAccount} and {@link #findById} are transactional. {@link #applyStatusAction} is
+ * not annotated itself: each attempt delegates to {@code AccountStateTransitions.execute}, which
+ * opens its own {@code REQUIRES_NEW} transaction, so the optimistic-lock retry always sees a fresh
+ * version. Optimistic-lock conflicts are retried up to {@value #LOCK_RETRY_MAX_ATTEMPTS} attempts
+ * through the {@code accountLockRetryTemplate} (ADR-003).
  */
 @Slf4j
 @Service
@@ -35,33 +38,35 @@ public class AccountService {
      */
     private static final int LOCK_RETRY_MAX_ATTEMPTS = 3;
 
-    /** The Account Repository. */
+    /** Account persistence and lookup. */
     private final AccountRepository accountRepository;
 
-    /** The Metrics. */
+    /** Metrics for openings, lookups and transitions. */
     private final AccountMetrics metrics;
 
-    /** The Document Validator. */
+    /** Check-digit validation before an account is created. */
     private final DocumentValidator documentValidator;
 
-    /** The Account State Transitions. */
+    /** Applies the status mutation under an optimistic lock. */
     private final AccountStateTransitions accountStateTransitions;
 
-    /** The Account Number Generator. */
+    /** Produces the unique account number. */
     private final AccountNumberGenerator accountNumberGenerator;
 
-    /** The Retry Template. */
+    /**
+     * Retry policy for optimistic-lock conflicts; qualified as {@code accountLockRetryTemplate}.
+     */
     private final RetryTemplate retryTemplate;
 
     /**
      * Constructs an AccountService.
      *
-     * @param accountRepositoryValue the accountRepositoryValue.
-     * @param metricsValue the metricsValue.
-     * @param documentValidatorValue the documentValidatorValue.
-     * @param accountStateTransitionsValue the accountStateTransitionsValue.
-     * @param accountNumberGeneratorValue the accountNumberGeneratorValue.
-     * @param retryTemplateValue the retryTemplateValue.
+     * @param accountRepositoryValue the account repository
+     * @param metricsValue the account metrics
+     * @param documentValidatorValue the CPF/CNPJ validator
+     * @param accountStateTransitionsValue the transition executor
+     * @param accountNumberGeneratorValue the account number generator
+     * @param retryTemplateValue the retry template for lock conflicts
      */
     public AccountService(
             AccountRepository accountRepositoryValue,
@@ -81,9 +86,20 @@ public class AccountService {
     /**
      * Opens a new bank account for the given user.
      *
+     * <p>Validates the document, rejects a duplicate document, generates an account number, and
+     * persists the account with {@code createdBy} set to the caller. Runs at {@code
+     * READ_COMMITTED}; a concurrent duplicate is caught as a {@link
+     * DataIntegrityViolationException} and converted to the same {@link
+     * AccountAlreadyExistsException}.
+     *
+     * <p>The log statements prefix the document with {@code ...} but pass the full value, so they
+     * do not mask it.
+     *
      * @param request the account creation request, never {@code null}
      * @param userId the authenticated user identifier
      * @return the created account response
+     * @throws com.miqu3iasg.banking.shared.exception.BusinessException if the document is invalid
+     * @throws AccountAlreadyExistsException if an account already exists for the document
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AccountResponse openAccount(CreateAccountRequest request, UUID userId) {
@@ -119,9 +135,14 @@ public class AccountService {
     /**
      * Provisions a new account entity and persists it.
      *
+     * <p>Sets {@code createdBy} to the caller before saving, so ownership checks work immediately.
+     * A unique-constraint violation is translated into {@link AccountAlreadyExistsException}, which
+     * closes the race left by the earlier existence check.
+     *
      * @param request the account creation request
      * @param userId the authenticated user identifier
      * @return the saved account
+     * @throws AccountAlreadyExistsException if the insert violates a uniqueness constraint
      */
     private Account provisionAccount(CreateAccountRequest request, UUID userId) {
         Account account =
@@ -146,6 +167,10 @@ public class AccountService {
 
     /**
      * Finds an account by ID for the given user.
+     *
+     * <p>A missing account and an account owned by somebody else produce the same exception, so the
+     * endpoint does not reveal that an ID exists. The ownership filter is duplicated here instead
+     * of using {@link Account#isOwnedBy(UUID)}.
      *
      * @param accountId the account identifier
      * @param userId the authenticated user identifier
@@ -174,10 +199,24 @@ public class AccountService {
     /**
      * Applies a status action (block, unblock, close) to an account.
      *
+     * <p>Reads the account first to enforce ownership and to fail fast with {@link
+     * AccountNotFoundException} before any retry. The retry template then delegates the actual
+     * mutation to {@code AccountStateTransitions}, which re-reads the row under a fresh
+     * transaction.
+     *
+     * <p>Not transactional on purpose: the outer read and the inner {@code REQUIRES_NEW} transition
+     * must not share a persistence context, otherwise a retry would reuse the stale version.
+     *
+     * <p>When the retry budget is exhausted the last exception is rethrown unchanged if it is a
+     * {@link RuntimeException}; checked throwables are wrapped in a plain {@link RuntimeException}.
+     *
      * @param id the account identifier
      * @param userId the authenticated user identifier
      * @param action the status action to apply
      * @return the updated account response
+     * @throws AccountNotFoundException if the account does not exist or is not owned by the user
+     * @throws com.miqu3iasg.banking.shared.exception.BusinessException if the transition is not
+     *     allowed from the current status
      */
     public AccountResponse applyStatusAction(UUID id, UUID userId, AccountAction action) {
         return metrics.timeStatusTransition(
