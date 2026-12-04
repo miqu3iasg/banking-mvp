@@ -7,7 +7,9 @@ import java.util.Map;
 /**
  * Thrown when a CNPJ document number is invalid.
  *
- * <p>Carries the {@link ComplianceFaultCode#INVALID_CNPJ} fault code.
+ * <p>Carries the {@link ComplianceFaultCode#INVALID_CNPJ} fault code (HTTP 400). Only values with
+ * exactly fourteen digits reach CNPJ validation; other lengths are reported as {@link
+ * InvalidCpfException}.
  */
 public class InvalidCnpjException extends BusinessException {
 

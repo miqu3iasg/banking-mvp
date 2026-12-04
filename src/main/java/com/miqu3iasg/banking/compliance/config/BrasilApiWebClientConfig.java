@@ -12,21 +12,26 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
 
 /**
- * Configures the WebClient for BrasilAPI integration.
+ * Configures the {@code brasilApiWebClient} bean used by {@code BrasilApiComplianceGateway}.
  *
- * <p>Provides configurable connect and read timeouts.
+ * <p>Applies the connect timeout at the Netty channel level and the read timeout as a handler, so
+ * both come from {@link BrasilApiProperties}. The caller's {@link WebClient.Builder} is cloned to
+ * keep Boot's customizers. No base-path or default headers are added beyond the base URL.
+ *
+ * <p>The gateway still applies its own eight-second {@code block} timeout, which is longer than the
+ * default read timeout and therefore rarely the binding limit.
  */
 @Configuration
 @EnableConfigurationProperties(BrasilApiProperties.class)
 public class BrasilApiWebClientConfig {
 
-    /** The Web Client Builder Provider. */
+    /** Optional Boot-provided builder; cloning it preserves installed customizers. */
     private final ObjectProvider<WebClient.Builder> webClientBuilderProvider;
 
     /**
      * Constructs a BrasilApiWebClientConfig.
      *
-     * @param webClientBuilderProviderValue the webClientBuilderProviderValue.
+     * @param webClientBuilderProviderValue provider of the builder to clone
      */
     public BrasilApiWebClientConfig(
             ObjectProvider<WebClient.Builder> webClientBuilderProviderValue) {
@@ -36,8 +41,8 @@ public class BrasilApiWebClientConfig {
     /**
      * Creates the BrasilAPI WebClient bean.
      *
-     * @param props the Brasil API properties
-     * @return a configured WebClient
+     * @param props the BrasilAPI connection properties
+     * @return a configured WebClient bound to {@code props.baseUrl()}
      */
     @Bean
     public WebClient brasilApiWebClient(BrasilApiProperties props) {
