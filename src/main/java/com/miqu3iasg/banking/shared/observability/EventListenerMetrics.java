@@ -11,46 +11,47 @@ import org.springframework.stereotype.Component;
  * Micrometer metrics for account domain event processing.
  *
  * <p>Records processing duration, success/failure counts, audit failures, and notification failures
- * tagged by event type.
+ * tagged by event type. Meters are looked up by name on each call, so the registry owns a single
+ * instrument per tag combination.
  */
 @Component
 public class EventListenerMetrics {
 
-    /** The Events Processed. */
+    /** Counter of processed events, tagged by event type and result. */
     static final String EVENTS_PROCESSED = "banking.events.account.processed.total";
 
-    /** The Processing Duration. */
+    /** Timer for full event handling, including audit and notification, with an SLA histogram. */
     static final String PROCESSING_DURATION = "banking.events.account.processing.duration.seconds";
 
-    /** The Audit Failures. */
+    /** Counter of audit write failures, tagged by event type and reason. */
     static final String AUDIT_FAILURES = "banking.events.account.audit.failures.total";
 
-    /** The Notification Failures. */
+    /** Counter of notification delivery failures, tagged by event type and reason. */
     static final String NOTIFICATION_FAILURES =
             "banking.events.account.notification.failures.total";
 
-    /** The Tag Event Type. */
+    /** Tag holding the domain event type. */
     static final String TAG_EVENT_TYPE = "event_type";
 
-    /** The Tag Result. */
+    /** Tag holding the outcome, {@code success} or {@code failure}. */
     static final String TAG_RESULT = "result";
 
-    /** The Tag Failure Reason. */
+    /** Tag holding a short failure reason. */
     static final String TAG_FAILURE_REASON = "reason";
 
-    /** The Result Success. */
+    /** Result tag value for a successful handler run. */
     static final String RESULT_SUCCESS = "success";
 
-    /** The Result Failure. */
+    /** Result tag value for a handler that threw. */
     static final String RESULT_FAILURE = "failure";
 
-    /** The Registry. */
+    /** Registry that owns the meters. */
     private final MeterRegistry registry;
 
     /**
      * Constructs EventListenerMetrics with the given meter registry.
      *
-     * @param registryValue the registryValue.
+     * @param registryValue the Micrometer registry that owns the meters
      */
     public EventListenerMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
@@ -59,6 +60,9 @@ public class EventListenerMetrics {
     /**
      * Records the processing of a domain event, timing the handler and incrementing success/failure
      * counters.
+     *
+     * <p>The timer publishes a percentile histogram with SLA buckets at 100 ms, 500 ms and 2 s. The
+     * duration is recorded on both outcomes, and a handler exception is rethrown unchanged.
      *
      * @param eventType the event type tag
      * @param handler the event handler to execute and time
@@ -121,6 +125,12 @@ public class EventListenerMetrics {
                 .increment();
     }
 
+    /**
+     * Increments the processed-events counter for the given outcome.
+     *
+     * @param eventType the event type tag
+     * @param result {@code success} or {@code failure}
+     */
     private void incrementProcessed(String eventType, String result) {
         Counter.builder(EVENTS_PROCESSED)
                 .description("Total number of account domain events processed")

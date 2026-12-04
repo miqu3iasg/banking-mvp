@@ -5,21 +5,28 @@ import java.util.List;
 import java.util.StringTokenizer;
 
 /**
- * Allowlist of IP addresses permitted to deliver PIX webhooks.
+ * Allowlist of IP addresses permitted to deliver PIX and Boleto webhooks.
  *
- * <p>Supports exact IP matches and CIDR-style prefixes (e.g. {@code 10.0.0.0/8}) using simple
- * prefix matching on the IP string. Replaces the hardcoded single IP constant for resilience
- * against Efí Bank webhook IP changes.
+ * <p>Supports exact IPv4 matches and IPv4 CIDR blocks (for example {@code 10.0.0.0/8}), converted
+ * to a 32-bit value and compared under a prefix mask. An empty or blank configuration yields an
+ * empty allowlist, so every request is rejected.
+ *
+ * <p>The implementation is IPv4-only: an IPv6 address cannot be parsed by {@link #ipToLong}, and a
+ * CIDR entry combined with a non-IPv4 candidate raises {@link NumberFormatException}. Prefix
+ * lengths are not validated, so values outside 0–32 produce an incorrect mask.
  */
 public class WebhookIpAllowlist {
 
-    /** The Allowed Ips. */
+    /** Configured entries, either exact addresses or {@code network/prefix} blocks. */
     private final List<String> allowedIps;
 
     /**
      * Creates an allowlist from a comma-separated list of IPs or CIDR prefixes.
      *
-     * @param allowedIpsValue the allowedIpsValue.
+     * <p>Tokens are trimmed and empty tokens are dropped. A {@code null} or blank value produces an
+     * empty allowlist rather than a permissive one.
+     *
+     * @param allowedIpsValue comma-separated addresses or CIDR blocks
      */
     public WebhookIpAllowlist(String allowedIpsValue) {
         this.allowedIps = new ArrayList<>();
@@ -37,6 +44,9 @@ public class WebhookIpAllowlist {
 
     /**
      * Checks whether the given IP is allowed to deliver webhooks.
+     *
+     * <p>Checks exact matches first, then each CIDR entry. A {@code null} or empty address is
+     * rejected without inspecting the allowlist.
      *
      * @param ip the IP address to check
      * @return {@code true} if the IP matches an entry in the allowlist
@@ -59,6 +69,14 @@ public class WebhookIpAllowlist {
         return false;
     }
 
+    /**
+     * Compares an IPv4 address with a CIDR block by masking both to the prefix length.
+     *
+     * @param ip the candidate address
+     * @param cidr the block in {@code network/prefix} form
+     * @return {@code true} if both fall in the same block; {@code false} for a malformed entry
+     * @throws NumberFormatException if the candidate or network is not dotted-decimal IPv4
+     */
     private boolean ipMatchesCidr(String ip, String cidr) {
         String[] parts = cidr.split("/");
         if (parts.length != 2) {
@@ -87,6 +105,14 @@ public class WebhookIpAllowlist {
         return (ipLong & mask) == (networkLong & mask);
     }
 
+    /**
+     * Converts a dotted-decimal IPv4 address to its 32-bit value.
+     *
+     * <p>Octets are not range-checked; the method assumes valid IPv4 input.
+     *
+     * @param ip the address to convert
+     * @return the address as an unsigned 32-bit value held in a {@code long}
+     */
     private long ipToLong(String ip) {
         String[] octets = ip.split("\\.");
         long result = 0;

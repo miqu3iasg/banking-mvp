@@ -3,14 +3,18 @@ package com.miqu3iasg.banking.shared.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Configuration properties for retry behavior.
+ * Configuration properties for retry behaviour, bound from {@code banking.retry.*}.
  *
- * <p>All values have sensible defaults if not supplied.
+ * <p>Values are read by {@link RetryConfig} when building the retry templates. Non-positive inputs
+ * are replaced with defaults by the compact constructor, so a missing or invalid property never
+ * disables retries silently.
  *
- * @param maxAttempts the maxAttempts.
- * @param baseDelayMs the baseDelayMs.
- * @param multiplier the multiplier.
- * @param maxDelayMs the maxDelayMs.
+ * @param maxAttempts total attempts including the first try; default 3 when non-positive
+ * @param baseDelayMs initial backoff interval in milliseconds; default 50 when non-positive
+ * @param multiplier growth factor applied to the interval after each retry; default 2.0 when
+ *     non-positive
+ * @param maxDelayMs upper bound for a single backoff interval; default {@code baseDelayMs * 10}
+ *     when non-positive
  */
 @ConfigurationProperties(prefix = "banking.retry")
 public record RetryProperties(
@@ -30,6 +34,12 @@ public record RetryProperties(
         /** Maximum delay cap in milliseconds. Default: 500ms (baseDelayMs * 10) */
         long maxDelayMs) {
 
+    /**
+     * Replaces non-positive values with defaults.
+     *
+     * <p>{@code maxDelayMs} is derived from the already-defaulted {@code baseDelayMs}, so a custom
+     * base delay also moves the cap unless the cap is set explicitly.
+     */
     public RetryProperties {
         if (maxAttempts <= 0) {
             maxAttempts = 3;
