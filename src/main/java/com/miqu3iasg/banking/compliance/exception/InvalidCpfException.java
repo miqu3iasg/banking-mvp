@@ -7,7 +7,9 @@ import java.util.Map;
 /**
  * Thrown when a CPF document number is invalid.
  *
- * <p>Carries the {@link ComplianceFaultCode#INVALID_CPF} fault code.
+ * <p>Carries the {@link ComplianceFaultCode#INVALID_CPF} fault code (HTTP 400). The validator also
+ * uses this exception for blank input, unsupported lengths, and digit sequences with a single
+ * repeated character, so the reason varies even though the code does not.
  */
 public class InvalidCpfException extends BusinessException {
 
