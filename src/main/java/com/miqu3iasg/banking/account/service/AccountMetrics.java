@@ -21,79 +21,85 @@ import org.springframework.stereotype.Component;
 @Component
 public class AccountMetrics implements RetryMetrics {
 
-    /** The Accounts Opened. */
+    /** Counter of successfully opened accounts, tagged by type. */
     private static final String ACCOUNTS_OPENED = "banking.accounts.opened.total";
 
-    /** The Status Transitions. */
+    /** Counter of status transitions, tagged by action, type and result. */
     private static final String STATUS_TRANSITIONS = "banking.accounts.status.transitions.total";
 
-    /** The Lock Retries. */
+    /** Counter of optimistic-lock retries, tagged by action and attempt number. */
     private static final String LOCK_RETRIES = "banking.accounts.lock.retries.total";
 
-    /** The Open Duration. */
+    /** End-to-end duration of opening an account. */
     private static final String OPEN_DURATION = "banking.accounts.open.duration.seconds";
 
-    /** The Transition Duration. */
+    /** End-to-end duration of a status transition. */
     private static final String TRANSITION_DURATION =
             "banking.accounts.transition.duration.seconds";
 
-    /** The Transition Db Duration. */
+    /** Duration of the DB write inside a status transition. */
     private static final String TRANSITION_DB_DURATION =
             "banking.accounts.transition.db.duration.seconds";
 
-    /** The Lookup Duration. */
+    /** Duration of an account lookup by ID. */
     private static final String LOOKUP_DURATION = "banking.accounts.lookup.duration.seconds";
 
-    /** The Errors. */
+    /** Counter of account operation errors, tagged by error code and class. */
     private static final String ERRORS = "banking.accounts.errors.total";
 
-    /** The Active Accounts Gauge. */
+    /** Gauge of the current active account count; only present if a caller registers it. */
     private static final String ACTIVE_ACCOUNTS_GAUGE = "banking.accounts.active.gauge";
 
-    /** The Tag Account Type. */
+    /** Tag for the account type. */
     private static final String TAG_ACCOUNT_TYPE = "account_type";
 
-    /** The Tag Action. */
+    /** Tag for the lifecycle action name. */
     private static final String TAG_ACTION = "action";
 
-    /** The Tag Result. */
+    /** Tag for the operation outcome ({@code success} or {@code failure}). */
     private static final String TAG_RESULT = "result";
 
-    /** The Tag Error Code. */
+    /** Tag for the business error code, or {@code unknown}. */
     private static final String TAG_ERROR_CODE = "error_code";
 
-    /** The Tag Error Class. */
+    /** Tag for the exception simple name of a non-business failure. */
     private static final String TAG_ERROR_CLASS = "error_class";
 
-    /** The Tag Retry Attempt. */
+    /** Tag for the 1-based retry attempt number. */
     private static final String TAG_RETRY_ATTEMPT = "retry_attempt";
 
-    /** The Result Success. */
+    /** Result tag value for a successful operation. */
     private static final String RESULT_SUCCESS = "success";
 
-    /** The Result Failure. */
+    /** Result tag value for a failed operation. */
     private static final String RESULT_FAILURE = "failure";
 
-    /** The Registry. */
+    /** Registry that owns all meters of this component. */
     private final MeterRegistry registry;
 
     /**
-     * Cache of DB-write timers keyed by action name. Built once per action, reused on every
-     * subsequent call — no builder allocation in the hot path.
-     *
-     * @return the result.
+     * Cache of DB-write timers keyed by action name. Built once per action and reused, avoiding a
+     * builder allocation in the hot path.
      */
     private final ConcurrentHashMap<String, Timer> dbWriteTimers = new ConcurrentHashMap<>();
 
     /**
      * Constructs AccountMetrics with the given meter registry.
      *
-     * @param registryValue the registryValue.
+     * @param registryValue the Micrometer registry that owns the meters
      */
     public AccountMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
     }
 
+    /**
+     * Records one optimistic-lock retry attempt.
+     *
+     * <p>Tags: {@code action} (lower-cased), {@code retry_attempt} (1-based).
+     *
+     * @param action the operation being retried
+     * @param retryAttempt the attempt number that just failed
+     */
     @Override
     public void recordLockRetry(String action, int retryAttempt) {
         Counter.builder(LOCK_RETRIES)
@@ -105,12 +111,16 @@ public class AccountMetrics implements RetryMetrics {
     }
 
     /**
-     * /** /** Times an account opening operation and records the result. / /
+     * Times an account opening operation and records the outcome.
      *
-     * @param <T> the type parameter T.
-     * @param type the account type tag..
-     * @param operation the operation to time..
-     * @return the timed result.
+     * <p>The timer publishes a percentile histogram with SLA buckets at 200 ms, 500 ms and 1 s. On
+     * success the opened counter is incremented; on failure an error counter is incremented and the
+     * exception is rethrown.
+     *
+     * @param type the account type tag
+     * @param operation the operation to time
+     * @param <T> the operation's return type
+     * @return the operation's result
      */
     public <T> T timeAccountOpening(AccountType type, Supplier<T> operation) {
         Timer timer =
@@ -136,13 +146,16 @@ public class AccountMetrics implements RetryMetrics {
     }
 
     /**
-     * /** /** Times a status transition end-to-end. / /
+     * Times a status transition end-to-end.
      *
-     * @param <T> the type parameter T.
-     * @param action the lifecycle action name..
-     * @param accountType the account type, or {@code null}..
-     * @param operation the operation to time..
-     * @return the timed result.
+     * <p>Records the success or failure counter and, on failure, an error counter before
+     * rethrowing. A {@code null} account type is tagged as {@code unknown}.
+     *
+     * @param action the lifecycle action name
+     * @param accountType the account type, or {@code null}
+     * @param operation the operation to time
+     * @param <T> the operation's return type
+     * @return the operation's result
      */
     public <T> T timeStatusTransition(
             String action, AccountType accountType, Supplier<T> operation) {
@@ -174,37 +187,32 @@ public class AccountMetrics implements RetryMetrics {
     }
 
     /**
-     * /** /** Times a status transition end-to-end without an account type tag. / /
+     * Times a status transition end-to-end without an account type tag.
      *
-     * @param <T> the type parameter T.
-     * @param action the lifecycle action name..
-     * @param operation the operation to time..
-     * @return the timed result.
+     * @param action the lifecycle action name
+     * @param operation the operation to time
+     * @param <T> the operation's return type
+     * @return the operation's result
      */
     public <T> T timeStatusTransition(String action, Supplier<T> operation) {
         return timeStatusTransition(action, null, operation);
     }
 
     /**
-     * /** /** Times the DB-layer write of a status transition: lock acquisition, mutation, and
-     * flush.
+     * Times the DB-layer write of a status transition: lock acquisition, mutation, and flush.
      *
-     * <p>This is intentionally distinct from {@link #timeStatusTransition(String, Supplier)}, which
-     * times the full end-to-end transition including idempotency checks and outbox persistence. The
-     * delta between the two surfaces DB write latency in isolation — critical for separating a slow
-     * database from a slow application layer at scale.
+     * <p>Intentionally distinct from {@link #timeStatusTransition(String, Supplier)}, which wraps
+     * the whole service call, including the ownership read and the optimistic-lock retry loop. The
+     * delta between the two surfaces DB write latency in isolation.
      *
-     * <p>Timers are built once per action name and cached — no Micrometer builder is allocated
-     * inside the hot path.
+     * <p>Timers are built once per action name and cached, so no Micrometer builder is allocated in
+     * the hot path. SLA buckets are 50 ms, 150 ms and 500 ms. On failure an error counter is
+     * incremented and the exception is rethrown.
      *
-     * <p>SLOs are tighter than the end-to-end transition SLOs: the DB write alone should complete
-     * within 150ms under normal conditions. A breach of the 500ms bucket is a signal to investigate
-     * lock contention or DB degradation. / /
-     *
-     * @param <T> the type parameter T.
-     * @param action the lifecycle action name, used as a low-cardinality tag..
-     * @param operation the DB write operation to time..
-     * @return the timed result.
+     * @param action the lifecycle action name, used as a low-cardinality tag
+     * @param operation the DB write operation to time
+     * @param <T> the operation's return type
+     * @return the operation's result
      */
     public <T> T timeTransitionDbWrite(String action, Supplier<T> operation) {
         String actionKey = action.toLowerCase();
@@ -234,11 +242,14 @@ public class AccountMetrics implements RetryMetrics {
     }
 
     /**
-     * /** /** Times an account lookup by ID. / /
+     * Times an account lookup by ID.
      *
-     * @param <T> the type parameter T.
-     * @param operation the operation to time..
-     * @return the timed result.
+     * <p>SLA buckets are 50 ms, 150 ms and 500 ms. Unlike the other helpers, a failure is not
+     * counted here; the caller records the error.
+     *
+     * @param operation the lookup to time
+     * @param <T> the operation's return type
+     * @return the operation's result
      */
     public <T> T timeLookup(Supplier<T> operation) {
         return Timer.builder(LOOKUP_DURATION)
@@ -252,6 +263,10 @@ public class AccountMetrics implements RetryMetrics {
     /**
      * Registers a gauge for the current number of active accounts.
      *
+     * <p>Never called in production: the gauge is not wired to {@code
+     * AccountRepository.countActiveAccounts()}, so the metric is absent unless a caller registers
+     * it.
+     *
      * @param supplier the value supplier
      */
     public void registerActiveAccountsGauge(Supplier<Number> supplier) {
@@ -260,10 +275,20 @@ public class AccountMetrics implements RetryMetrics {
                 .register(registry);
     }
 
+    /**
+     * Records an error with an empty error-class tag.
+     *
+     * @param errorCode the business error code, or {@code "unknown"}
+     */
     void recordError(String errorCode) {
         recordError(errorCode, "");
     }
 
+    /**
+     * Increments the opened-accounts counter for a successful opening.
+     *
+     * @param type the account type tag
+     */
     private void recordAccountOpened(AccountType type) {
         Counter.builder(ACCOUNTS_OPENED)
                 .description("Total number of bank accounts opened")
@@ -273,6 +298,13 @@ public class AccountMetrics implements RetryMetrics {
                 .increment();
     }
 
+    /**
+     * Increments the status-transition counter.
+     *
+     * @param action the lifecycle action name
+     * @param accountType the account type, or {@code null} for {@code unknown}
+     * @param result {@code success} or {@code failure}
+     */
     private void recordStatusTransition(String action, AccountType accountType, String result) {
         String accountTypeTag = accountType != null ? accountType.name().toLowerCase() : "unknown";
 
@@ -285,6 +317,12 @@ public class AccountMetrics implements RetryMetrics {
                 .increment();
     }
 
+    /**
+     * Increments the error counter.
+     *
+     * @param errorCode the business error code, or {@code "unknown"}
+     * @param errorClass the exception simple name for non-business failures, otherwise empty
+     */
     private void recordError(String errorCode, String errorClass) {
         Counter.builder(ERRORS)
                 .description("Total number of account operation errors")
@@ -294,10 +332,22 @@ public class AccountMetrics implements RetryMetrics {
                 .increment();
     }
 
+    /**
+     * Extracts the business error code from an exception.
+     *
+     * @param e the failure
+     * @return the code, or {@code "unknown"} when it is not a {@link BusinessException}
+     */
     private String extractErrorCode(Exception e) {
         return e instanceof BusinessException be ? be.getErrorCode() : "unknown";
     }
 
+    /**
+     * Extracts the exception class for non-business failures.
+     *
+     * @param e the failure
+     * @return the simple class name, or an empty string for a {@link BusinessException}
+     */
     private String extractErrorClass(Exception e) {
         return e instanceof BusinessException ? "" : e.getClass().getSimpleName();
     }
