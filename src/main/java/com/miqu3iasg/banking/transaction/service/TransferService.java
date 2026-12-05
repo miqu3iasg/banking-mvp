@@ -20,54 +20,70 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Service for transferring funds between accounts.
+ * Moves funds between two accounts in one atomic transaction.
  *
- * <p>Acquires pessimistic write locks on both accounts in ascending UUID order (ADR-003) to prevent
- * deadlocks. All mutations occur within a {@link TransactionTemplate} for atomicity, coordinated
- * with idempotency via {@link IdempotentOperationExecutor}.
+ * <p>Both rows are locked with {@code PESSIMISTIC_WRITE} before any validation or mutation, in
+ * ascending UUID order ({@code loadAndLockAccounts}), so two transfers over the same pair cannot
+ * deadlock on each other. This is the locking rule of ADR-003 and must not be reordered. The locks
+ * are held until the transaction commits.
+ *
+ * <p>The whole attempt runs inside a {@link RetryTemplate} that retries optimistic-lock and
+ * transient data-access failures, traversing causes; a lock timeout or deadlock raised by the
+ * database matches that set. The default budget is three attempts with exponential backoff and
+ * jitter ({@code banking.retry.max-attempts}); each attempt opens a new transaction, so a failed
+ * attempt writes no ledger row and moves no balance. Exhaustion surfaces as {@code 500
+ * INTERNAL_ERROR} with the last exception unchanged.
+ *
+ * <p>Different from deposits and withdrawals, only the <em>origin</em> account is
+ * ownership-checked. The destination may belong to another user; a test pins that behaviour. A
+ * self-transfer passes the ownership check, is debited and credited in memory, and is then rejected
+ * by {@code Transaction.transfer} with {@code SameAccountTransferException} ({@code 400}), rolling
+ * the whole attempt back.
+ *
+ * <p>Success writes two rows, {@code TRANSFER_DEBIT} and {@code TRANSFER_CREDIT}, sharing one
+ * {@code referenceId}, and returns the debit leg. Both completion events are scheduled for after
+ * commit, debit first. Idempotency is coordinated by {@link IdempotentOperationExecutor}; the key
+ * alone is unique, so a replay always returns the first response.
  */
 @Slf4j
 @Service
 public class TransferService {
 
-    /**
-     * The Operation Transfer.
-     *
-     * @return the result.
-     */
+    /** Operation label stored in {@code idempotency_keys.operation_type} and used in logs. */
     private static final String OPERATION_TRANSFER = OperationType.TRANSFER.name();
 
-    /** The Account Repository. */
+    /** Loads both rows, with and without a pessimistic lock. */
     private final AccountRepository accountRepository;
 
-    /** The Transaction Repository. */
+    /** Persists the two ledger rows. */
     private final TransactionRepository transactionRepository;
 
-    /** The Metrics. */
+    /** Timer, amount summary and error counters for this operation. */
     private final TransactionMetrics metrics;
 
-    /** The Transaction Event Publisher. */
+    /** Schedules both completion events to fire after the transaction commits. */
     private final TransactionEventPublisher transactionEventPublisher;
 
-    /** The Idempotent Operation Executor. */
+    /** Cache-hit, claim and response-cache coordinator for the idempotency key. */
     private final IdempotentOperationExecutor idempotentOperationExecutor;
 
-    /** The Retry Template. */
+    /** Retries lock and transient data-access failures of one attempt. */
     private final RetryTemplate retryTemplate;
 
-    /** The Transaction Template. */
+    /** Opens one transaction per retry attempt and holds the pessimistic locks. */
     private final TransactionTemplate transactionTemplate;
 
     /**
      * Constructs a TransferService.
      *
-     * @param accountRepositoryValue the accountRepositoryValue.
-     * @param transactionRepositoryValue the transactionRepositoryValue.
-     * @param metricsValue the metricsValue.
-     * @param transactionEventPublisherValue the transactionEventPublisherValue.
-     * @param idempotentOperationExecutorValue the idempotentOperationExecutorValue.
-     * @param retryTemplateValue the retryTemplateValue.
-     * @param transactionTemplateValue the transactionTemplateValue.
+     * @param accountRepositoryValue the account repository
+     * @param transactionRepositoryValue the transaction repository
+     * @param metricsValue the transaction metrics sink
+     * @param transactionEventPublisherValue the post-commit event publisher
+     * @param idempotentOperationExecutorValue the idempotency coordinator
+     * @param retryTemplateValue the transfer-specific lock retry template, named {@code
+     *     transferLockRetryTemplate}
+     * @param transactionTemplateValue the transaction template that holds the locks
      */
     public TransferService(
             AccountRepository accountRepositoryValue,
@@ -89,13 +105,29 @@ public class TransferService {
     /**
      * Transfers funds from the origin account to the destination account.
      *
-     * <p>The operation is idempotent: replaying the same key returns the cached response. Locks are
-     * acquired in ascending UUID order to prevent deadlocks.
+     * <p>Only {@code userId}'s ownership of the origin is checked; the destination is credited
+     * regardless of who owns it. A replay with the same key returns the cached debit leg without
+     * moving funds again, and a different payload under the same key is ignored.
+     *
+     * <p>The timer wraps the idempotency executor and the retries, so it measures the whole call
+     * including lock waits. Only the debit amount is recorded in the amount summary.
      *
      * @param idempotencyKey the idempotency key, never blank
-     * @param userId the authenticated user identifier
+     * @param userId the authenticated user identifier, checked against the origin's creator
      * @param request the transfer request, never {@code null}
-     * @return the debit-leg transaction response
+     * @return the persisted {@code TRANSFER_DEBIT} leg, whose {@code referenceId} also identifies
+     *     the credit leg
+     * @throws AccountNotFoundException if either account does not exist, or the origin is not owned
+     *     by {@code userId}
+     * @throws com.miqu3iasg.banking.transaction.exception.SameAccountTransferException if origin
+     *     and destination are the same account
+     * @throws com.miqu3iasg.banking.account.exception.AccountBlockedException if either account is
+     *     not {@code ACTIVE} (including {@code CLOSED})
+     * @throws com.miqu3iasg.banking.account.exception.InsufficientFundsException if the origin
+     *     balance is lower than the requested amount
+     * @throws IllegalArgumentException if the amount is not strictly positive
+     * @throws com.miqu3iasg.banking.shared.exception.InvalidCurrencyException if the currency code
+     *     is not a known ISO 4217 value
      */
     @Observed(name = "transaction.transfer", contextualName = "TransferService.transfer")
     public TransactionResponse transfer(
@@ -110,6 +142,20 @@ public class TransferService {
                                 () -> executeTransfer(idempotencyKey, userId, request)));
     }
 
+    /**
+     * Runs one retryable attempt: lock both accounts, authorize the origin, move the money, persist
+     * the pair and schedule the events.
+     *
+     * <p>The lock, ownership check, debit, credit and both inserts all share the transaction opened
+     * by {@link #transactionTemplate}. A failure at any point, including the self-transfer guard
+     * inside {@code Transaction.transfer}, rolls the attempt back with no row written and no
+     * balance changed.
+     *
+     * @param idempotencyKey the idempotency key, copied onto both ledger rows
+     * @param userId the authenticated user identifier
+     * @param request the transfer request
+     * @return the persisted debit leg mapped to a response
+     */
     private TransactionResponse executeTransfer(
             String idempotencyKey, UUID userId, TransferRequest request) {
         return retryTemplate.execute(
@@ -173,6 +219,19 @@ public class TransferService {
                 });
     }
 
+    /**
+     * Locks both accounts in ascending UUID order and returns them in origin/destination order.
+     *
+     * <p>Sorting by UUID is what makes concurrent transfers over the same pair acquire the same
+     * locks in the same sequence; changing the order reintroduces deadlock risk (ADR-003). A
+     * self-transfer loads the same row twice, which is harmless because the second lock is already
+     * held by this transaction.
+     *
+     * @param originId the account being debited
+     * @param destinationId the account being credited
+     * @return the pair in origin/destination order
+     * @throws AccountNotFoundException if either ID does not exist
+     */
     private TransactionEventPublisher.AccountPair loadAndLockAccounts(
             UUID originId, UUID destinationId) {
         List<UUID> sorted = sortedIds(originId, destinationId);
@@ -187,12 +246,26 @@ public class TransferService {
                 firstIsOrigin ? first : second, firstIsOrigin ? second : first);
     }
 
+    /**
+     * Loads one account with a {@code PESSIMISTIC_WRITE} lock and fails if it does not exist.
+     *
+     * @param id the account identifier
+     * @return the locked, managed account
+     * @throws AccountNotFoundException if no row matches
+     */
     private Account loadLockedAccount(UUID id) {
         return accountRepository
                 .findByIdWithPessimisticLock(id)
                 .orElseThrow(() -> new AccountNotFoundException(id));
     }
 
+    /**
+     * Returns the two IDs in ascending order.
+     *
+     * @param a one account identifier
+     * @param b the other account identifier
+     * @return a two-element list, smaller first
+     */
     private static List<UUID> sortedIds(UUID a, UUID b) {
         return a.compareTo(b) <= 0 ? List.of(a, b) : List.of(b, a);
     }
