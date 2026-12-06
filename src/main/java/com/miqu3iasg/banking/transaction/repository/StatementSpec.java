@@ -7,13 +7,19 @@ import java.util.UUID;
 import org.springframework.data.jpa.domain.Specification;
 
 /**
- * Specification builder for transaction statement queries.
+ * Builds the {@link Specification} behind an account statement query.
  *
- * <p>Provides filters for account ID, date range, and transaction type. This class is not meant to
- * be instantiated.
+ * <p>The account id is mandatory; the other filters are ANDed only when non-null. Date bounds are
+ * inclusive, so {@code from == to} matches rows created at exactly that instant. Nothing validates
+ * the range: when {@code from} is after {@code to} the combination matches no row and the caller
+ * gets an empty page.
+ *
+ * <p>The specification does not sort. Ordering comes exclusively from the {@code Pageable} passed
+ * to {@code TransactionRepository.findStatement}.
  */
 public final class StatementSpec {
 
+    /** Utility class; never instantiated. */
     private StatementSpec() {}
 
     /**
@@ -33,20 +39,44 @@ public final class StatementSpec {
                 .and(typeEquals(type));
     }
 
+    /**
+     * Matches rows whose {@code accountId} equals the given id.
+     *
+     * @param accountId the account identifier
+     * @return an equality predicate
+     */
     private static Specification<Transaction> accountIdEquals(UUID accountId) {
         return (root, query, cb) -> cb.equal(root.get("accountId"), accountId);
     }
 
+    /**
+     * Matches rows created at or after {@code from}.
+     *
+     * @param from the inclusive lower bound, or {@code null} for no bound
+     * @return the predicate, or one that returns {@code null} when the bound is absent
+     */
     private static Specification<Transaction> createdAfter(Instant from) {
         return (root, query, cb) ->
                 from == null ? null : cb.greaterThanOrEqualTo(root.get("createdAt"), from);
     }
 
+    /**
+     * Matches rows created at or before {@code to}.
+     *
+     * @param to the inclusive upper bound, or {@code null} for no bound
+     * @return the predicate, or one that returns {@code null} when the bound is absent
+     */
     private static Specification<Transaction> createdBefore(Instant to) {
         return (root, query, cb) ->
                 to == null ? null : cb.lessThanOrEqualTo(root.get("createdAt"), to);
     }
 
+    /**
+     * Matches rows of the given type.
+     *
+     * @param type the type to match, or {@code null} for all types
+     * @return the predicate, or one that returns {@code null} when the type is absent
+     */
     private static Specification<Transaction> typeEquals(TransactionType type) {
         return (root, query, cb) -> type == null ? null : cb.equal(root.get("type"), type);
     }

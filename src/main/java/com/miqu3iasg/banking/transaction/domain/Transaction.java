@@ -19,14 +19,24 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Entity representing a financial transaction in the {@code transactions} table.
+ * One ledger row in the {@code transactions} table.
  *
- * <p>Captures debits, credits, and transfer legs. Each transaction is linked to an account,
- * optionally to a counterpart account, and carries an idempotency key for duplicate detection. Uses
- * {@link Money} for amount/currency consistency.
+ * <p>Each row belongs to a single account; a transfer writes two rows, a debit leg and a credit
+ * leg, that share the same idempotency key and value in {@code reference_id} and point at each
+ * other through {@code counterpart_account_id}. The unique index covers {@code (idempotency_key,
+ * type)}, which is what allows both legs to coexist while still rejecting a replayed single-account
+ * transaction.
  *
- * <p>Extends {@link AuditableEntity} for audit columns. The {@code version} field supports
- * optimistic locking.
+ * <p>Rows are immutable in practice: the status is written as {@link TransactionStatus#COMPLETED}
+ * by the factory methods and no service changes it afterwards. The amount is stored as {@code
+ * NUMERIC(19,4)} and the description column accepts up to 500 characters. {@link Money} pairs the
+ * amount with its currency.
+ *
+ * <p>The inherited {@code version} column supports optimistic locking, but because no code updates
+ * a row, a conflict cannot occur today.
+ *
+ * <p>Construct through {@link #debit}, {@link #credit} or {@link #transfer}; the protected no-arg
+ * constructor exists only for JPA.
  */
 @Getter
 @Entity
@@ -43,27 +53,32 @@ import lombok.NoArgsConstructor;
                     unique = true),
             @Index(name = "idx_transactions_reference", columnList = "reference_id")
         })
-/** Class Transaction. */
 public class Transaction extends AuditableEntity {
-    /** The Account. */
+    /**
+     * Account whose balance this row moves. The column references {@code accounts(id)}, but the
+     * entity maps the raw id instead of a {@code @ManyToOne} association.
+     */
     @Column(name = "account_id", nullable = false)
     private UUID accountId;
 
-    /** The Counterpart Account. */
+    /** The other account of a transfer leg; {@code null} for a deposit or withdrawal. */
     @Column(name = "counterpart_account_id")
     private UUID counterpartAccountId;
 
-    /** The Type. */
+    /** Direction and origin of the movement, stored as its enum name. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TransactionType type;
 
-    /** The Status. */
+    /** Lifecycle state; always {@link TransactionStatus#COMPLETED} for a persisted row. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TransactionStatus status;
 
-    /** The Embedded. */
+    /**
+     * Amount and currency, mapped to {@code amount NUMERIC(19,4)} and {@code currency_code
+     * CHAR(3)}.
+     */
     @Embedded
     @AttributeOverrides({
         @AttributeOverride(
@@ -73,18 +88,17 @@ public class Transaction extends AuditableEntity {
                 name = "currency",
                 column = @Column(name = "currency_code", nullable = false, length = 3))
     })
-    /** The Amount. */
     private Money amount;
 
-    /** The Description. */
+    /** Optional free text from the request; the column accepts at most 500 characters. */
     @Column(name = "description")
     private String description;
 
-    /** The Idempotency Key. */
+    /** Key of the request that produced the row, shared by both transfer legs. */
     @Column(name = "idempotency_key", nullable = false)
     private String idempotencyKey;
 
-    /** The Reference. */
+    /** Transfer correlation id shared by both legs, or the provider id for PIX and boleto rows. */
     @Column(name = "reference_id")
     private String referenceId;
 
@@ -92,15 +106,24 @@ public class Transaction extends AuditableEntity {
      * Creates a transfer pair: a debit leg on the origin account and a credit leg on the
      * destination account. Both legs share the same idempotency key and reference ID.
      *
-     * <p>Throws {@link SameAccountTransferException} if origin and destination are the same
-     * account.
+     * <p>Both legs are created with status {@link TransactionStatus#COMPLETED}. They share the
+     * idempotency key and a freshly generated {@code referenceId}; each one's {@code
+     * counterpartAccountId} points at the other account.
+     *
+     * <p>The same-account guard runs before the null checks, so a {@code null} destination throws
+     * {@link NullPointerException} here while a {@code null} origin is rejected with {@link
+     * IllegalArgumentException}. The guard also means the service layer only discovers a
+     * self-transfer after it has debited and credited the same entity in memory.
      *
      * @param originAccountId the origin account identifier
      * @param destinationAccountId the destination account identifier
      * @param amount the transfer amount, never {@code null}
      * @param description the transaction description
      * @param idempotencyKey the idempotency key, never blank
-     * @return a list containing the debit and credit transactions
+     * @return a two-element list: debit leg first, credit leg second
+     * @throws SameAccountTransferException if origin and destination are equal
+     * @throws IllegalArgumentException if an account id is null, the amount is not positive, or the
+     *     key is null or blank
      */
     public static List<Transaction> transfer(
             UUID originAccountId,
@@ -149,7 +172,9 @@ public class Transaction extends AuditableEntity {
      * @param amount the amount, never {@code null}
      * @param description the transaction description
      * @param idempotencyKey the idempotency key, never blank
-     * @return a new {@link Transaction} in PENDING status
+     * @return a new {@link Transaction} already in {@link TransactionStatus#COMPLETED} status
+     * @throws IllegalArgumentException if the account id or amount is {@code null}, the amount is
+     *     not strictly positive, or the key is {@code null} or blank
      */
     public static Transaction debit(
             UUID accountId, Money amount, String description, String idempotencyKey) {
@@ -168,7 +193,9 @@ public class Transaction extends AuditableEntity {
      * @param amount the amount, never {@code null}
      * @param description the transaction description
      * @param idempotencyKey the idempotency key, never blank
-     * @return a new {@link Transaction} in PENDING status
+     * @return a new {@link Transaction} already in {@link TransactionStatus#COMPLETED} status
+     * @throws IllegalArgumentException if the account id or amount is {@code null}, the amount is
+     *     not strictly positive, or the key is {@code null} or blank
      */
     public static Transaction credit(
             UUID accountId, Money amount, String description, String idempotencyKey) {
@@ -183,9 +210,10 @@ public class Transaction extends AuditableEntity {
     /**
      * Marks this transaction as failed.
      *
-     * <p>Only {@code PENDING} transactions can be failed.
+     * <p>Only {@code PENDING} transactions can be failed. No production code calls this and no row
+     * is persisted as {@code PENDING}, so calling it on a managed transaction always throws.
      *
-     * @throws IllegalStateException if the transaction is not PENDING
+     * @throws IllegalStateException if the transaction is not {@code PENDING}
      */
     public void fail() {
         if (this.status != TransactionStatus.PENDING) {
@@ -198,9 +226,10 @@ public class Transaction extends AuditableEntity {
     /**
      * Marks this transaction as completed.
      *
-     * <p>Only {@code PENDING} transactions can be completed.
+     * <p>Only {@code PENDING} transactions can be completed. Rows are created already completed, so
+     * this method has no production caller and a persisted row cannot use it.
      *
-     * @throws IllegalStateException if the transaction is not PENDING
+     * @throws IllegalStateException if the transaction is not {@code PENDING}
      */
     public void complete() {
         if (this.status != TransactionStatus.PENDING) {
@@ -210,18 +239,53 @@ public class Transaction extends AuditableEntity {
         this.status = TransactionStatus.COMPLETED;
     }
 
+    /**
+     * Tells whether the status is {@link TransactionStatus#COMPLETED}.
+     *
+     * <p>Nothing calls this, in production or in tests; it exists for symmetry with {@link
+     * #isPending()} and {@link #isFailed()}.
+     *
+     * @return {@code true} when completed
+     */
     public boolean isCompleted() {
         return this.status == TransactionStatus.COMPLETED;
     }
 
+    /**
+     * Tells whether the status is {@link TransactionStatus#PENDING}.
+     *
+     * <p>No persisted row is pending, so this is always {@code false} in the current flows.
+     *
+     * @return {@code true} when pending
+     */
     public boolean isPending() {
         return this.status == TransactionStatus.PENDING;
     }
 
+    /**
+     * Tells whether the status is {@link TransactionStatus#FAILED}.
+     *
+     * @return {@code true} when failed; always {@code false} in the current flows
+     */
     public boolean isFailed() {
         return this.status == TransactionStatus.FAILED;
     }
 
+    /**
+     * Builds a completed row from already validated values.
+     *
+     * <p>Sets the status directly instead of calling {@link #complete()} so the factory methods can
+     * create rows outside a transaction; the entity is not persisted here.
+     *
+     * @param accountId the owning account
+     * @param counterpartAccountId the other account, or {@code null}
+     * @param type the movement type
+     * @param amount the amount and currency
+     * @param description the free-text description
+     * @param idempotencyKey the request key
+     * @param referenceId the correlation id, or {@code null}
+     * @return an unpersisted transaction in {@code COMPLETED} status
+     */
     private static Transaction create(
             UUID accountId,
             UUID counterpartAccountId,
@@ -242,16 +306,34 @@ public class Transaction extends AuditableEntity {
         return t;
     }
 
+    /**
+     * Rejects a missing account id.
+     *
+     * @param accountId the id to check
+     * @throws IllegalArgumentException if {@code accountId} is {@code null}
+     */
     private static void requireAccountId(UUID accountId) {
         if (accountId == null) throw new IllegalArgumentException("accountId is required");
     }
 
+    /**
+     * Rejects a missing, zero or negative amount.
+     *
+     * @param amount the amount to check
+     * @throws IllegalArgumentException if {@code amount} is {@code null} or not strictly positive
+     */
     private static void requirePositiveAmount(Money amount) {
         if (amount == null || !amount.isGreaterThan(Money.zero(amount.currency()))) {
             throw new IllegalArgumentException("Transaction amount must be positive");
         }
     }
 
+    /**
+     * Rejects a missing or blank idempotency key.
+     *
+     * @param idempotencyKey the key to check
+     * @throws IllegalArgumentException if the key is {@code null} or blank
+     */
     private static void requireIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("idempotencyKey is required");
