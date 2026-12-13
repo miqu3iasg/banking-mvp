@@ -9,12 +9,18 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Request body for a withdrawal operation.
+ * Request body of {@code POST /transactions/withdrawal}.
  *
- * @param accountId the ID of the account to debit
- * @param amount the amount to withdraw — must be strictly positive
- * @param currency the ISO 4217 currency code
- * @param description optional human-readable description
+ * <p>Bean Validation runs before the controller method: {@code accountId} and {@code amount} are
+ * required, {@code amount} must be strictly positive, {@code currency} must be exactly three
+ * characters, and {@code description} at most 255. The currency is only length-checked here; ISO
+ * 4217 membership is enforced later by {@code Money.of}, which fails with {@code
+ * InvalidCurrencyException} ({@code 400}). The balance check happens in the service, not here.
+ *
+ * @param accountId the account to debit, required
+ * @param amount the amount to withdraw, required and strictly positive
+ * @param currency the three-letter currency code, required and validated downstream
+ * @param description optional free text, at most 255 characters
  */
 @Schema(description = "Request body for a withdrawal operation")
 public record WithdrawalRequest(

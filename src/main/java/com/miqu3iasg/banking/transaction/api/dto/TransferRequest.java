@@ -9,13 +9,25 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Request body for an internal account-to-account transfer.
+ * Request body of {@code POST /transactions/transfer}.
  *
- * @param originAccountId the source account ID
- * @param destinationAccountId the destination account ID
- * @param amount the transfer amount — must be strictly positive
- * @param currency the ISO 4217 currency code
- * @param description optional human-readable description
+ * <p>Bean Validation runs before the controller method: both account ids and the amount are
+ * required, {@code amount} must be strictly positive, {@code currency} must be exactly three
+ * characters, and {@code description} at most 255. The currency is only length-checked here; ISO
+ * 4217 membership and the match against each account's currency are checked later by {@code Money},
+ * so an unknown code fails with {@code InvalidCurrencyException} ({@code 400}) and a mismatched one
+ * with {@code CurrencyMismatchException} ({@code 422}).
+ *
+ * <p>Two rules deliberately pass this validation: equal origin and destination, rejected by {@code
+ * Transaction.transfer} with {@code SameAccountTransferException} ({@code 400}), and an amount
+ * above the origin balance, rejected by the service with {@code InsufficientFundsException} ({@code
+ * 422}).
+ *
+ * @param originAccountId the account debited and ownership-checked, required
+ * @param destinationAccountId the account credited, required and allowed to belong to another user
+ * @param amount the amount moved from origin to destination, required and strictly positive
+ * @param currency the three-letter currency code, required and validated downstream
+ * @param description optional free text, at most 255 characters
  */
 @Schema(description = "Request body for an internal account-to-account transfer")
 public record TransferRequest(
