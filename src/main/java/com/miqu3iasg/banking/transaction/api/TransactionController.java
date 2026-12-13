@@ -34,10 +34,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for monetary operations: deposit, withdrawal, and transfer.
+ * REST adapter for the three monetary operations: deposit, withdrawal and internal transfer.
  *
- * <p>All mutating endpoints require the {@code X-Idempotency-Key} header for idempotent processing.
- * Bearer token authentication is required for all endpoints.
+ * <p>Each method takes the validated body, resolves the caller's id from the security context and
+ * delegates to the matching service. This class holds no business rule, no lock and no transaction
+ * boundary. Every endpoint is authenticated (JWT or API key, per {@code SecurityConfig}) and
+ * declares {@code X-Idempotency-Key} as a required header; the key travels to {@code
+ * IdempotentOperationExecutor} inside the service, which owns the 24-hour duplicate window and the
+ * payload-conflict check.
+ *
+ * <p>Success is always {@code 201 Created} with the ledger row that represents the operation: the
+ * single row for a deposit or withdrawal, the debit leg for a transfer. A replayed key receives the
+ * same {@code 201} and the original body. No {@code Location} header is written, and the body is
+ * the plain {@link TransactionResponse} — it carries neither the balance nor links.
+ *
+ * <p>The {@code @Operation} and {@code @ApiResponses} text and the JSON samples are served by
+ * Swagger UI; the samples are illustrative and include fields this controller does not return.
  */
 @RestController
 @RequestMapping("/transactions")
@@ -59,7 +71,6 @@ import org.springframework.web.bind.annotation.RestController;
     - Full transaction history: `GET /accounts/{accountId}/transactions`
     - Single transaction lookup: `GET /transactions/{transactionId}`
     """)
-/** Class TransactionController. */
 @SecurityRequirement(name = "bearerAuth")
 public class TransactionController {
 
@@ -69,10 +80,13 @@ public class TransactionController {
      */
     static final String IDEMPOTENCY_KEY_HEADER = "X-Idempotency-Key";
 
-    /** The Example Idempotency Key. */
+    /** Sample UUID v4 used as the OpenAPI example for the header. */
     private static final String EXAMPLE_IDEMPOTENCY_KEY = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-    /** The Example Transaction Response. */
+    /**
+     * Sample deposit body for Swagger UI. Its {@code balanceAfter} and {@code _links} members are
+     * not part of {@link TransactionResponse}.
+     */
     private static final String EXAMPLE_TRANSACTION_RESPONSE =
             """
     {
@@ -91,7 +105,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 400. */
+    /** Sample 400 problem document for a body-validation failure. */
     private static final String EXAMPLE_400 =
             """
     {
@@ -103,7 +117,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 401. */
+    /** Sample 401 problem document for a missing or expired credential. */
     private static final String EXAMPLE_401 =
             """
     {
@@ -114,7 +128,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 404. */
+    /** Sample 404 problem document for an account id unknown to the caller. */
     private static final String EXAMPLE_404 =
             """
     {
@@ -126,7 +140,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 409. */
+    /** Sample 409 problem document for a key reused with a different payload. */
     private static final String EXAMPLE_409 =
             """
     {
@@ -138,7 +152,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 422 Blocked. */
+    /** Sample 422 problem document for a blocked or closed account. */
     private static final String EXAMPLE_422_BLOCKED =
             """
     {
@@ -150,7 +164,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Example 422 Insufficient. */
+    /** Sample 422 problem document for an amount above the available balance. */
     private static final String EXAMPLE_422_INSUFFICIENT =
             """
     {
@@ -162,7 +176,7 @@ public class TransactionController {
     }
     """;
 
-    /** The Idempotency Key Description. */
+    /** OpenAPI text of the header: format, 100-character limit and 24-hour window. */
     private static final String IDEMPOTENCY_KEY_DESCRIPTION =
             """
     Client-generated idempotency key — uniquely identifies this logical operation.
@@ -177,22 +191,26 @@ public class TransactionController {
     `409 Conflict`.
     """;
 
-    /** The Deposit Service. */
+    /** Orchestrates the deposit, including its idempotency claim and audit event. */
     private final DepositService depositService;
 
-    /** The Withdrawal Service. */
+    /** Orchestrates the withdrawal, including its idempotency claim and audit event. */
     private final WithdrawalService withdrawalService;
 
-    /** The Transfer Service. */
+    /** Orchestrates the two-leg transfer and its post-commit events. */
     private final TransferService transferService;
 
     /**
      * Deposits funds into an account.
      *
-     * @param idempotencyKey the idempotency key, never blank
-     * @param request the deposit request, validated
-     * @param authenticatedUser the authenticated principal
-     * @return 201 Created with the transaction response
+     * <p>The body is validated by Bean Validation; the service converts the amount to {@code Money}
+     * (which checks the ISO code), credits the account under optimistic locking and writes the
+     * ledger row. The response describes that row, not the new balance.
+     *
+     * @param idempotencyKey the client key used by the service for the 24-hour duplicate window
+     * @param request the deposit body, already validated
+     * @param authenticatedUser the authenticated principal whose id scopes the operation
+     * @return {@code 201 Created} with the created ledger row, or the cached body on a replay
      */
     @PostMapping("/deposit")
     @Operation(
@@ -326,10 +344,14 @@ public class TransactionController {
     /**
      * Withdraws funds from an account.
      *
-     * @param idempotencyKey the idempotency key, never blank
-     * @param request the withdrawal request, validated
-     * @param authenticatedUser the authenticated principal
-     * @return 201 Created with the transaction response
+     * <p>The service checks that the account is active and holds enough balance before debiting it,
+     * so an overdraw fails with {@code 422} and leaves no ledger row. The response describes the
+     * debit row, not the remaining balance.
+     *
+     * @param idempotencyKey the client key used by the service for the 24-hour duplicate window
+     * @param request the withdrawal body, already validated
+     * @param authenticatedUser the authenticated principal whose id scopes the operation
+     * @return {@code 201 Created} with the debit row, or the cached body on a replay
      */
     @PostMapping("/withdrawal")
     @Operation(
@@ -480,10 +502,15 @@ public class TransactionController {
     /**
      * Transfers funds between two accounts.
      *
-     * @param idempotencyKey the idempotency key, never blank
-     * @param request the transfer request, validated
-     * @param authenticatedUser the authenticated principal
-     * @return 201 Created with the debit-leg transaction response
+     * <p>The service locks both accounts in ascending UUID order, checks ownership of the origin
+     * only, and writes the debit and credit legs in one transaction. A self-transfer fails with
+     * {@code 400}, insufficient funds or a currency mismatch with {@code 422}. The returned row is
+     * the debit leg; its {@code counterpartAccountId} is the destination.
+     *
+     * @param idempotencyKey the client key shared by both legs and used for the duplicate window
+     * @param request the transfer body, already validated
+     * @param authenticatedUser the authenticated principal whose id scopes the origin check
+     * @return {@code 201 Created} with the debit leg, or the cached body on a replay
      */
     @PostMapping("/transfer")
     @Operation(

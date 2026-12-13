@@ -9,17 +9,23 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Representation of a completed transaction entry.
+ * Serialized view of one ledger row, returned by the monetary endpoints and the statement.
  *
- * @param transactionId the unique transaction ID
- * @param accountId the account that owns this ledger entry
- * @param counterpartAccountId the counterpart account for transfers; null for deposits/withdrawals
- * @param amount the transaction amount
+ * <p>It carries no balance and no hypermedia links. {@code amount} is the row's own amount, already
+ * rounded by {@code Money} to four decimals; it is not a difference or a running total. {@code
+ * status} is always {@code COMPLETED} because no code writes another state. {@code
+ * counterpartAccountId} is set only on transfer legs, and {@code description} may be {@code null}
+ * when the request omitted it.
+ *
+ * @param transactionId the ledger row id
+ * @param accountId the account that owns this row
+ * @param counterpartAccountId the other account of a transfer leg, else {@code null}
+ * @param amount the row amount with the scale stored by {@code Money}
  * @param currency the ISO 4217 currency code
- * @param type the type of movement
- * @param status the current lifecycle status
- * @param description the human-readable description
- * @param createdAt the UTC timestamp when this entry was created
+ * @param type the movement type, never {@code PIX} or {@code BOLETO} in stored rows
+ * @param status the lifecycle state, always {@code COMPLETED} today
+ * @param description the free text from the request, possibly {@code null}
+ * @param createdAt the audit column's creation instant
  */
 @Schema(description = "Representation of a completed transaction entry")
 public record TransactionResponse(
@@ -35,10 +41,13 @@ public record TransactionResponse(
         @Schema(description = "UTC timestamp when this entry was created") Instant createdAt) {
 
     /**
-     * Creates a {@link TransactionResponse} from a {@link Transaction} entity.
+     * Maps a persisted row to this view.
      *
-     * @param transaction the transaction entity, never {@code null}
-     * @return a new {@link TransactionResponse}
+     * <p>Nothing is transformed except the amount, which is split into its decimal and its ISO
+     * code. The method neither persists nor locks, and copies absent values as {@code null}.
+     *
+     * @param transaction the row to map, never {@code null}
+     * @return the response view
      */
     public static TransactionResponse from(Transaction transaction) {
         return new TransactionResponse(
