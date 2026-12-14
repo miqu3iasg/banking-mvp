@@ -6,7 +6,9 @@ import java.util.Map;
 /**
  * Thrown when the Efí PIX gateway is unavailable or returns an error.
  *
- * <p>Carries the {@link PixFaultCode#PIX_GATEWAY_UNAVAILABLE} fault code.
+ * <p>Carries {@link PixFaultCode#PIX_GATEWAY_UNAVAILABLE} (HTTP 503) and stores the supplied detail
+ * string under the {@code detail} key of the fault context. The base class of {@link
+ * PixAuthenticationException}.
  */
 public class PixGatewayException extends BusinessException {
 
