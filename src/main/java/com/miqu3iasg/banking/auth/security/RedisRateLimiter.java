@@ -28,17 +28,12 @@ public class RedisRateLimiter {
     /** The Rate Limit Script. */
     private static final String RATE_LIMIT_SCRIPT =
             """
-        /** The Key. */
         local key = KEYS[1]
-        /** The Limit. */
         local limit = tonumber(ARGV[1])
-        /** The Ttl. */
         local ttl = tonumber(ARGV[2])
-        /** The Current. */
         local current = tonumber(redis.call('GET', key) or '0')
         if current < limit then
             redis.call('INCR', key)
-            /** The Current. */
             if current == 0 then
                 redis.call('EXPIRE', key, ttl)
             end
