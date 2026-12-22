@@ -110,10 +110,10 @@ public class Transaction extends AuditableEntity {
      * idempotency key and a freshly generated {@code referenceId}; each one's {@code
      * counterpartAccountId} points at the other account.
      *
-     * <p>The same-account guard runs before the null checks, so a {@code null} destination throws
-     * {@link NullPointerException} here while a {@code null} origin is rejected with {@link
-     * IllegalArgumentException}. The guard also means the service layer only discovers a
-     * self-transfer after it has debited and credited the same entity in memory.
+     * <p>Both account ids are validated before the same-account guard, so a {@code null} id is
+     * rejected with {@link IllegalArgumentException} instead of a {@link NullPointerException}.
+     * {@code TransferService} rejects a self-transfer before debiting or crediting either account,
+     * and this factory keeps the same guard for direct callers.
      *
      * @param originAccountId the origin account identifier
      * @param destinationAccountId the destination account identifier
@@ -131,12 +131,11 @@ public class Transaction extends AuditableEntity {
             Money amount,
             String description,
             String idempotencyKey) {
+        requireAccountId(originAccountId);
+        requireAccountId(destinationAccountId);
         if (destinationAccountId.equals(originAccountId)) {
             throw new SameAccountTransferException(originAccountId);
         }
-
-        requireAccountId(originAccountId);
-        requireAccountId(destinationAccountId);
         requirePositiveAmount(amount);
         requireIdempotencyKey(idempotencyKey);
 
