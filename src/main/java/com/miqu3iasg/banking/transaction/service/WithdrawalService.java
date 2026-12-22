@@ -126,6 +126,7 @@ public class WithdrawalService {
                 request.currency(),
                 () ->
                         idempotentOperationExecutor.execute(
+                                userId.toString(),
                                 idempotencyKey,
                                 OPERATION_TYPE,
                                 TransactionResponse.class,

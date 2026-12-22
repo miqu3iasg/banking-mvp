@@ -136,6 +136,7 @@ public class TransferService {
                 request.currency(),
                 () ->
                         idempotentOperationExecutor.execute(
+                                userId.toString(),
                                 idempotencyKey,
                                 OPERATION_TRANSFER,
                                 TransactionResponse.class,

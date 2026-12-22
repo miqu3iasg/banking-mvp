@@ -151,6 +151,7 @@ public class PixService {
     public PixChargeResponse createCharge(
             UUID accountId, UUID userId, CreatePixChargeRequest request, String idempotencyKey) {
         return idempotentOperationExecutor.execute(
+                userId.toString(),
                 idempotencyKey,
                 OPERATION_CREATE_CHARGE,
                 PixChargeResponse.class,
@@ -319,6 +320,7 @@ public class PixService {
             contextualName = "PixService.processWebhookPayment")
     public void processWebhookPayment(String txid, Instant paidAt, String idempotencyKey) {
         idempotentOperationExecutor.execute(
+                IdempotentOperationExecutor.SYSTEM_SCOPE,
                 idempotencyKey,
                 OPERATION_WEBHOOK_PAYMENT,
                 PixChargeResponse.class,

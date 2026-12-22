@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Clock;
@@ -31,6 +32,7 @@ import org.springframework.util.Assert;
  */
 @Getter
 @Entity
+@IdClass(IdempotencyKeyId.class)
 @Table(
         name = "idempotency_keys",
         indexes = {@Index(name = "idx_idempotency_expires_at", columnList = "expires_at")})
@@ -48,13 +50,13 @@ public final class IdempotencyKey {
      * 100 chars to accommodate UUID v4 (36 chars) with headroom for prefixed schemes (e.g. {@code
      * "pay_<uuid>"}).
      */
+    /** Scope that owns this key: a user identifier or the shared system scope for webhooks. */
     @Id
-    @Column(
-            name = "idempotency_key",
-            nullable = false,
-            unique = true,
-            updatable = false,
-            length = 100)
+    @Column(name = "owner_id", nullable = false, updatable = false, length = 100)
+    private String ownerId;
+
+    @Id
+    @Column(name = "idempotency_key", nullable = false, updatable = false, length = 100)
     private String key;
 
     /** Serialized JSON response; {@code null} while {@code PENDING}, set by {@link #complete}. */
@@ -87,6 +89,7 @@ public final class IdempotencyKey {
     /**
      * Builds a key record; use {@link #create} so the input validation is applied.
      *
+     * @param ownerIdValue the owning scope
      * @param keyValue the natural key
      * @param operationTypeValue the operation namespace
      * @param responseBodyValue the serialized response, or {@code null} for a pending claim
@@ -94,6 +97,7 @@ public final class IdempotencyKey {
      * @param clock the clock used to derive creation and expiry instants
      */
     private IdempotencyKey(
+            String ownerIdValue,
             String keyValue,
             String operationTypeValue,
             String responseBodyValue,
@@ -101,6 +105,7 @@ public final class IdempotencyKey {
             Clock clock) {
         this.createdAt = Instant.now(clock);
         this.expiresAt = this.createdAt.plus(RETENTION);
+        this.ownerId = ownerIdValue;
         this.key = keyValue;
         this.status = statusValue;
         this.operationType = operationTypeValue;
@@ -113,6 +118,7 @@ public final class IdempotencyKey {
      * <p>Rejects blank values and keys longer than 100 characters or operation types longer than 50
      * characters, matching the column definitions.
      *
+     * @param ownerId the owning scope (user identifier or system scope), never blank
      * @param key the idempotency key, never blank
      * @param operationType the operation type, never blank
      * @param responseBody the serialized response body, never blank
@@ -121,11 +127,13 @@ public final class IdempotencyKey {
      * @return a new {@link IdempotencyKey} instance
      */
     public static IdempotencyKey create(
+            String ownerId,
             String key,
             String operationType,
             String responseBody,
             IdempotencyKeyStatus status,
             Clock clock) {
+        Assert.hasText(ownerId, "ownerId must not be blank");
         Assert.hasText(key, "key must not be blank");
         Assert.hasText(operationType, "operationType must not be blank");
         Assert.hasText(responseBody, "responseBody must not be blank");
@@ -140,7 +148,7 @@ public final class IdempotencyKey {
                         "operationType must not exceed 50 characters, got: "
                                 + operationType.length());
 
-        return new IdempotencyKey(key, operationType, responseBody, status, clock);
+        return new IdempotencyKey(ownerId, key, operationType, responseBody, status, clock);
     }
 
     /**
@@ -184,13 +192,12 @@ public final class IdempotencyKey {
     }
 
     /**
-     * Compares keys by their natural key.
+     * Compares keys by owner scope and natural key.
      *
-     * <p>Distinct unsaved instances are never equal because the key is {@code null}; the comparison
-     * does not inspect any other field.
+     * <p>The comparison does not inspect any other field.
      *
      * @param o the object to compare with
-     * @return {@code true} if both are idempotency keys with the same non-null key
+     * @return {@code true} if both are idempotency keys with the same owner and key
      */
     @Override
     public boolean equals(Object o) {
@@ -200,7 +207,10 @@ public final class IdempotencyKey {
         if (!(o instanceof IdempotencyKey other)) {
             return false;
         }
-        return key != null && key.equals(other.key);
+        return ownerId != null
+                && ownerId.equals(other.ownerId)
+                && key != null
+                && key.equals(other.key);
     }
 
     /**
@@ -221,7 +231,7 @@ public final class IdempotencyKey {
      */
     @Override
     public String toString() {
-        return "IdempotencyKey{key='%s', operationType='%s', createdAt=%s, expiresAt=%s}"
-                .formatted(key, operationType, createdAt, expiresAt);
+        return "IdempotencyKey{ownerId='%s', key='%s', operationType='%s', createdAt=%s, expiresAt=%s}"
+                .formatted(ownerId, key, operationType, createdAt, expiresAt);
     }
 }
