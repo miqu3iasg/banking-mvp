@@ -9,6 +9,7 @@ import com.miqu3iasg.banking.transaction.api.dto.TransactionResponse;
 import com.miqu3iasg.banking.transaction.api.dto.TransferRequest;
 import com.miqu3iasg.banking.transaction.domain.Transaction;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
+import com.miqu3iasg.banking.transaction.exception.SameAccountTransferException;
 import com.miqu3iasg.banking.transaction.repository.TransactionRepository;
 import io.micrometer.observation.annotation.Observed;
 import java.util.List;
@@ -36,9 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Different from deposits and withdrawals, only the <em>origin</em> account is
  * ownership-checked. The destination may belong to another user; a test pins that behaviour. A
- * self-transfer passes the ownership check, is debited and credited in memory, and is then rejected
- * by {@code Transaction.transfer} with {@code SameAccountTransferException} ({@code 400}), rolling
- * the whole attempt back.
+ * self-transfer passes the ownership check and is rejected before any balance mutation with
+ * {@code SameAccountTransferException} ({@code 400}), rolling the whole attempt back.
  *
  * <p>Success writes two rows, {@code TRANSFER_DEBIT} and {@code TRANSFER_CREDIT}, sharing one
  * {@code referenceId}, and returns the debit leg. Both completion events are scheduled for after
@@ -147,10 +147,9 @@ public class TransferService {
      * Runs one retryable attempt: lock both accounts, authorize the origin, move the money, persist
      * the pair and schedule the events.
      *
-     * <p>The lock, ownership check, debit, credit and both inserts all share the transaction opened
-     * by {@link #transactionTemplate}. A failure at any point, including the self-transfer guard
-     * inside {@code Transaction.transfer}, rolls the attempt back with no row written and no
-     * balance changed.
+     * <p>The lock, ownership check, self-transfer guard, debit, credit and both inserts all share
+     * the transaction opened by {@link #transactionTemplate}. A failure at any point rolls the
+     * attempt back with no row written and no balance changed.
      *
      * @param idempotencyKey the idempotency key, copied onto both ledger rows
      * @param userId the authenticated user identifier
@@ -175,6 +174,13 @@ public class TransferService {
                                 if (!accounts.origin().isOwnedBy(userId)) {
                                     metrics.recordError("account_not_found");
                                     throw new AccountNotFoundException(request.originAccountId());
+                                }
+
+                                if (accounts.origin()
+                                        .getId()
+                                        .equals(accounts.destination().getId())) {
+                                    throw new SameAccountTransferException(
+                                            request.originAccountId());
                                 }
 
                                 Money amount = Money.of(request.amount(), request.currency());
