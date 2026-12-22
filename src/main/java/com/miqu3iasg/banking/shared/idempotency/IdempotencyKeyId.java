@@ -23,12 +23,12 @@ public class IdempotencyKeyId implements Serializable {
     /**
      * Creates an identifier with the given owner scope and key.
      *
-     * @param ownerId the owner scope
-     * @param key the client-supplied key
+     * @param ownerScope the owner scope
+     * @param keyValue the client-supplied key
      */
-    public IdempotencyKeyId(String ownerId, String key) {
-        this.ownerId = ownerId;
-        this.key = key;
+    public IdempotencyKeyId(String ownerScope, String keyValue) {
+        this.ownerId = ownerScope;
+        this.key = keyValue;
     }
 
     /**

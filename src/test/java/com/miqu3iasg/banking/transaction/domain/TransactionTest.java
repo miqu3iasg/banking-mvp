@@ -12,8 +12,13 @@ import org.junit.jupiter.api.Test;
 /** Unit tests for {@link Transaction} factory validation order. */
 class TransactionTest {
 
+    /** Amount used by transfer factory tests. */
     private static final Money AMOUNT = Money.of(new BigDecimal("10.00"), "BRL");
+
+    /** Idempotency key used by transfer factory tests. */
     private static final String KEY = "key";
+
+    /** Description used by transfer factory tests. */
     private static final String DESCRIPTION = "transfer";
 
     @Test
