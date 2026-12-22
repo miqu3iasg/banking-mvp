@@ -4,6 +4,7 @@ import com.miqu3iasg.banking.pix.domain.PixCharge;
 import com.miqu3iasg.banking.pix.metrics.PixMetrics;
 import com.miqu3iasg.banking.pix.repository.PixChargeRepository;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -59,16 +60,15 @@ public class PixExpirationScheduler {
         var now = Instant.now();
         log.info("PIX charge expiration scheduler started for now={}", now);
 
-        int page = 0;
-
         int totalExpired = 0;
 
         int totalFailed = 0;
         Page<PixCharge> expiredPage;
-        Pageable pageable = PageRequest.of(page, PAGE_SIZE);
+        Pageable pageable = PageRequest.of(0, PAGE_SIZE);
+        UUID afterId = null;
 
         do {
-            expiredPage = chargeRepository.findExpiredPendingCharges(now, pageable);
+            expiredPage = chargeRepository.findExpiredPendingCharges(now, afterId, pageable);
 
             for (PixCharge charge : expiredPage.getContent()) {
                 try {
@@ -89,8 +89,9 @@ public class PixExpirationScheduler {
                 }
             }
 
-            page++;
-            pageable = PageRequest.of(page, PAGE_SIZE);
+            if (!expiredPage.getContent().isEmpty()) {
+                afterId = expiredPage.getContent().getLast().getId();
+            }
 
         } while (expiredPage.hasNext());
 
