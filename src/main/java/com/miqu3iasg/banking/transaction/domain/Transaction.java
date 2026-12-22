@@ -207,74 +207,10 @@ public class Transaction extends AuditableEntity {
     }
 
     /**
-     * Marks this transaction as failed.
-     *
-     * <p>Only {@code PENDING} transactions can be failed. No production code calls this and no row
-     * is persisted as {@code PENDING}, so calling it on a managed transaction always throws.
-     *
-     * @throws IllegalStateException if the transaction is not {@code PENDING}
-     */
-    public void fail() {
-        if (this.status != TransactionStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Only PENDING transactions can be marked as failed. Current status: " + status);
-        }
-        this.status = TransactionStatus.FAILED;
-    }
-
-    /**
-     * Marks this transaction as completed.
-     *
-     * <p>Only {@code PENDING} transactions can be completed. Rows are created already completed, so
-     * this method has no production caller and a persisted row cannot use it.
-     *
-     * @throws IllegalStateException if the transaction is not {@code PENDING}
-     */
-    public void complete() {
-        if (this.status != TransactionStatus.PENDING) {
-            throw new IllegalStateException(
-                    "Only PENDING transactions can be completed. Current status: " + status);
-        }
-        this.status = TransactionStatus.COMPLETED;
-    }
-
-    /**
-     * Tells whether the status is {@link TransactionStatus#COMPLETED}.
-     *
-     * <p>Nothing calls this, in production or in tests; it exists for symmetry with {@link
-     * #isPending()} and {@link #isFailed()}.
-     *
-     * @return {@code true} when completed
-     */
-    public boolean isCompleted() {
-        return this.status == TransactionStatus.COMPLETED;
-    }
-
-    /**
-     * Tells whether the status is {@link TransactionStatus#PENDING}.
-     *
-     * <p>No persisted row is pending, so this is always {@code false} in the current flows.
-     *
-     * @return {@code true} when pending
-     */
-    public boolean isPending() {
-        return this.status == TransactionStatus.PENDING;
-    }
-
-    /**
-     * Tells whether the status is {@link TransactionStatus#FAILED}.
-     *
-     * @return {@code true} when failed; always {@code false} in the current flows
-     */
-    public boolean isFailed() {
-        return this.status == TransactionStatus.FAILED;
-    }
-
-    /**
      * Builds a completed row from already validated values.
      *
-     * <p>Sets the status directly instead of calling {@link #complete()} so the factory methods can
-     * create rows outside a transaction; the entity is not persisted here.
+     * <p>Sets the status directly so the factory methods can create rows outside a transaction;
+     * the entity is not persisted here.
      *
      * @param accountId the owning account
      * @param counterpartAccountId the other account, or {@code null}
