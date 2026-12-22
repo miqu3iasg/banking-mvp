@@ -210,7 +210,7 @@ Do not duplicate method signatures in comments.
 - JPA queries use `@Query` or derived methods with appropriate indexes (as documented in the `README.md`, Critical Indexes section).
 - Caffeine cache for OAuth tokens (`efi-oauth-token`, TTL 3000s) and CNPJ lookups (`cnpj`, TTL 3000s).
 - Retry with exponential backoff + jitter for PSP calls (avoids thundering herd).
-- Paginated processing in schedulers with `REQUIRES_NEW` per item (outbox, expiration, idempotency purge).
+- Paginated processing in schedulers where needed; expiration runs each item in `REQUIRES_NEW`, outbox processes a batch in one transaction.
 
 ---
 

@@ -202,7 +202,7 @@ The application listens on port `8085` (`server.port=8085` in `application.prope
 - PIX charge expiration: daily at 02:00 UTC.
 - Idempotency purge: daily at midnight (24h TTL).
 
-All use `ShedLock` (JDBC LockProvider, `shedlock` table) to ensure only one instance runs each scheduled job at a time, in multi-instance deployments, with paginated processing and `REQUIRES_NEW` per item.
+All use `ShedLock` (JDBC LockProvider, `shedlock` table) to ensure only one instance runs each scheduled job at a time, in multi-instance deployments, with paginated processing where each item is processed in its own transaction where needed.
 
 ---
 
@@ -239,7 +239,7 @@ All entities extend `AuditableEntity` (`createdBy`, `updatedBy`, `created_at`, `
 ### Idempotency and outbox (shared)
 
 - `IdempotencyKey`: idempotency_key (varchar100, PK), response_body (text), status, operation_type, created_at, expires_at (24h TTL).
-- `OutboxEvent`: id (UUID), event_type, aggregate_id, payload (JSONB), status, attempts, last_attempt_at, processed_at, created_at.
+- `OutboxEvent`: id (UUID), event_type, aggregate_id, payload (JSONB), status, attempts, last_attempt_at, next_attempt_at, processed_at, created_at.
 - `OutboxStatus`: PENDING, PROCESSED, FAILED.
 
 ### auth (summary)

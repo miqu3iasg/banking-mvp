@@ -15,9 +15,8 @@ import org.springframework.stereotype.Component;
  * five-second cron expression for the {@link Scheduler} contract, but scheduling comes from
  * {@code @Scheduled}, not from that string.
  *
- * <p>{@link OutboxProcessor} is itself annotated with {@code @Scheduled} at the same interval, so
- * both triggers exist and the outbox is polled roughly twice per interval. Disabling {@code
- * outbox.processor.enabled} removes both beans.
+ * <p>This bean owns the only {@code @Scheduled} trigger for the processor, so the outbox is polled
+ * once per interval. Disabling {@code outbox.processor.enabled} removes both beans.
  */
 @Slf4j
 @Component
@@ -45,7 +44,7 @@ public class OutboxEventScheduler implements Scheduler {
      * Scheduled entry point; delegates to the processor.
      *
      * <p>Scheduled with a fixed delay rather than the cron string returned by {@link
-     * #getCronExpression()}, and independent of the processor's own scheduled trigger.
+     * #getCronExpression()}.
      */
     @Scheduled(fixedDelayString = "${outbox.processor.interval-ms:5000}")
     public void processOutboxEvents() {

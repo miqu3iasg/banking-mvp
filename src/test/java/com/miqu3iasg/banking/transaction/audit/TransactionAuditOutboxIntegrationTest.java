@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -75,6 +76,9 @@ public class TransactionAuditOutboxIntegrationTest {
 
     /** The objectMapper. */
     @Autowired private ObjectMapper objectMapper;
+
+    /** Used to advance backoff in retry-exhaustion tests. */
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     /** The transactionAuditService. */
     @MockitoBean private TransactionAuditService transactionAuditService;
@@ -184,9 +188,10 @@ public class TransactionAuditOutboxIntegrationTest {
 
         outboxRepository.save(event);
 
-        // Act - process until MAX_ATTEMPTS is exhausted
+        // Act - process until MAX_ATTEMPTS is exhausted, clearing backoff between polls
         for (int i = 0; i < OutboxEvent.MAX_ATTEMPTS; i++) {
             outboxProcessor.poolAndProcess();
+            makeRetriesDue();
         }
 
         // Assert
@@ -224,14 +229,59 @@ public class TransactionAuditOutboxIntegrationTest {
                 .when(transactionAuditService)
                 .recordDeposit(any());
 
-        // Act
-        // Simulate processing until exhausted
+        // Act - simulate processing until exhausted, clearing backoff between polls
         for (int i = 0; i < 5; i++) {
             outboxProcessor.poolAndProcess();
+            makeRetriesDue();
         }
 
         // Assert
         OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
         assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
     }
+    private void makeRetriesDue() {
+        jdbcTemplate.update(
+                "UPDATE outbox_events SET next_attempt_at = now() - interval '1 minute'"
+                        + " WHERE status = 'PENDING'");
+    }
+
+    @Test
+    public void poolAndProcessDoesNotRetryBeforeBackoffElapses() throws Exception {
+        UUID txId = UUID.randomUUID();
+        TransactionAuditRetryPayload payload =
+                new TransactionAuditRetryPayload(
+                        1,
+                        txId.toString(),
+                        UUID.randomUUID().toString(),
+                        null,
+                        TransactionType.CREDIT.name(),
+                        TransactionStatus.COMPLETED.name(),
+                        "100.00",
+                        "BRL",
+                        "REF123",
+                        Instant.now().toString(),
+                        "Test deposit");
+
+        OutboxEvent event =
+                OutboxEvent.of(
+                        "TRANSACTION_AUDIT_RETRY",
+                        txId.toString(),
+                        objectMapper.writeValueAsString(payload));
+        outboxRepository.save(event);
+        doThrow(new RuntimeException("Transient error"))
+                .when(transactionAuditService)
+                .recordDeposit(any());
+
+        outboxProcessor.poolAndProcess();
+        OutboxEvent afterFirstFailure = outboxRepository.findById(event.getId()).orElseThrow();
+        outboxProcessor.poolAndProcess();
+
+        OutboxEvent afterSecondPoll = outboxRepository.findById(event.getId()).orElseThrow();
+        assertEquals(1, afterSecondPoll.getAttempts());
+        assertEquals(afterFirstFailure.getNextAttemptAt(), afterSecondPoll.getNextAttemptAt());
+        assertEquals(
+                OutboxStatus.PENDING, afterSecondPoll.getStatus());
+        verify(transactionAuditService, times(1)).recordDeposit(any());
+    }
+
 }

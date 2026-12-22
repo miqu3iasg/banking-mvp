@@ -334,6 +334,7 @@ erDiagram
         varchar20 status
         int attempts
         timestamptz last_attempt_at
+        timestamptz next_attempt_at
         timestamptz processed_at
         timestamptz created_at
     }
@@ -1224,7 +1225,7 @@ HikariCP is configured with `maximum-pool-size=10` and `minimum-idle=2`, suitabl
 
 - **Outbox:** the processor runs on a single thread with a configurable interval; throughput scales with `interval-ms` and batch size tuning.
 - **OAuth tokens:** kept per instance; in horizontal deployments, each instance obtains its own token.
-- **Scheduled jobs:** multi-instance coordination already implemented via **ShedLock** (JDBC LockProvider, `shedlock` table) — only one instance runs each job at a time, with paginated processing and `REQUIRES_NEW` per item.
+- **Scheduled jobs:** multi-instance coordination already implemented via **ShedLock** (JDBC LockProvider, `shedlock` table) — only one instance runs each job at a time, with paginated processing where each item expires in its own `REQUIRES_NEW` transaction.
 - **Security state in Redis:** rate limiting, JWT blacklist, and lockout share state via Redis (atomic Lua script), with configurable fail-open/fail-closed (`auth.redis.fail-open=false` by default).
 - **PIX webhooks:** each notification is processed in an independent transaction, isolating failures between events in the same batch.
 
