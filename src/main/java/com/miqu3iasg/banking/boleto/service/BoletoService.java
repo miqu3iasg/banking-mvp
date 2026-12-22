@@ -98,6 +98,7 @@ public class BoletoService {
     public IssueBoletoResponse issue(
             UUID accountId, UUID userId, IssueBoletoRequest request, String idempotencyKey) {
         return idempotentOperationExecutor.execute(
+                userId.toString(),
                 idempotencyKey,
                 OPERATION_TYPE_ISSUE,
                 IssueBoletoResponse.class,
@@ -117,6 +118,7 @@ public class BoletoService {
     public void processWebhookPayment(
             long providerChargeId, Instant receivedAt, String idempotencyKey) {
         idempotentOperationExecutor.execute(
+                IdempotentOperationExecutor.SYSTEM_SCOPE,
                 idempotencyKey,
                 WEBHOOK_PAYMENT,
                 Void.class,

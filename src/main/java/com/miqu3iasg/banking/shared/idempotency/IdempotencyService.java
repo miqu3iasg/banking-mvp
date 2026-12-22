@@ -75,16 +75,18 @@ public class IdempotencyService {
      * subsequent {@link #claimKey} call, in which case the claim loses and the caller must wait for
      * the winner.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param responseType the expected response type, never {@code null}
      * @param <T> the response type
      * @return the deserialized cached response, or empty when no completed, unexpired record exists
      */
     @Transactional(readOnly = true)
-    public <T> Optional<T> findCachedResponse(String key, Class<T> responseType) {
+    public <T> Optional<T> findCachedResponse(
+            String ownerId, String key, Class<T> responseType) {
         Optional<IdempotencyKey> record =
                 repository
-                        .findByKey(key)
+                        .findByOwnerIdAndKey(ownerId, key)
                         .filter(ik -> !ik.isExpiredAt(clock))
                         .filter(ik -> ik.getStatus() == IdempotencyKeyStatus.COMPLETED);
 
@@ -115,15 +117,18 @@ public class IdempotencyService {
      * It is not called by the current request paths; the executor uses {@link #claimKey} plus
      * {@link #completeKey}.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param operationType the operation type, never {@code null}
      * @param response the response object to serialize, never {@code null}
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markProcessed(String key, String operationType, Object response) {
+    public void markProcessed(
+            String ownerId, String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
-        metrics.timeStore(operationType, () -> persistKey(key, operationType, responseBody));
+        metrics.timeStore(
+                operationType, () -> persistKey(ownerId, key, operationType, responseBody));
     }
 
     /**
@@ -134,14 +139,17 @@ public class IdempotencyService {
      * response for the same key; it is counted on the duplicate-commit counter rather than
      * propagated to the caller.
      *
+     * @param ownerId the owning scope
      * @param key the idempotency key
      * @param operationType the operation type
      * @param responseBody the serialized response body
      */
-    private void persistKey(String key, String operationType, String responseBody) {
+    private void persistKey(
+            String ownerId, String key, String operationType, String responseBody) {
         try {
             IdempotencyKey record =
                     IdempotencyKey.create(
+                            ownerId,
                             key,
                             operationType,
                             responseBody,
@@ -171,17 +179,18 @@ public class IdempotencyService {
      * is already {@code COMPLETED} or expired but not yet purged: the loser must then look the key
      * up again rather than assume it is still in flight.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param operationType the operation type, never {@code null}
      * @return {@code true} if this caller won the claim
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public boolean claimKey(String key, String operationType) {
+    public boolean claimKey(String ownerId, String key, String operationType) {
         Instant now = Instant.now(clock);
 
         Instant expires = now.plus(IdempotencyKey.RETENTION);
 
-        int inserted = repository.insertIfAbsent(key, operationType, now, expires);
+        int inserted = repository.insertIfAbsent(ownerId, key, operationType, now, expires);
 
         boolean winner = inserted == 1;
 
@@ -200,19 +209,21 @@ public class IdempotencyService {
      * purge job removed an expired row while the operation was running. A {@code null} response is
      * serialized as the JSON literal {@code null} and used by void operations.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param operationType the operation type, never {@code null}
      * @param response the response object to serialize, may be {@code null} for void operations
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void completeKey(String key, String operationType, Object response) {
+    public void completeKey(
+            String ownerId, String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
         metrics.timeStore(
                 operationType,
                 () -> {
                     repository
-                            .findByKey(key)
+                            .findByOwnerIdAndKey(ownerId, key)
                             .ifPresent(
                                     ik -> {
                                         ik.complete(responseBody);
@@ -233,14 +244,16 @@ public class IdempotencyService {
      * the wait early; both a timeout and an interrupt return empty, so the caller cannot tell them
      * apart and reports an {@code IdempotencyTimeoutException}.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param responseType the expected response type, never {@code null}
      * @param <T> the response type
      * @return the deserialized response, or empty if not completed in time
      */
-    public <T> Optional<T> awaitCompletedResponse(String key, Class<T> responseType) {
+    public <T> Optional<T> awaitCompletedResponse(
+            String ownerId, String key, Class<T> responseType) {
         for (int attempt = 0; attempt < AWAIT_MAX_ATTEMPTS; attempt++) {
-            Optional<T> result = pollForCompletion(key, responseType);
+            Optional<T> result = pollForCompletion(ownerId, key, responseType);
 
             if (result.isPresent()) {
                 log.debug("Loser thread resolved key=[{}] after {} poll(s)", key, attempt + 1);
@@ -269,15 +282,17 @@ public class IdempotencyService {
      * <p>{@code REQUIRES_NEW} is required here: the polling thread must observe the winner's
      * committed row, which an outer transaction's snapshot would hide.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      * @param responseType the expected response type, never {@code null}
      * @param <T> the response type
      * @return the deserialized response, or empty if not found
      */
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-    public <T> Optional<T> pollForCompletion(String key, Class<T> responseType) {
+    public <T> Optional<T> pollForCompletion(
+            String ownerId, String key, Class<T> responseType) {
         return repository
-                .findByKey(key)
+                .findByOwnerIdAndKey(ownerId, key)
                 .filter(ik -> ik.getStatus() == IdempotencyKeyStatus.COMPLETED)
                 .filter(ik -> !ik.isExpiredAt(clock))
                 .map(ik -> deserialize(ik.getResponseBody(), responseType));
@@ -290,12 +305,13 @@ public class IdempotencyService {
      * <p>Only pending rows are removed: if the key was already completed, it stays replayable and
      * the failure is not allowed to erase a successful response.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param key the idempotency key, never {@code null}
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void deletePendingKey(String key) {
+    public void deletePendingKey(String ownerId, String key) {
         repository
-                .findByKey(key)
+                .findByOwnerIdAndKey(ownerId, key)
                 .filter(ik -> ik.getStatus() == IdempotencyKeyStatus.PENDING)
                 .ifPresent(
                         ik -> {

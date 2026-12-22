@@ -27,6 +27,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class IdempotentOperationExecutor {
 
+    /** Owner scope shared by internal callers such as PIX and boleto webhooks. */
+    public static final String SYSTEM_SCOPE = "system";
+
     /** Claim, complete, await and delete operations for idempotency rows. */
     private final IdempotencyService idempotencyService;
 
@@ -42,6 +45,7 @@ public class IdempotentOperationExecutor {
      * IdempotencyTimeoutException} rather than executing the action a second time. If the action
      * throws, the pending key is deleted before the exception propagates, so a retry can claim it.
      *
+     * @param ownerId the owning scope (user identifier or system scope), never {@code null}
      * @param idempotencyKey the idempotency key, never {@code null}
      * @param operation the operation type, never {@code null}
      * @param responseType the expected response type, never {@code null}
@@ -52,36 +56,40 @@ public class IdempotentOperationExecutor {
      * @throws IdempotencyTimeoutException if the winner does not complete in time
      */
     public <T> T execute(
-            String idempotencyKey, String operation, Class<T> responseType, Supplier<T> action) {
+            String ownerId,
+            String idempotencyKey,
+            String operation,
+            Class<T> responseType,
+            Supplier<T> action) {
         if (isVoid(responseType)) {
-            executeVoid(idempotencyKey, operation, action);
+            executeVoid(ownerId, idempotencyKey, operation, action);
 
             return null;
         }
 
-        var cached = idempotencyService.findCachedResponse(idempotencyKey, responseType);
+        var cached = idempotencyService.findCachedResponse(ownerId, idempotencyKey, responseType);
         if (cached.isPresent()) {
             log.debug("idempotency HIT: operation=[{}] key=[{}]", operation, idempotencyKey);
             return cached.get();
         }
 
-        boolean winner = idempotencyService.claimKey(idempotencyKey, operation);
+        boolean winner = idempotencyService.claimKey(ownerId, idempotencyKey, operation);
         if (!winner) {
             log.debug(
                     "idempotency LOSER: operation=[{}] key=[{}]; awaiting winner",
                     operation,
                     idempotencyKey);
             return idempotencyService
-                    .awaitCompletedResponse(idempotencyKey, responseType)
+                    .awaitCompletedResponse(ownerId, idempotencyKey, responseType)
                     .orElseThrow(() -> new IdempotencyTimeoutException(idempotencyKey));
         }
 
         try {
             T response = action.get();
-            idempotencyService.completeKey(idempotencyKey, operation, response);
+            idempotencyService.completeKey(ownerId, idempotencyKey, operation, response);
             return response;
         } catch (Exception e) {
-            idempotencyService.deletePendingKey(idempotencyKey);
+            idempotencyService.deletePendingKey(ownerId, idempotencyKey);
             throw e;
         }
     }
@@ -94,13 +102,15 @@ public class IdempotentOperationExecutor {
      * the key complete. As in {@link #execute}, a failure deletes the pending key so a retry can
      * run the action again.
      *
+     * @param ownerId the owning scope, never {@code null}
      * @param idempotencyKey the idempotency key, never {@code null}
      * @param operation the operation type, never {@code null}
      * @param action the business action to execute, never {@code null}
      * @param <T> unused type parameter
      */
-    private <T> void executeVoid(String idempotencyKey, String operation, Supplier<T> action) {
-        boolean winner = idempotencyService.claimKey(idempotencyKey, operation);
+    private <T> void executeVoid(
+            String ownerId, String idempotencyKey, String operation, Supplier<T> action) {
+        boolean winner = idempotencyService.claimKey(ownerId, idempotencyKey, operation);
         if (!winner) {
             log.debug(
                     "Idempotency LOSER (void): operation=[{}] key=[{}]; duplicate suppressed",
@@ -111,9 +121,9 @@ public class IdempotentOperationExecutor {
 
         try {
             action.get();
-            idempotencyService.completeKey(idempotencyKey, operation, null);
+            idempotencyService.completeKey(ownerId, idempotencyKey, operation, null);
         } catch (Exception e) {
-            idempotencyService.deletePendingKey(idempotencyKey);
+            idempotencyService.deletePendingKey(ownerId, idempotencyKey);
             throw e;
         }
     }

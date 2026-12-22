@@ -23,9 +23,9 @@ import lombok.NoArgsConstructor;
  *
  * <p>Each row belongs to a single account; a transfer writes two rows, a debit leg and a credit
  * leg, that share the same idempotency key and value in {@code reference_id} and point at each
- * other through {@code counterpart_account_id}. The unique index covers {@code (idempotency_key,
- * type)}, which is what allows both legs to coexist while still rejecting a replayed single-account
- * transaction.
+ * other through {@code counterpart_account_id}. The unique index covers {@code (account_id,
+ * idempotency_key, type)}, which allows both legs and identical keys on different accounts while
+ * still rejecting a replayed single-account transaction.
  *
  * <p>Rows are immutable in practice: the status is written as {@link TransactionStatus#COMPLETED}
  * by the factory methods and no service changes it afterwards. The amount is stored as {@code
@@ -49,7 +49,7 @@ import lombok.NoArgsConstructor;
                     columnList = "account_id, created_at"),
             @Index(
                     name = "idx_transactions_idempotency",
-                    columnList = "idempotency_key, type",
+                    columnList = "account_id, idempotency_key, type",
                     unique = true),
             @Index(name = "idx_transactions_reference", columnList = "reference_id")
         })

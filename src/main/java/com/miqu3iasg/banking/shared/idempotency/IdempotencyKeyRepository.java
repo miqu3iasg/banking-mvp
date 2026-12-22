@@ -17,15 +17,27 @@ import org.springframework.transaction.annotation.Transactional;
  * declare {@code @Transactional}, so they join the caller's transaction when one exists.
  */
 @Repository
-public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, String> {
+public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, IdempotencyKeyId> {
 
     /**
-     * Finds an idempotency key by its natural key.
+     * Finds an idempotency key by its natural key without owner scoping.
+     *
+     * <p>Intended for diagnostics and tests; production callers must use {@link
+     * #findByOwnerIdAndKey(String, String)} so another owner's key is never observed.
      *
      * @param key the idempotency key, never {@code null}
      * @return the matching key record, or empty if none exists
      */
     Optional<IdempotencyKey> findByKey(String key);
+
+    /**
+     * Finds an idempotency key by owner scope and natural key.
+     *
+     * @param ownerId the owning scope, never {@code null}
+     * @param key the idempotency key, never {@code null}
+     * @return the matching key record, or empty if none exists
+     */
+    Optional<IdempotencyKey> findByOwnerIdAndKey(String ownerId, String key);
 
     /**
      * Deletes expired idempotency keys up to the given batch size.
@@ -44,8 +56,8 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
             value =
                     """
     DELETE FROM idempotency_keys
-    WHERE idempotency_key IN (
-        SELECT idempotency_key FROM idempotency_keys
+    WHERE (owner_id, idempotency_key) IN (
+        SELECT owner_id, idempotency_key FROM idempotency_keys
         WHERE expires_at < :expiredBefore
         LIMIT :batchSize
     )
@@ -55,12 +67,14 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
             @Param("expiredBefore") Instant expiredBefore, @Param("batchSize") int batchSize);
 
     /**
-     * Atomically inserts a PENDING idempotency key, doing nothing if the key already exists.
+     * Atomically inserts a PENDING idempotency key, doing nothing if the key already exists for
+     * the same owner.
      *
      * <p>The insert leaves {@code response_body} {@code NULL} and sets {@code status = 'PENDING'};
      * the conflict clause makes the claim atomic, so exactly one concurrent caller receives {@code
      * 1}.
      *
+     * @param ownerId the owning scope
      * @param key the idempotency key
      * @param operationType the operation type
      * @param createdAt the creation timestamp
@@ -73,13 +87,14 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
             value =
                     """
     INSERT INTO idempotency_keys
-        (idempotency_key, operation_type, response_body, status, created_at, expires_at)
+        (owner_id, idempotency_key, operation_type, response_body, status, created_at, expires_at)
     VALUES
-        (:key, :operationType, NULL, 'PENDING', :createdAt, :expiresAt)
-    ON CONFLICT (idempotency_key) DO NOTHING
+        (:ownerId, :key, :operationType, NULL, 'PENDING', :createdAt, :expiresAt)
+    ON CONFLICT (owner_id, idempotency_key) DO NOTHING
     """,
             nativeQuery = true)
     int insertIfAbsent(
+            @Param("ownerId") String ownerId,
             @Param("key") String key,
             @Param("operationType") String operationType,
             @Param("createdAt") Instant createdAt,

@@ -124,6 +124,7 @@ public class DepositService {
                 request.currency(),
                 () ->
                         idempotentOperationExecutor.execute(
+                                userId.toString(),
                                 idempotencyKey,
                                 OPERATION_DEPOSIT,
                                 TransactionResponse.class,
