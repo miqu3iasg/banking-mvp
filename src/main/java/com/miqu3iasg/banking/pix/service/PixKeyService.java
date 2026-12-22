@@ -58,12 +58,13 @@ public class PixKeyService {
         }
 
         String keyValue = type == PixKeyType.RANDOM ? efiEvpGateway.createEvpKey() : req.keyValue();
+        String normalizedValue = PixKey.normalize(type, keyValue);
 
-        if (keyRepository.existsByValueAndStatus(keyValue, PixKeyStatus.ACTIVE)) {
-            throw new PixKeyAlreadyExistsException(keyValue);
+        if (keyRepository.existsByValueAndStatus(normalizedValue, PixKeyStatus.ACTIVE)) {
+            throw new PixKeyAlreadyExistsException(normalizedValue);
         }
 
-        PixKey key = PixKey.register(accountId, type, keyValue);
+        PixKey key = PixKey.register(accountId, type, normalizedValue);
 
         PixKey saved = keyRepository.save(key);
 

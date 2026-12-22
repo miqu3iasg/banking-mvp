@@ -115,7 +115,7 @@ public class PixKey extends AuditableEntity {
      * @return the normalised key value
      * @throws IllegalArgumentException if the value is {@code null}
      */
-    private static String normalize(PixKeyType type, String value) {
+    public static String normalize(PixKeyType type, String value) {
         if (value == null) throw new IllegalArgumentException("PIX key value must not be null");
         return switch (type) {
             case CPF, CNPJ -> value.replaceAll("[^0-9]", "");
