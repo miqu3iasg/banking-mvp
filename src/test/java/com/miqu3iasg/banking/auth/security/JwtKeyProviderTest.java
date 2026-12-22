@@ -10,6 +10,7 @@ import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,6 +37,11 @@ class JwtKeyProviderTest {
 
     /** The Pub Key Path. */
     private static final Path PUB_KEY_PATH = KEY_DIR.resolve("jwt-public.der");
+
+    @BeforeEach
+    void removeStaleKeys() throws Exception {
+        cleanup();
+    }
 
     @AfterEach
     void cleanup() throws Exception {
