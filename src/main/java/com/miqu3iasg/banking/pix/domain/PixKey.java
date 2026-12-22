@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -119,7 +120,7 @@ public class PixKey extends AuditableEntity {
         return switch (type) {
             case CPF, CNPJ -> value.replaceAll("[^0-9]", "");
 
-            case EMAIL -> value.trim().toLowerCase();
+            case EMAIL -> value.trim().toLowerCase(Locale.ROOT);
             case PHONE ->
                     value.trim().startsWith("+")
                             ? value.trim()
