@@ -91,8 +91,9 @@ public class TransactionHistoryController {
             summary = "List account transaction history",
             description =
                     """
-      Returns a paginated list of transactions for the specified account,
-      ordered by creation date descending.
+      Returns a paginated list of transactions for the specified account.
+      No implicit ordering is applied; pass `sort` (for example
+      `sort=createdAt,desc`) to choose the order.
 
       **Filtering**
       - `from` / `to` — ISO-8601 instant date range (inclusive)
@@ -100,7 +101,7 @@ public class TransactionHistoryController {
 
       **Pagination**
       - `page` — zero-based page number (default 0)
-      - `size` — page size (default 20, max 100)
+      - `size` — page size (default 20, capped at 2000)
       """)
     @ApiResponses(
             value = {
