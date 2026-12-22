@@ -59,6 +59,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void setUp() {
+        cleanDatabase();
         accountId = openChecking(CPF_1).id();
         idempotencyKey = KEY_PREFIX_DEPOSIT + UUID.randomUUID();
     }
