@@ -81,7 +81,7 @@ class UserServiceIT {
 
         assertThatThrownBy(() -> userService.createUser(email, password, false))
                 .isInstanceOf(RegistrationException.class)
-                .hasMessageContaining("already exists");
+                .hasMessageContaining("already registered");
     }
 
     @Test
