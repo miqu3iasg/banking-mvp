@@ -44,7 +44,7 @@ import lombok.NoArgsConstructor;
         indexes = {
             @Index(name = "idx_pix_charges_txid", columnList = "txid", unique = true),
             @Index(name = "idx_pix_charges_account_date", columnList = "account_id, created_at"),
-            // Partial index on expires_at WHERE status='PENDING' is defined in Flyway V3 migration
+            // Partial index on expires_at WHERE status='PENDING' is defined in Flyway V4 migration
             // because JPA @Index does not support partial index predicates.
         })
 public class PixCharge extends AuditableEntity {
