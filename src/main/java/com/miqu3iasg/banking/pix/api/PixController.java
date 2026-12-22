@@ -133,18 +133,6 @@ public class PixController {
 		}
 		""";
 
-    /** The Example 409. */
-    private static final String EXAMPLE_409 =
-            """
-		{
-		  "type":     "https://banking.example.com/problems/idempotency-conflict",
-		  "title":    "Idempotency Key Conflict",
-		  "status":   409,
-		  "detail":   "Key 'f47ac10b-...' was previously used for a different request payload.",
-		  "instance": "/pix/charges"
-		}
-		""";
-
     /** The Example 422 No Key. */
     private static final String EXAMPLE_422_NO_KEY =
             """
@@ -180,8 +168,6 @@ public class PixController {
 		by different users without conflict.
 		**Window:** Duplicate detection is active for 24 hours after the first successful
 		request. After expiry the key may be reused to create a new operation.
-		**Conflict:** Submitting the same key with a *different* request payload returns
-		`409 Conflict`.
 		""";
 
     /** The Pix Service. */
@@ -265,18 +251,6 @@ public class PixController {
                                         @ExampleObject(
                                                 name = "Unauthorized",
                                                 value = EXAMPLE_401))),
-        @ApiResponse(
-                responseCode = "409",
-                description =
-                        "The idempotency key was already used with a different request payload.",
-                content =
-                        @Content(
-                                mediaType = "application/problem+json",
-                                schema = @Schema(implementation = ProblemDetail.class),
-                                examples =
-                                        @ExampleObject(
-                                                name = "Idempotency conflict",
-                                                value = EXAMPLE_409))),
         @ApiResponse(
                 responseCode = "422",
                 description =

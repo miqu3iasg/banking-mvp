@@ -10,7 +10,6 @@ import com.miqu3iasg.banking.transaction.service.TransferService;
 import com.miqu3iasg.banking.transaction.service.WithdrawalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -40,8 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  * delegates to the matching service. This class holds no business rule, no lock and no transaction
  * boundary. Every endpoint is authenticated (JWT or API key, per {@code SecurityConfig}) and
  * declares {@code X-Idempotency-Key} as a required header; the key travels to {@code
- * IdempotentOperationExecutor} inside the service, which owns the 24-hour duplicate window and the
- * payload-conflict check.
+ * IdempotentOperationExecutor} inside the service, which owns the 24-hour duplicate window.
  *
  * <p>Success is always {@code 201 Created} with the ledger row that represents the operation: the
  * single row for a deposit or withdrawal, the debit leg for a transfer. A replayed key receives the
@@ -69,7 +67,6 @@ import org.springframework.web.bind.annotation.RestController;
     **Related resources**
     - Account details & balance: `GET /accounts/{accountId}`
     - Full transaction history: `GET /accounts/{accountId}/transactions`
-    - Single transaction lookup: `GET /transactions/{transactionId}`
     """)
 @SecurityRequirement(name = "bearerAuth")
 public class TransactionController {
@@ -83,25 +80,17 @@ public class TransactionController {
     /** Sample UUID v4 used as the OpenAPI example for the header. */
     private static final String EXAMPLE_IDEMPOTENCY_KEY = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 
-    /**
-     * Sample deposit body for Swagger UI. Its {@code balanceAfter} and {@code _links} members are
-     * not part of {@link TransactionResponse}.
-     */
+    /** Sample deposit response body for Swagger UI. */
     private static final String EXAMPLE_TRANSACTION_RESPONSE =
             """
     {
       "transactionId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "accountId":     "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-      "type":          "DEPOSIT",
+      "type":          "CREDIT",
       "amount":        500.00,
-      "currency":      "USD",
-      "balanceAfter":  1500.00,
+      "currency":      "BRL",
       "status":        "COMPLETED",
-      "createdAt":     "2024-06-15T10:30:00Z",
-      "_links": {
-        "self":    { "href": "/transactions/3fa85f64-5717-4562-b3fc-2c963f66afa6" },
-        "account": { "href": "/accounts/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d" }
-      }
+      "createdAt":     "2024-06-15T10:30:00Z"
     }
     """;
 
@@ -136,18 +125,6 @@ public class TransactionController {
       "title":    "Account Not Found",
       "status":   404,
       "detail":   "No account exists with id '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d'.",
-      "instance": "/transactions/deposit"
-    }
-    """;
-
-    /** Sample 409 problem document for a key reused with a different payload. */
-    private static final String EXAMPLE_409 =
-            """
-    {
-      "type":     "https://banking.example.com/problems/idempotency-conflict",
-      "title":    "Idempotency Key Conflict",
-      "status":   409,
-      "detail":   "Key 'f47ac10b-...' was previously used for a different request payload.",
       "instance": "/transactions/deposit"
     }
     """;
@@ -187,8 +164,6 @@ public class TransactionController {
     by different users without conflict.
     **Window:** Duplicate detection is active for 24 hours after the first successful
     request. After expiry the key may be reused to create a new operation.
-    **Conflict:** Submitting the same key with a *different* request payload returns
-    `409 Conflict`.
     """;
 
     /** Orchestrates the deposit, including its idempotency claim and audit event. */
@@ -218,34 +193,25 @@ public class TransactionController {
             description =
                     """
       Credits the specified amount to the target account and records a ledger entry
-      of type `DEPOSIT`.
+      of type `CREDIT`.
 
       **Flow**
       1. The account is looked up and validated (`ACTIVE` status required).
       2. The amount is credited atomically.
-      3. A `TransactionResponse` is returned containing the new balance and a
-         self-link for future retrieval.
+      3. A `TransactionResponse` describing the new ledger entry is returned.
 
       **Idempotency**
       Replaying the same `X-Idempotency-Key` within 24 h returns the original
       `201` response without re-crediting the account.
 
       **Related endpoints**
-      - Retrieve this transaction later: `GET /transactions/{transactionId}`
       - View updated account balance:    `GET /accounts/{accountId}`
+      - Transaction history:             `GET /accounts/{accountId}/transactions`
       """)
     @ApiResponses({
         @ApiResponse(
                 responseCode = "201",
-                description =
-                        "Deposit recorded successfully. "
-                                + "The `Location` header points to the created transaction resource.",
-                headers =
-                        @Header(
-                                name = "Location",
-                                description =
-                                        "URI of the newly created transaction, e.g. `/transactions/{transactionId}`",
-                                schema = @Schema(type = "string", format = "uri")),
+                description = "Deposit recorded successfully.",
                 content =
                         @Content(
                                 mediaType = "application/json",
@@ -258,11 +224,9 @@ public class TransactionController {
                 responseCode = "400",
                 description =
                         """
-        Validation failure. Common causes:
-        - `amount` is missing, zero, or negative
-        - `accountId` is not a valid UUID
-        - `currency` code is absent or not ISO-4217
-        - `X-Idempotency-Key` header is missing or exceeds 100 characters
+        Request errors. Common causes:
+        - `X-Idempotency-Key` header is missing
+        - request body is missing or unreadable
         """,
                 content =
                         @Content(
@@ -295,22 +259,11 @@ public class TransactionController {
                                                 name = "Account not found",
                                                 value = EXAMPLE_404))),
         @ApiResponse(
-                responseCode = "409",
-                description =
-                        "The idempotency key was already used with a different request payload.",
-                content =
-                        @Content(
-                                mediaType = "application/problem+json",
-                                schema = @Schema(implementation = ProblemDetail.class),
-                                examples =
-                                        @ExampleObject(
-                                                name = "Idempotency conflict",
-                                                value = EXAMPLE_409))),
-        @ApiResponse(
                 responseCode = "422",
                 description =
                         """
-        Business rule violation. Possible reasons:
+        Validation or business rule violation. Possible reasons:
+        - request body fields are invalid, or `X-Idempotency-Key` exceeds 100 characters
         - Account status is `BLOCKED` — contact support to unblock
         - Account status is `CLOSED` — deposits are permanently disallowed
         """,
@@ -359,31 +312,26 @@ public class TransactionController {
             description =
                     """
       Debits the specified amount from the account and records a ledger entry
-      of type `WITHDRAWAL`.
+      of type `DEBIT`.
 
       **Flow**
       1. The account is looked up and validated (`ACTIVE` status required).
       2. Available balance is checked; the request is rejected if insufficient.
       3. The amount is debited atomically.
-      4. A `TransactionResponse` is returned containing the remaining balance.
+      4. A `TransactionResponse` describing the new ledger entry is returned.
 
       **Idempotency**
       Safe to retry on network failure within 24 h — the account is debited
       only once per unique key.
 
       **Related endpoints**
-      - Retrieve this transaction later: `GET /transactions/{transactionId}`
       - View updated account balance:    `GET /accounts/{accountId}`
+      - Transaction history:             `GET /accounts/{accountId}/transactions`
       """)
     @ApiResponses({
         @ApiResponse(
                 responseCode = "201",
                 description = "Withdrawal recorded successfully.",
-                headers =
-                        @Header(
-                                name = "Location",
-                                description = "URI of the newly created transaction resource.",
-                                schema = @Schema(type = "string", format = "uri")),
                 content =
                         @Content(
                                 mediaType = "application/json",
@@ -396,26 +344,20 @@ public class TransactionController {
             {
               "transactionId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
               "accountId":     "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
-              "type":          "WITHDRAWAL",
+              "type":          "DEBIT",
               "amount":        200.00,
-              "currency":      "USD",
-              "balanceAfter":  800.00,
+              "currency":      "BRL",
               "status":        "COMPLETED",
-              "createdAt":     "2024-06-15T11:00:00Z",
-              "_links": {
-                "self":    { "href": "/transactions/7c9e6679-7425-40de-944b-e07fc1f90ae7" },
-                "account": { "href": "/accounts/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d" }
-              }
+              "createdAt":     "2024-06-15T11:00:00Z"
             }
             """))),
         @ApiResponse(
                 responseCode = "400",
                 description =
                         """
-        Validation failure. Common causes:
-        - `amount` is missing, zero, or negative
-        - `accountId` is not a valid UUID
-        - `X-Idempotency-Key` header is missing or exceeds 100 characters
+        Request errors. Common causes:
+        - `X-Idempotency-Key` header is missing
+        - request body is missing or unreadable
         """,
                 content =
                         @Content(
@@ -448,22 +390,11 @@ public class TransactionController {
                                                 name = "Account not found",
                                                 value = EXAMPLE_404))),
         @ApiResponse(
-                responseCode = "409",
-                description =
-                        "The idempotency key was already used with a different request payload.",
-                content =
-                        @Content(
-                                mediaType = "application/problem+json",
-                                schema = @Schema(implementation = ProblemDetail.class),
-                                examples =
-                                        @ExampleObject(
-                                                name = "Idempotency conflict",
-                                                value = EXAMPLE_409))),
-        @ApiResponse(
                 responseCode = "422",
                 description =
                         """
-        Business rule violation. Possible reasons:
+        Validation or business rule violation. Possible reasons:
+        - request body fields are invalid, or `X-Idempotency-Key` exceeds 100 characters
         - `INSUFFICIENT_FUNDS` — available balance is less than requested amount
         - `ACCOUNT_BLOCKED`    — account is suspended; contact support
         - `ACCOUNT_CLOSED`     — account is permanently closed
@@ -535,7 +466,6 @@ public class TransactionController {
       per unique key.
 
       **Related endpoints**
-      - Debit-leg transaction:          `GET /transactions/{transactionId}`
       - Origin account balance:         `GET /accounts/{originAccountId}`
       - Destination account balance:    `GET /accounts/{destinationAccountId}`
       - Full transaction history:       `GET /accounts/{accountId}/transactions`
@@ -549,11 +479,6 @@ public class TransactionController {
         transaction. The corresponding credit-leg `transactionId` on the destination
         account can be found via `GET /accounts/{destinationAccountId}/transactions`.
         """,
-                headers =
-                        @Header(
-                                name = "Location",
-                                description = "URI of the debit-leg transaction resource.",
-                                schema = @Schema(type = "string", format = "uri")),
                 content =
                         @Content(
                                 mediaType = "application/json",
@@ -569,26 +494,19 @@ public class TransactionController {
               "counterpartAccountId": "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
               "type":                 "TRANSFER_DEBIT",
               "amount":               300.00,
-              "currency":             "USD",
-              "balanceAfter":         700.00,
+              "currency":             "BRL",
               "status":               "COMPLETED",
-              "createdAt":            "2024-06-15T12:00:00Z",
-              "_links": {
-                "self":        { "href": "/transactions/a1b2c3d4-e5f6-7890-abcd-ef1234567890" },
-                "account":     { "href": "/accounts/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d" },
-                "counterpart": { "href": "/accounts/1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d" }
-              }
+              "createdAt":            "2024-06-15T12:00:00Z"
             }
             """))),
         @ApiResponse(
                 responseCode = "400",
                 description =
                         """
-        Validation failure. Common causes:
-        - `amount` is missing, zero, or negative
-        - `originAccountId` or `destinationAccountId` is not a valid UUID
+        Request errors. Common causes:
+        - `X-Idempotency-Key` header is missing
+        - request body is missing or unreadable
         - `originAccountId` equals `destinationAccountId` (self-transfer)
-        - `X-Idempotency-Key` header is missing or exceeds 100 characters
         """,
                 content =
                         @Content(
@@ -621,22 +539,11 @@ public class TransactionController {
                                                 name = "Account not found",
                                                 value = EXAMPLE_404))),
         @ApiResponse(
-                responseCode = "409",
-                description =
-                        "The idempotency key was already used with a different request payload.",
-                content =
-                        @Content(
-                                mediaType = "application/problem+json",
-                                schema = @Schema(implementation = ProblemDetail.class),
-                                examples =
-                                        @ExampleObject(
-                                                name = "Idempotency conflict",
-                                                value = EXAMPLE_409))),
-        @ApiResponse(
                 responseCode = "422",
                 description =
                         """
-        Business rule violation. Possible reasons:
+        Validation or business rule violation. Possible reasons:
+        - request body fields are invalid, or `X-Idempotency-Key` exceeds 100 characters
         - `INSUFFICIENT_FUNDS`         — origin balance is less than requested amount
         - `ORIGIN_ACCOUNT_BLOCKED`      — origin account is suspended
         - `ORIGIN_ACCOUNT_CLOSED`       — origin account is permanently closed

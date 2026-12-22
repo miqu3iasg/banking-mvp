@@ -158,7 +158,7 @@ sequenceDiagram
     IDEM->>IDEM: claimKey(key)?<br/>INSERT ... ON CONFLICT DO NOTHING
     alt Key already exists
         IDEM->>API: stored response (TransactionResponse)
-        API->>C: 201 + Location
+        API->>C: 201 Created
     else New key
         IDEM->>DEPS: deposit(key, request)
         DEPS->>REPO: findById(accountId) + @Version (optimistic lock)
@@ -171,7 +171,7 @@ sequenceDiagram
         DB->>TXN: committed
         DEPS->>IDEM: completeKey(key, response)
         DEPS->>API: TransactionResponse
-        API->>C: 201 + Location
+        API->>C: 201 Created
     end
 ```
 
@@ -199,7 +199,7 @@ sequenceDiagram
     API->>IDEM: execute(key, action)
     alt Idempotency hit
         IDEM->>API: stored PixChargeResponse
-        API->>C: 201 + Location
+        API->>C: 201 Created
     else New key
         API->>SVC: createCharge(accountId, request, key)
         SVC->>REPO: save(PixCharge{status: PENDING})
@@ -317,6 +317,7 @@ erDiagram
     }
 
     idempotency_keys {
+        varchar100 owner_id PK
         varchar100 idempotency_key PK
         text response_body
         varchar20 status
@@ -782,7 +783,6 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
     "type": "TRANSFER_DEBIT",
     "amount": 300.0,
     "currency": "BRL",
-    "balanceAfter": 700.0,
     "status": "COMPLETED",
     "createdAt": "2024-06-15T12:00:00Z"
 }
