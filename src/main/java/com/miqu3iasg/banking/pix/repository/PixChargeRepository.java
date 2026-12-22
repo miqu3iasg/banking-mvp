@@ -37,13 +37,15 @@ public interface PixChargeRepository extends JpaRepository<PixCharge, UUID> {
     /**
      * Returns one page of overdue pending charges for the expiration scheduler.
      *
-     * <p>Selects rows whose status is {@code PENDING} and whose expiry instant is before {@code
-     * now}, with no explicit ordering and no lock; the caller supplies paging. The scheduler walks
-     * the pages while expiring each row, so rows leave the filter between page reads.
+     * <p>Selects rows whose status is {@code PENDING}, whose expiry instant is before {@code now}
+     * and whose id is greater than {@code afterId} when supplied, ordered by id ascending. Keyset
+     * paging keeps the walk correct when expired rows leave the filter between page reads; no lock
+     * is taken.
      *
      * @param now the reference instant
-     * @param pageable the requested page and size
-     * @return one page of pending charges expired before {@code now}
+     * @param afterId the last processed charge id, or {@code null} for the first page
+     * @param pageable the requested page size
+     * @return one ordered page of pending charges expired before {@code now}
      */
     @Query(
             """
@@ -51,6 +53,9 @@ SELECT c
 FROM PixCharge c
 WHERE c.status = com.miqu3iasg.banking.pix.domain.PixChargeStatus.PENDING
 AND c.expiresAt < :now
+AND (:afterId IS NULL OR c.id > :afterId)
+ORDER BY c.id ASC
 """)
-    Page<PixCharge> findExpiredPendingCharges(@Param("now") Instant now, Pageable pageable);
+    Page<PixCharge> findExpiredPendingCharges(
+            @Param("now") Instant now, @Param("afterId") UUID afterId, Pageable pageable);
 }
