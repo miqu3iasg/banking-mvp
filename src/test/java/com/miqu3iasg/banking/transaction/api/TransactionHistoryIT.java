@@ -131,6 +131,44 @@ class TransactionHistoryIT {
     }
 
     @Nested
+    @DisplayName("POST /transactions/deposit header validation")
+    class DepositHeaderValidation {
+
+        @Test
+        void missingIdempotencyKeyReturnsBadRequest() {
+            webTestClient
+                    .post()
+                    .uri("/transactions/deposit")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(new DepositRequest(accountId, AMOUNT_100, BRL, null))
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("MISSING_HEADER");
+        }
+
+        @Test
+        void tooLongIdempotencyKeyReturnsValidationError() {
+            webTestClient
+                    .post()
+                    .uri("/transactions/deposit")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .header("X-Idempotency-Key", "k".repeat(101))
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(new DepositRequest(accountId, AMOUNT_100, BRL, null))
+                    .exchange()
+                    .expectStatus()
+                    .isEqualTo(422)
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("VALIDATION_ERROR");
+        }
+    }
+
+    @Nested
     @DisplayName("GET /accounts/{accountId}/transactions")
     class GetTransactionHistory {
 
