@@ -1,5 +1,7 @@
 package com.miqu3iasg.banking.pix.domain;
 
+import java.util.Locale;
+
 /**
  * Type of PIX key, per the BACEN specification.
  *
@@ -31,7 +33,7 @@ public enum PixKeyType {
      */
     public static PixKeyType fromString(String type) {
         try {
-            return PixKeyType.valueOf(type.toUpperCase());
+            return PixKeyType.valueOf(type.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid Pix key type: " + type);
         }
