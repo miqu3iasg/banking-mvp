@@ -67,12 +67,13 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
             @Param("expiredBefore") Instant expiredBefore, @Param("batchSize") int batchSize);
 
     /**
-     * Atomically inserts a PENDING idempotency key, doing nothing if the key already exists for
-     * the same owner.
+     * Atomically inserts a PENDING idempotency key, or reclaims it when the existing row is
+     * expired.
      *
      * <p>The insert leaves {@code response_body} {@code NULL} and sets {@code status = 'PENDING'};
-     * the conflict clause makes the claim atomic, so exactly one concurrent caller receives {@code
-     * 1}.
+     * an unexpired conflict does nothing, while an expired conflict is replaced with the new
+     * claim. The conflict clause makes the claim atomic, so exactly one concurrent caller receives
+     * {@code 1}.
      *
      * @param ownerId the owning scope
      * @param key the idempotency key
@@ -90,7 +91,13 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
         (owner_id, idempotency_key, operation_type, response_body, status, created_at, expires_at)
     VALUES
         (:ownerId, :key, :operationType, NULL, 'PENDING', :createdAt, :expiresAt)
-    ON CONFLICT (owner_id, idempotency_key) DO NOTHING
+    ON CONFLICT (owner_id, idempotency_key) DO UPDATE
+        SET operation_type = EXCLUDED.operation_type,
+            response_body = NULL,
+            status = 'PENDING',
+            created_at = EXCLUDED.created_at,
+            expires_at = EXCLUDED.expires_at
+        WHERE idempotency_keys.expires_at < EXCLUDED.created_at
     """,
             nativeQuery = true)
     int insertIfAbsent(
