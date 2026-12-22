@@ -8,8 +8,6 @@ import com.miqu3iasg.banking.shared.exception.FaultCode;
  * <p>Code range: {@code BANKING_PIX_001} – {@code BANKING_PIX_099}. The HTTP status carried by each
  * constant is the one the global exception handler returns to the client.
  *
- * <p>{@link #PIX_CHARGE_ALREADY_EXISTS} and {@link #PIX_CHARGE_EXPIRED} have no producer in
- * production code; they are declared but never thrown.
  */
 public enum PixFaultCode implements FaultCode {
     /**
@@ -25,15 +23,8 @@ public enum PixFaultCode implements FaultCode {
 
     /** An active key with the same value already exists; uniqueness is global, not per account. */
     PIX_KEY_ALREADY_EXISTS("BANKING_PIX_010", "PIX key already exists", 409),
-    /** Declared for duplicate-charge detection; no production code throws it. */
-    PIX_CHARGE_ALREADY_EXISTS(
-            "BANKING_PIX_011", "PIX charge already exists for this account and amount", 409),
-
     /** A charge transition violates the status matrix; raised by {@code PixCharge}. */
     INVALID_PIX_STATE_TRANSITION("BANKING_PIX_020", "Invalid state transition for PIX charge", 422),
-    /** Declared for expired-charge rejection; no production code throws it. */
-    PIX_CHARGE_EXPIRED("BANKING_PIX_021", "PIX charge has expired", 422),
-
     /**
      * The Efí PIX gateway could not be reached or returned an error. Also the code carried by HTTP
      * 401 responses, through {@code PixAuthenticationException}.

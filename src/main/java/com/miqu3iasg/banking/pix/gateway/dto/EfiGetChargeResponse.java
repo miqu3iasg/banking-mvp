@@ -48,13 +48,4 @@ public record EfiGetChargeResponse(
             @JsonProperty("valor") String amount,
             @JsonProperty("horario") String timestamp,
             @JsonProperty("infoPagador") String payerInfo) {}
-
-    public boolean isCompleted() {
-        return "CONCLUIDA".equals(status);
-    }
-
-    public boolean isRemoved() {
-        return "REMOVIDA_PELO_USUARIO_RECEBEDOR".equals(status)
-                || "REMOVIDA_PELO_PSP".equals(status);
-    }
 }

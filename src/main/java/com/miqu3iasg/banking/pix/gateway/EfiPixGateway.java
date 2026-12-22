@@ -2,7 +2,6 @@ package com.miqu3iasg.banking.pix.gateway;
 
 import com.miqu3iasg.banking.pix.exception.PixAuthenticationException;
 import com.miqu3iasg.banking.pix.exception.PixGatewayException;
-import com.miqu3iasg.banking.pix.exception.ProviderChargeNotFoundException;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiCreateChargeRequest;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiCreateChargeResponse;
 import com.miqu3iasg.banking.pix.gateway.dto.EfiGetChargeResponse;
@@ -256,9 +255,6 @@ public class EfiPixGateway implements PixGateway {
                                                                                                                                 errorBody)));
                                                                                     }))
                                                     .bodyToMono(EfiGetChargeResponse.class)
-                                                    .onErrorResume(
-                                                            ProviderChargeNotFoundException.class,
-                                                            e -> Mono.empty())
                                                     .blockOptional(Duration.ofSeconds(10));
 
                                     return response.map(

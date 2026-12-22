@@ -219,18 +219,6 @@ public class PixCharge extends AuditableEntity {
     }
 
     /**
-     * Reports whether the charge is still pending past its expiry instant.
-     *
-     * <p>Based on the current system clock and evaluated on every call; it does not read or change
-     * the persisted status. A paid, cancelled or expired charge always returns {@code false}.
-     *
-     * @return {@code true} if the status is {@code PENDING} and the expiry instant has passed
-     */
-    public boolean isExpired() {
-        return status == PixChargeStatus.PENDING && Instant.now().isAfter(expiresAt);
-    }
-
-    /**
      * Reports whether the charge is in the terminal {@code CANCELLED} state.
      *
      * @return {@code true} if the status is {@code CANCELLED}
