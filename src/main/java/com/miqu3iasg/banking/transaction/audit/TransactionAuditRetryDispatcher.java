@@ -19,10 +19,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>Registered with the {@link com.miqu3iasg.banking.shared.outbox.OutboxProcessor} under the
  * event type {@code TRANSACTION_AUDIT_RETRY}. A dispatch failure marks the attempt failed and the
- * processor retries the event on its next poll (every five seconds by default). There is <em>no
- * backoff</em>: the retry gate is {@code last_attempt_at < now}. After {@code
- * OutboxEvent.MAX_ATTEMPTS} (three) attempts the event becomes {@code FAILED} and the audit entry
- * is lost.
+ * processor retries the event only after its exponential backoff {@code nextAttemptAt} instant.
+ * After {@code OutboxEvent.MAX_ATTEMPTS} (three) attempts the event becomes {@code FAILED} and the
+ * audit entry is lost.
  *
  * <p>A malformed payload fails the same way: JSON errors, unknown enum names, an unsupported schema
  * version and the {@code PAYLOAD_SERIALIZATION_FAILED} sentinel all raise, so the event burns

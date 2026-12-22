@@ -1,6 +1,5 @@
 package com.miqu3iasg.banking.shared.outbox;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -8,9 +7,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -21,17 +18,16 @@ import org.springframework.transaction.annotation.Transactional;
  * Failed events stay pending and are retried on a later poll until they exhaust {@link
  * OutboxEvent#MAX_ATTEMPTS}, at which point they become {@link OutboxStatus#FAILED}.
  *
- * <p>Retries are <em>not</em> delayed by the computed backoff: eligibility is the repository's
- * {@code lastAttemptAt < now} filter, so a failed event is retried on the next poll (every {@code
- * outbox.processor.interval-ms}, default five seconds). {@link #nextRetryAt} only feeds the warning
- * log.
+ * <p>A failed event is retried only after its {@code nextAttemptAt} instant, using exponential
+ * backoff ({@code 10s * 2^(attempts-1)}). After {@link OutboxEvent#MAX_ATTEMPTS} failed attempts it
+ * becomes {@link OutboxStatus#FAILED} and is never selected again.
  *
- * <p>The whole batch runs inside {@link #poolAndProcess}'s transaction. {@link
- * #commitDispatchOutcome} is private and self-invoked, so Spring's proxy does not apply its {@code
- * REQUIRES_NEW}: outcomes commit with the batch rather than per event.
+ * <p>The whole batch runs inside {@link #poolAndProcess}'s transaction; outcomes commit with the
+ * batch rather than per event. A failure of an outcome save rolls the batch back, so events are
+ * dispatched at least once.
  *
- * <p>Enabled unless {@code outbox.processor.enabled=false}. Note that {@link OutboxEventScheduler}
- * also calls this processor on its own schedule, so the batch is polled twice per interval.
+ * <p>Enabled unless {@code outbox.processor.enabled=false}. Scheduling is owned by {@link
+ * OutboxEventScheduler} alone so each interval polls once.
  */
 @Slf4j
 @Component
@@ -43,11 +39,6 @@ public class OutboxProcessor {
 
     /** Maximum events fetched and dispatched per poll. */
     private static final int BATCH_SIZE = 50;
-
-    /**
-     * Base for the retry instant only used in log messages. Not consulted by the repository query.
-     */
-    private static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
 
     /** Locked batch source for pending events. */
     private final OutboxRepository outboxRepository;
@@ -82,14 +73,12 @@ public class OutboxProcessor {
     }
 
     /**
-     * Scheduled entry point that processes one batch of pending events.
+     * Processes one batch of pending events in a transaction.
      *
-     * <p>Runs in a transaction and is triggered by a fixed delay of {@code
-     * outbox.processor.interval-ms} (default 5000 ms) after the previous run completes, not at a
-     * fixed rate.
+     * <p>Invoked by {@link OutboxEventScheduler} on its fixed-delay schedule; not annotated with
+     * {@code @Scheduled} itself to avoid polling twice per interval.
      */
     @Transactional
-    @Scheduled(fixedDelayString = "${outbox.processor.interval-ms:5000}")
     public void poolAndProcess() {
         executeInternal();
     }
@@ -99,10 +88,9 @@ public class OutboxProcessor {
      * visibility are kept for tests, not for the scheduler.
      */
     void executeInternal() {
-        Instant retryBefore = Instant.now();
+        Instant now = Instant.now();
 
-        List<OutboxEvent> batch =
-                outboxRepository.findPendingForProcessing(retryBefore, BATCH_SIZE);
+        List<OutboxEvent> batch = outboxRepository.findPendingForProcessing(now, BATCH_SIZE);
 
         if (batch.isEmpty()) {
             return;
@@ -167,13 +155,11 @@ public class OutboxProcessor {
                         ex.getMessage(),
                         ex);
             } else {
-                Instant nextRetry = nextRetryAt(event.getAttempts());
-
                 log.warn(
                         "Outbox event attempt {}/{} failed; next retry after {}: id={} eventType={} aggregateId={} cause={}",
                         event.getAttempts(),
                         OutboxEvent.MAX_ATTEMPTS,
-                        nextRetry,
+                        event.getNextAttemptAt(),
                         event.getId(),
                         event.getEventType(),
                         event.getAggregateId(),
@@ -183,32 +169,11 @@ public class OutboxProcessor {
     }
 
     /**
-     * Saves the outcome state.
-     *
-     * <p>The method is private and called on {@code this}, so the {@code REQUIRES_NEW} annotation
-     * has no effect through Spring's proxy: the save participates in the batch transaction opened
-     * by {@link #poolAndProcess}.
+     * Saves the outcome state within the batch transaction opened by {@link #poolAndProcess}.
      *
      * @param event the event whose status and attempt counters changed
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     private void commitDispatchOutcome(OutboxEvent event) {
         outboxRepository.save(event);
-    }
-
-    /**
-     * Calculates the retry instant reported in the failure warning, using exponential growth from
-     * {@link #BASE_BACKOFF}.
-     *
-     * <p>This value is informational only: the repository does not compare against it, so the next
-     * poll retries the event regardless. After N recorded attempts it yields {@code 10s * 2^(N-1)}.
-     *
-     * @param attempts the current attempt count after the failure just recorded
-     * @return the retry instant quoted in the log
-     */
-    private Instant nextRetryAt(int attempts) {
-        long backoffSeconds = BASE_BACKOFF.toSeconds() * (1L << (attempts - 1));
-
-        return Instant.now().plusSeconds(backoffSeconds);
     }
 }

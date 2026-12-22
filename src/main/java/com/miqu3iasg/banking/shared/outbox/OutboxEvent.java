@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.Getter;
@@ -26,10 +27,9 @@ import org.hibernate.type.SqlTypes;
  * (for example when the outcome commit fails after the side effect succeeded), so implementations
  * must be idempotent.
  *
- * <p>The retry gate is {@code lastAttemptAt}, not a backoff schedule: an event is eligible again as
- * soon as {@code lastAttemptAt} is older than the processor's poll instant. After {@link
- * #MAX_ATTEMPTS} recorded attempts the event becomes {@link OutboxStatus#FAILED} and is never
- * retried.
+ * <p>After a failed attempt the next eligible instant is stored in {@code nextAttemptAt} with
+ * exponential backoff ({@code 10s * 2^(attempts-1)}). After {@link #MAX_ATTEMPTS} recorded attempts
+ * the event becomes {@link OutboxStatus#FAILED} and is never retried.
  *
  * <p>This class is not an aggregate root; it is an infrastructure record for guaranteed event
  * delivery.
@@ -46,6 +46,9 @@ public class OutboxEvent {
 
     /** Maximum number of delivery attempts before an event is marked FAILED. */
     public static final int MAX_ATTEMPTS = 3;
+
+    /** Base delay before the first retry; doubled for each subsequent failed attempt. */
+    public static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
 
     /** Identifier assigned by the database on persist; used in dispatch logs. */
     @Id
@@ -87,12 +90,16 @@ public class OutboxEvent {
     @Column(name = "attempts", nullable = false)
     private int attempts;
 
-    /**
-     * Instant of the most recent attempt, success or failure. The processor's query uses it as the
-     * only retry gate, so it is what spaces retries out.
-     */
+    /** Instant of the most recent attempt, success or failure. */
     @Column(name = "last_attempt_at")
     private Instant lastAttemptAt;
+
+    /**
+     * Earliest instant the processor may retry this event. {@code null} for a new event or after
+     * success; set on failure according to the exponential backoff.
+     */
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
 
     /** Instant the event was marked {@link OutboxStatus#PROCESSED}; {@code null} until then. */
     @Column(name = "processed_at")
@@ -141,6 +148,7 @@ public class OutboxEvent {
         this.lastAttemptAt = Instant.now();
         this.status = OutboxStatus.PROCESSED;
         this.processedAt = Instant.now();
+        this.nextAttemptAt = null;
     }
 
     /**
@@ -151,11 +159,16 @@ public class OutboxEvent {
      * OutboxStatus#FAILED} and the processor stops selecting it.
      */
     public void markAttemptFailed() {
+        Instant now = Instant.now();
         this.attempts++;
-        this.lastAttemptAt = Instant.now();
+        this.lastAttemptAt = now;
 
         if (this.attempts >= MAX_ATTEMPTS) {
             this.status = OutboxStatus.FAILED;
+            this.nextAttemptAt = null;
+        } else {
+            long backoffSeconds = BASE_BACKOFF.toSeconds() * (1L << (this.attempts - 1));
+            this.nextAttemptAt = now.plusSeconds(backoffSeconds);
         }
     }
 
