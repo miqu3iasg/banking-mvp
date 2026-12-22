@@ -239,6 +239,7 @@ public class TransactionAuditOutboxIntegrationTest {
         OutboxEvent processedEvent = outboxRepository.findById(event.getId()).orElseThrow();
         assertEquals(OutboxStatus.FAILED, processedEvent.getStatus());
     }
+
     private void makeRetriesDue() {
         jdbcTemplate.update(
                 "UPDATE outbox_events SET next_attempt_at = now() - interval '1 minute'"
@@ -279,9 +280,7 @@ public class TransactionAuditOutboxIntegrationTest {
         OutboxEvent afterSecondPoll = outboxRepository.findById(event.getId()).orElseThrow();
         assertEquals(1, afterSecondPoll.getAttempts());
         assertEquals(afterFirstFailure.getNextAttemptAt(), afterSecondPoll.getNextAttemptAt());
-        assertEquals(
-                OutboxStatus.PENDING, afterSecondPoll.getStatus());
+        assertEquals(OutboxStatus.PENDING, afterSecondPoll.getStatus());
         verify(transactionAuditService, times(1)).recordDeposit(any());
     }
-
 }

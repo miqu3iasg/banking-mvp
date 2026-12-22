@@ -29,9 +29,7 @@ class PixKeyTypeTest {
         Locale previous = Locale.getDefault();
         Locale.setDefault(Locale.forLanguageTag("tr-TR"));
         try {
-            PixKey key =
-                    PixKey.register(
-                            UUID.randomUUID(), PixKeyType.EMAIL, " INFO@EXAMPLE.COM ");
+            PixKey key = PixKey.register(UUID.randomUUID(), PixKeyType.EMAIL, " INFO@EXAMPLE.COM ");
             assertThat(key.getValue()).isEqualTo("info@example.com");
         } finally {
             Locale.setDefault(previous);

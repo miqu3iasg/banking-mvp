@@ -20,8 +20,7 @@ class TransactionTest {
     void transferRejectsNullDestinationWithIllegalArgument() {
         UUID origin = UUID.randomUUID();
 
-        assertThatThrownBy(
-                        () -> Transaction.transfer(origin, null, AMOUNT, DESCRIPTION, KEY))
+        assertThatThrownBy(() -> Transaction.transfer(origin, null, AMOUNT, DESCRIPTION, KEY))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("accountId");
     }
@@ -30,8 +29,7 @@ class TransactionTest {
     void transferRejectsNullOriginWithIllegalArgument() {
         UUID destination = UUID.randomUUID();
 
-        assertThatThrownBy(
-                        () -> Transaction.transfer(null, destination, AMOUNT, DESCRIPTION, KEY))
+        assertThatThrownBy(() -> Transaction.transfer(null, destination, AMOUNT, DESCRIPTION, KEY))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("accountId");
     }
@@ -40,8 +38,7 @@ class TransactionTest {
     void transferRejectsSameAccountWithDomainException() {
         UUID account = UUID.randomUUID();
 
-        assertThatThrownBy(
-                        () -> Transaction.transfer(account, account, AMOUNT, DESCRIPTION, KEY))
+        assertThatThrownBy(() -> Transaction.transfer(account, account, AMOUNT, DESCRIPTION, KEY))
                 .isInstanceOf(SameAccountTransferException.class);
     }
 

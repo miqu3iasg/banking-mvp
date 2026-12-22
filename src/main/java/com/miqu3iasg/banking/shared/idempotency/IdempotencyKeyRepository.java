@@ -71,9 +71,9 @@ public interface IdempotencyKeyRepository extends JpaRepository<IdempotencyKey, 
      * expired.
      *
      * <p>The insert leaves {@code response_body} {@code NULL} and sets {@code status = 'PENDING'};
-     * an unexpired conflict does nothing, while an expired conflict is replaced with the new
-     * claim. The conflict clause makes the claim atomic, so exactly one concurrent caller receives
-     * {@code 1}.
+     * an unexpired conflict does nothing, while an expired conflict is replaced with the new claim.
+     * The conflict clause makes the claim atomic, so exactly one concurrent caller receives {@code
+     * 1}.
      *
      * @param ownerId the owning scope
      * @param key the idempotency key

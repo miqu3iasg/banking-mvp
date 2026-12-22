@@ -293,8 +293,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         void sameKeyFromTwoUsersIsScopedPerUser() {
             UUID otherUser = UUID.randomUUID();
             UUID otherAccountId = openChecking(CPF_2).id();
-            Account otherAccount =
-                    getAccountRepository().findById(otherAccountId).orElseThrow();
+            Account otherAccount = getAccountRepository().findById(otherAccountId).orElseThrow();
             otherAccount.setCreatedBy(otherUser);
             getAccountRepository().save(otherAccount);
 
@@ -304,7 +303,8 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
                             .deposit(
                                     idempotencyKey,
                                     otherUser,
-                                    new DepositRequest(otherAccountId, STANDARD, BRL, "other user"));
+                                    new DepositRequest(
+                                            otherAccountId, STANDARD, BRL, "other user"));
 
             assertThat(second.transactionId()).isNotEqualTo(first.transactionId());
             assertThat(second.accountId()).isEqualTo(otherAccountId);

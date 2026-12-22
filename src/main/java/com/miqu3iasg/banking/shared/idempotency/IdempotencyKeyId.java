@@ -6,8 +6,8 @@ import java.util.Objects;
 /**
  * Composite identifier for {@link IdempotencyKey}: the owning scope plus the client-supplied key.
  *
- * <p>The owner scope isolates keys between users (for user-initiated operations) and between
- * users and internal callers such as PIX/boleto webhooks.
+ * <p>The owner scope isolates keys between users (for user-initiated operations) and between users
+ * and internal callers such as PIX/boleto webhooks.
  */
 public class IdempotencyKeyId implements Serializable {
 
