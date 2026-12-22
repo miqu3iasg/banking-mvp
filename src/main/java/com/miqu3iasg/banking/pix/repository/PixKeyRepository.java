@@ -3,7 +3,6 @@ package com.miqu3iasg.banking.pix.repository;
 import com.miqu3iasg.banking.pix.domain.PixKey;
 import com.miqu3iasg.banking.pix.domain.PixKeyStatus;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -39,17 +38,6 @@ public interface PixKeyRepository extends JpaRepository<PixKey, UUID> {
      * @return the matching keys, possibly empty
      */
     List<PixKey> findByAccountIdAndStatus(UUID accountId, PixKeyStatus status);
-
-    /**
-     * Finds the key with the given value and status.
-     *
-     * <p>Exact match on the stored value; no production caller uses this query today.
-     *
-     * @param value the key value, in its normalised form
-     * @param status the status to match
-     * @return the matching key, or empty
-     */
-    Optional<PixKey> findByValueAndStatus(String value, PixKeyStatus status);
 
     /**
      * Returns every key in the given status, in no particular order.
