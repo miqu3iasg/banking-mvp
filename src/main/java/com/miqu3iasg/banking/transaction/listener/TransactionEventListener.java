@@ -33,8 +33,8 @@ import org.springframework.stereotype.Component;
  * PAYLOAD_SERIALIZATION_FAILED}. The retry dispatcher rejects that sentinel, so such a row can only
  * exhaust its attempts and end {@code FAILED}.
  *
- * <p>The PIX and boleto branches are unreachable today: both webhooks write {@code
- * TransactionType.CREDIT} rows, so their receipts are audited as deposits.
+ * <p>PIX and boleto webhooks write {@code TransactionType.CREDIT} rows, so their receipts are
+ * audited as deposits.
  */
 @Slf4j
 @Component
@@ -96,10 +96,6 @@ public class TransactionEventListener {
                 case DEBIT -> auditService.recordWithdrawal(event);
 
                 case TRANSFER_DEBIT, TRANSFER_CREDIT -> auditService.recordTransferLeg(event);
-
-                case PIX_DEBIT, PIX_CREDIT -> auditService.recordPixLeg(event);
-
-                case BOLETO_PAYMENT -> auditService.recordBoletoPayment(event);
             }
         } catch (Exception ex) {
             handleFailure(event, ex);

@@ -297,6 +297,25 @@ class TransactionHistoryIT {
         }
 
         @Test
+        void rejectsRemovedTransactionTypeFilter() {
+            webTestClient
+                    .get()
+                    .uri(
+                            uriBuilder ->
+                                    uriBuilder
+                                            .path("/accounts/{accountId}/transactions")
+                                            .queryParam("type", "PIX_DEBIT")
+                                            .build(accountId))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("INVALID_PARAMETER");
+        }
+
+        @Test
         void returns404ForNonexistentAccount() {
             var unknownId = UUID.randomUUID();
             webTestClient

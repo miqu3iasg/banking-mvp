@@ -96,9 +96,6 @@ public class TransactionAuditRetryDispatcher implements OutboxEventDispatcher {
             case DEBIT -> auditService.recordWithdrawal(reconstructedEvent);
             case TRANSFER_DEBIT, TRANSFER_CREDIT ->
                     auditService.recordTransferLeg(reconstructedEvent);
-            case PIX_DEBIT, PIX_CREDIT -> auditService.recordPixLeg(reconstructedEvent);
-
-            case BOLETO_PAYMENT -> auditService.recordBoletoPayment(reconstructedEvent);
         }
 
         log.debug(

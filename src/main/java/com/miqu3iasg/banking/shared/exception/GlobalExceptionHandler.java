@@ -21,6 +21,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
 /**
@@ -29,10 +30,11 @@ import org.springframework.web.servlet.NoHandlerFoundException;
  *
  * <p>Mapping: a {@link BusinessException} keeps the HTTP status declared by its {@link FaultCode};
  * bean-validation and method-validation failures return {@code 422 VALIDATION_ERROR} with one
- * message per field; a missing required header returns {@code 400 MISSING_HEADER}; unreadable
- * request bodies return {@code 400 MALFORMED_REQUEST}; unmatched routes return {@code 404
- * ROUTE_NOT_FOUND}; unsupported methods return {@code 405 METHOD_NOT_ALLOWED}; the known
- * infrastructure exceptions and any remaining {@link Exception} return {@code 500 INTERNAL_ERROR}.
+ * message per field; a missing required header returns {@code 400 MISSING_HEADER}; a query or path
+ * parameter with an invalid value returns {@code 400 INVALID_PARAMETER}; unreadable request bodies
+ * return {@code 400 MALFORMED_REQUEST}; unmatched routes return {@code 404 ROUTE_NOT_FOUND};
+ * unsupported methods return {@code 405 METHOD_NOT_ALLOWED}; the known infrastructure exceptions
+ * and any remaining {@link Exception} return {@code 500 INTERNAL_ERROR}.
  *
  * <p>Business, validation, unreadable-body, infrastructure and unexpected failures are logged and
  * counted; the 404 and 405 handlers are silent and do not increment metrics.
@@ -98,6 +100,29 @@ public class GlobalExceptionHandler {
                                 "One or more fields failed validation",
                                 HttpStatus.UNPROCESSABLE_ENTITY.value(),
                                 fieldErrors));
+    }
+
+    /**
+     * Maps a query or path parameter that cannot be converted to its declared type to {@code 400
+     * INVALID_PARAMETER}.
+     *
+     * @param ex the binding failure naming the parameter and rejected value
+     * @return the response naming the invalid parameter without echoing the value
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex) {
+        log.warn("Invalid value for request parameter '{}'", ex.getName());
+
+        errorMetrics.recordError(ex, HttpStatus.BAD_REQUEST.value());
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(
+                        ErrorResponse.of(
+                                "INVALID_PARAMETER",
+                                "Request parameter '%s' has an invalid value"
+                                        .formatted(ex.getName()),
+                                HttpStatus.BAD_REQUEST.value()));
     }
 
     /**

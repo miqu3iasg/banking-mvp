@@ -220,7 +220,7 @@ All entities extend `AuditableEntity` (`createdBy`, `updatedBy`, `created_at`, `
 ### transaction
 
 - `Transaction`: id, account_id (FK), counterpart_account_id (FK, nullable), type, status, amount, currency_code, description, reference_id, idempotency_key, version.
-- `TransactionType`: DEBIT, CREDIT, TRANSFER_DEBIT, TRANSFER_CREDIT (plus unused PIX_DEBIT, PIX_CREDIT and BOLETO_PAYMENT enum values).
+- `TransactionType`: DEBIT, CREDIT, TRANSFER_DEBIT, TRANSFER_CREDIT.
 - `TransactionStatus`: PENDING, COMPLETED, FAILED, etc.
 
 ### pix

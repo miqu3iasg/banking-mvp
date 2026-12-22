@@ -54,10 +54,6 @@ public enum AuditAction {
             case DEBIT -> WITHDRAWAL;
 
             case TRANSFER_DEBIT, TRANSFER_CREDIT -> TRANSFER;
-
-            case PIX_DEBIT, PIX_CREDIT -> PIX;
-
-            case BOLETO_PAYMENT -> BOLETO_PAYMENT;
         };
     }
 }
