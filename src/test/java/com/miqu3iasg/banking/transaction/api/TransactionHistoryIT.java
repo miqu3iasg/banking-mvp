@@ -46,9 +46,7 @@ class TransactionHistoryIT {
     /** The Container. */
     @Container
     static final GenericContainer<?> REDIS =
-            new GenericContainer<>("redis:7-alpine")
-                    .withExposedPorts(6379)
-                    .withReuse(true);
+            new GenericContainer<>("redis:7-alpine").withExposedPorts(6379).withReuse(true);
 
     /** The Brl. */
     private static final String BRL = "BRL";

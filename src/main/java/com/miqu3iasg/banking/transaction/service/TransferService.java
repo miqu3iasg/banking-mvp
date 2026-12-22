@@ -37,8 +37,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Different from deposits and withdrawals, only the <em>origin</em> account is
  * ownership-checked. The destination may belong to another user; a test pins that behaviour. A
- * self-transfer passes the ownership check and is rejected before any balance mutation with
- * {@code SameAccountTransferException} ({@code 400}), rolling the whole attempt back.
+ * self-transfer passes the ownership check and is rejected before any balance mutation with {@code
+ * SameAccountTransferException} ({@code 400}), rolling the whole attempt back.
  *
  * <p>Success writes two rows, {@code TRANSFER_DEBIT} and {@code TRANSFER_CREDIT}, sharing one
  * {@code referenceId}, and returns the debit leg. Both completion events are scheduled for after

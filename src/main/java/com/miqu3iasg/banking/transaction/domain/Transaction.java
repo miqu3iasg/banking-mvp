@@ -209,8 +209,8 @@ public class Transaction extends AuditableEntity {
     /**
      * Builds a completed row from already validated values.
      *
-     * <p>Sets the status directly so the factory methods can create rows outside a transaction;
-     * the entity is not persisted here.
+     * <p>Sets the status directly so the factory methods can create rows outside a transaction; the
+     * entity is not persisted here.
      *
      * @param accountId the owning account
      * @param counterpartAccountId the other account, or {@code null}

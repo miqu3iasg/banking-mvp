@@ -9,8 +9,8 @@ package com.miqu3iasg.banking.transaction.domain;
  */
 public enum TransactionStatus {
     /**
-     * In-flight state kept for schema compatibility. No code persists it: {@code Transaction.create}
-     * writes {@link #COMPLETED} immediately.
+     * In-flight state kept for schema compatibility. No code persists it: {@code
+     * Transaction.create} writes {@link #COMPLETED} immediately.
      */
     PENDING,
     /** Successful transaction; the status of every row written by the service layer. */

@@ -183,8 +183,7 @@ class EfiBoletoGatewayE2eTest extends AbstractE2eTestSupport {
                 .extracting(BoletoIssuanceResponse::providerChargeId)
                 .doesNotHaveDuplicates();
 
-        assertThat(responses)
-                .allSatisfy(response -> assertThat(response.barcode()).isNotBlank());
+        assertThat(responses).allSatisfy(response -> assertThat(response.barcode()).isNotBlank());
     }
 
     @Test

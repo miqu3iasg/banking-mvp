@@ -82,8 +82,7 @@ public class IdempotencyService {
      * @return the deserialized cached response, or empty when no completed, unexpired record exists
      */
     @Transactional(readOnly = true)
-    public <T> Optional<T> findCachedResponse(
-            String ownerId, String key, Class<T> responseType) {
+    public <T> Optional<T> findCachedResponse(String ownerId, String key, Class<T> responseType) {
         Optional<IdempotencyKey> record =
                 repository
                         .findByOwnerIdAndKey(ownerId, key)
@@ -123,8 +122,7 @@ public class IdempotencyService {
      * @param response the response object to serialize, never {@code null}
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markProcessed(
-            String ownerId, String key, String operationType, Object response) {
+    public void markProcessed(String ownerId, String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
         metrics.timeStore(
@@ -144,8 +142,7 @@ public class IdempotencyService {
      * @param operationType the operation type
      * @param responseBody the serialized response body
      */
-    private void persistKey(
-            String ownerId, String key, String operationType, String responseBody) {
+    private void persistKey(String ownerId, String key, String operationType, String responseBody) {
         try {
             IdempotencyKey record =
                     IdempotencyKey.create(
@@ -215,8 +212,7 @@ public class IdempotencyService {
      * @param response the response object to serialize, may be {@code null} for void operations
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void completeKey(
-            String ownerId, String key, String operationType, Object response) {
+    public void completeKey(String ownerId, String key, String operationType, Object response) {
         String responseBody = serialize(response);
 
         metrics.timeStore(
@@ -289,8 +285,7 @@ public class IdempotencyService {
      * @return the deserialized response, or empty if not found
      */
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
-    public <T> Optional<T> pollForCompletion(
-            String ownerId, String key, Class<T> responseType) {
+    public <T> Optional<T> pollForCompletion(String ownerId, String key, Class<T> responseType) {
         return repository
                 .findByOwnerIdAndKey(ownerId, key)
                 .filter(ik -> ik.getStatus() == IdempotencyKeyStatus.COMPLETED)

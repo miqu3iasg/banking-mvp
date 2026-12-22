@@ -9,11 +9,11 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
-import org.springframework.context.MessageSourceResolvable;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -203,8 +203,7 @@ public class GlobalExceptionHandler {
         Map<String, Object> violations = new LinkedHashMap<>();
 
         for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
-            violations.putIfAbsent(
-                    violation.getPropertyPath().toString(), violation.getMessage());
+            violations.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage());
         }
 
         log.warn("Constraint violation on {} property(ies): {}", violations.size(), violations);

@@ -7,7 +7,6 @@ import com.miqu3iasg.banking.shared.exception.FaultCode;
  *
  * <p>Code range: {@code BANKING_PIX_001} – {@code BANKING_PIX_099}. The HTTP status carried by each
  * constant is the one the global exception handler returns to the client.
- *
  */
 public enum PixFaultCode implements FaultCode {
     /**
