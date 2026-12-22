@@ -71,8 +71,8 @@ public class TransactionHistoryController {
      *
      * <p>The date bounds are inclusive and independent: {@code null} means unbounded, and {@code
      * from} later than {@code to} yields an empty page rather than an error. {@code type} accepts
-     * any {@code TransactionType} name, but rows exist only for {@code DEBIT}, {@code CREDIT} and
-     * the two transfer types, so filtering on the PIX or boleto values always returns nothing.
+     * any {@code TransactionType} name; an unknown name is rejected with {@code 400} by the
+     * exception handler.
      *
      * <p>Ordering is whatever the caller sends in {@code sort}; with no sort the database's natural
      * order is returned. An account that does not exist and one owned by another user both answer

@@ -35,7 +35,7 @@ public class TransactionAuditService {
     /** Value written to {@code shared_audit_log.entity_type} for every entry. */
     private static final String ENTITY_TYPE = "TRANSACTION";
 
-    /** Target of the audit inserts; the table is not created by any Flyway migration. */
+    /** Target of the audit inserts. */
     private final AuditLogRepository auditLogRepository;
 
     /**
@@ -99,51 +99,6 @@ public class TransactionAuditService {
                                 event.accountId(),
                                 event.amount().amount().toPlainString(),
                                 event.amount().currency().getCurrencyCode(),
-                                event.referenceId(),
-                                event.status()));
-    }
-
-    /**
-     * Records one PIX leg.
-     *
-     * <p>Any type other than {@code PIX_DEBIT} is described as received. No current flow produces a
-     * PIX-typed transaction, so this method is unreachable from the money-movement paths.
-     *
-     * @param event the completed transaction event, never {@code null}
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordPixLeg(TransactionCompletedEvent event) {
-        String direction = event.type() == TransactionType.PIX_DEBIT ? "sent from" : "received on";
-
-        record(
-                event,
-                "PIX %s account %s of %s %s (ref: %s) [%s]"
-                        .formatted(
-                                direction,
-                                event.accountId(),
-                                event.amount().amount().toPlainString(),
-                                event.amount().currency().getCurrencyCode(),
-                                event.referenceId(),
-                                event.status()));
-    }
-
-    /**
-     * Records a boleto payment audit entry.
-     *
-     * <p>No current flow produces a {@code BOLETO_PAYMENT} transaction, so this method is
-     * unreachable from the money-movement paths; boleto receipts are audited as deposits.
-     *
-     * @param event the completed transaction event, never {@code null}
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordBoletoPayment(TransactionCompletedEvent event) {
-        record(
-                event,
-                "Boleto payment of %s %s from account %s (ref: %s) [%s]"
-                        .formatted(
-                                event.amount().amount().toPlainString(),
-                                event.amount().currency().getCurrencyCode(),
-                                event.accountId(),
                                 event.referenceId(),
                                 event.status()));
     }

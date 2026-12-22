@@ -9,37 +9,16 @@ import com.miqu3iasg.banking.shared.exception.FaultCode;
  * <p>The status carried by each constant is the HTTP status that {@code GlobalExceptionHandler}
  * returns for a {@code BusinessException}, so it is part of the API contract.
  *
- * <p>Eight of the eleven constants have no producer today: there is no transaction lookup,
- * reversal, limit or expiry flow, and duplicate protection is handled by the idempotency layer
- * instead of {@link #DUPLICATE_TRANSACTION}. Only {@link #INVALID_CURRENCY}, {@link
- * #SAME_ACCOUNT_TRANSFER} and {@link #CURRENCY_MISMATCH} can be raised by the current code.
- *
  * <p>Built through {@code BusinessException.of}, for example:
  *
  * <pre>{@code
- * throw BusinessException.of(TransactionFaultCode.DUPLICATE_TRANSACTION,
- *     Map.of("idempotencyKey", key, "originalTxnId", original));
+ * throw BusinessException.of(TransactionFaultCode.SAME_ACCOUNT_TRANSFER,
+ *     Map.of("accountId", accountId));
  * }</pre>
  */
 public enum TransactionFaultCode implements FaultCode {
-    /** Declared for a transaction lookup that does not exist; nothing throws it. */
-    TRANSACTION_NOT_FOUND("BANKING_TXN_001", "Transaction not found", 404),
-
-    /**
-     * Never thrown: a non-positive amount is rejected earlier by {@code Money} and by the
-     * {@code @Positive} constraint on the request DTO, which produce a 400 through another path.
-     */
-    INVALID_TRANSACTION_AMOUNT(
-            "BANKING_TXN_010", "Transaction amount must be greater than zero", 400),
     /** Raised by {@code InvalidCurrencyException} when {@code Money.of} does not know the code. */
     INVALID_CURRENCY("BANKING_TXN_011", "Currency code is invalid or unsupported", 400),
-
-    /** Never thrown: no per-transaction limit is enforced. */
-    TRANSACTION_LIMIT_EXCEEDED("BANKING_TXN_020", "Transaction exceeds allowed limit", 422),
-    /** Never thrown: no daily limit is enforced. */
-    DAILY_LIMIT_EXCEEDED("BANKING_TXN_021", "Daily transaction limit has been reached", 422),
-    /** Never thrown: replays are answered by the idempotency layer, not by this code. */
-    DUPLICATE_TRANSACTION("BANKING_TXN_022", "Duplicate transaction detected", 409),
 
     /** Raised by {@code SameAccountTransferException} for a self-transfer. */
     SAME_ACCOUNT_TRANSFER("BANKING_TXN_030", "Source and destination accounts must differ", 400),
@@ -47,15 +26,7 @@ public enum TransactionFaultCode implements FaultCode {
      * Raised by {@code CurrencyMismatchException} when account arithmetic mixes currencies, for
      * example a transfer whose request currency differs from the account's.
      */
-    CURRENCY_MISMATCH("BANKING_TXN_031", "Account currencies do not match", 422),
-
-    /** Never thrown: no reversal flow exists. */
-    TRANSACTION_ALREADY_REVERSED("BANKING_TXN_040", "Transaction has already been reversed", 409),
-    /** Never thrown: no reversal flow exists. */
-    TRANSACTION_NOT_REVERSIBLE(
-            "BANKING_TXN_041", "Transaction type does not support reversal", 422),
-    /** Never thrown: no transaction expiry is tracked. */
-    TRANSACTION_EXPIRED("BANKING_TXN_042", "Transaction window has expired", 422);
+    CURRENCY_MISMATCH("BANKING_TXN_031", "Account currencies do not match", 422);
 
     /** Public error code, for example {@code BANKING_TXN_030}. */
     private final String code;
