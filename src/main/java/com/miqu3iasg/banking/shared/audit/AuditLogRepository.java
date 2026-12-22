@@ -19,7 +19,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
      * descending.
      *
      * <p>Currently unused: transaction and account audit writes only use {@code save}. The
-     * generated query still relies on the {@code idx_audit_entity} index.
+     * generated query still relies on the {@code idx_shared_audit_entity} index.
      *
      * @param entityType the entity type
      * @param entityId the entity identifier
