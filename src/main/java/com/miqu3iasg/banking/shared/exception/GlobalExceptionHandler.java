@@ -1,7 +1,11 @@
 package com.miqu3iasg.banking.shared.exception;
 
 import com.miqu3iasg.banking.shared.exception.metrics.ErrorMetrics;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,10 +13,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
 /**
@@ -20,9 +28,10 @@ import org.springframework.web.servlet.NoHandlerFoundException;
  * records one metric per handled failure through {@link ErrorMetrics}.
  *
  * <p>Mapping: a {@link BusinessException} keeps the HTTP status declared by its {@link FaultCode};
- * bean-validation failures return {@code 422 VALIDATION_ERROR} with one message per field;
- * unreadable request bodies return {@code 400 MALFORMED_REQUEST}; unmatched routes return {@code
- * 404 ROUTE_NOT_FOUND}; unsupported methods return {@code 405 METHOD_NOT_ALLOWED}; the known
+ * bean-validation and method-validation failures return {@code 422 VALIDATION_ERROR} with one
+ * message per field; a missing required header returns {@code 400 MISSING_HEADER}; unreadable
+ * request bodies return {@code 400 MALFORMED_REQUEST}; unmatched routes return {@code 404
+ * ROUTE_NOT_FOUND}; unsupported methods return {@code 405 METHOD_NOT_ALLOWED}; the known
  * infrastructure exceptions and any remaining {@link Exception} return {@code 500 INTERNAL_ERROR}.
  *
  * <p>Business, validation, unreadable-body, infrastructure and unexpected failures are logged and
@@ -89,6 +98,101 @@ public class GlobalExceptionHandler {
                                 "One or more fields failed validation",
                                 HttpStatus.UNPROCESSABLE_ENTITY.value(),
                                 fieldErrors));
+    }
+
+    /**
+     * Maps a missing required request header to {@code 400 MISSING_HEADER}.
+     *
+     * @param ex the binding failure raised when a required header is absent
+     * @return the response naming the missing header
+     */
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ErrorResponse> handleMissingRequestHeader(
+            MissingRequestHeaderException ex) {
+        log.warn("Missing required request header: {}", ex.getHeaderName());
+
+        errorMetrics.recordError(ex, HttpStatus.BAD_REQUEST.value());
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(
+                        ErrorResponse.of(
+                                "MISSING_HEADER",
+                                "Required request header '%s' is missing"
+                                        .formatted(ex.getHeaderName()),
+                                HttpStatus.BAD_REQUEST.value()));
+    }
+
+    /**
+     * Maps controller method-parameter validation failures to {@code 422 VALIDATION_ERROR}.
+     *
+     * <p>Collects one entry per invalid parameter, using the parameter name as key and its first
+     * default message as value.
+     *
+     * @param ex the validation failure raised by Spring MVC for controller parameters
+     * @return the response carrying the per-parameter messages in the context map
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleMethodValidationException(
+            HandlerMethodValidationException ex) {
+        Map<String, Object> parameterErrors = new LinkedHashMap<>();
+
+        for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+            String name = result.getMethodParameter().getParameterName();
+            if (name == null) {
+                name = "parameter" + result.getMethodParameter().getParameterIndex();
+            }
+            String message =
+                    result.getResolvableErrors().stream()
+                            .map(MessageSourceResolvable::getDefaultMessage)
+                            .filter(Objects::nonNull)
+                            .findFirst()
+                            .orElse("invalid value");
+            parameterErrors.putIfAbsent(name, message);
+        }
+
+        log.warn(
+                "Method validation failed for {} parameter(s): {}",
+                parameterErrors.size(),
+                parameterErrors.keySet());
+
+        errorMetrics.recordError(ex, HttpStatus.UNPROCESSABLE_ENTITY.value());
+
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(
+                        ErrorResponse.of(
+                                "VALIDATION_ERROR",
+                                "One or more fields failed validation",
+                                HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                                parameterErrors));
+    }
+
+    /**
+     * Maps Jakarta validation constraint violations to {@code 422 VALIDATION_ERROR}.
+     *
+     * @param ex the constraint violation raised outside bean-validation binding
+     * @return the response carrying one message per violated property
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolationException(
+            ConstraintViolationException ex) {
+        Map<String, Object> violations = new LinkedHashMap<>();
+
+        for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
+            violations.putIfAbsent(
+                    violation.getPropertyPath().toString(), violation.getMessage());
+        }
+
+        log.warn("Constraint violation on {} property(ies): {}", violations.size(), violations);
+
+        errorMetrics.recordError(ex, HttpStatus.UNPROCESSABLE_ENTITY.value());
+
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(
+                        ErrorResponse.of(
+                                "VALIDATION_ERROR",
+                                "One or more fields failed validation",
+                                HttpStatus.UNPROCESSABLE_ENTITY.value(),
+                                violations));
     }
 
     /**
