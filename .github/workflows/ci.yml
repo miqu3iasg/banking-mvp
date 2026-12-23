@@ -20,7 +20,9 @@ jobs:
           cache: 'maven'
 
       - name: Build and test (regression suite)
-        run: ./mvnw test -DEFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12 -DEFI_TRUSTSTORE_PASSWORD=changeit -Dtestcontainers.reaper.enable=false
+        env:
+          MAVEN_OPTS: -DEFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12 -DEFI_TRUSTSTORE_PASSWORD=changeit -Dtestcontainers.reaper.enable=false
+        run: ./mvnw test
 
       - name: Upload test reports
         if: always()
