@@ -112,7 +112,7 @@ class FlywayMigrationTest {
                         "SELECT type FROM transactions WHERE idempotency_key = ?",
                         String.class,
                         "legacy-pix-transaction");
-        assertThat(paymentType).isEqualTo("PIX");
+        assertThat(paymentType).isEqualTo("DEBIT");
 
         assertThatThrownBy(
                         () ->
