@@ -406,14 +406,14 @@
 				</executions>
 			</plugin>
 
-			<!-- Surefire: pass environment variables as system properties to forked test JVMs -->
+			<!-- Surefire: pass trust store config as system properties to forked test JVMs -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<systemPropertyVariables>
-						<EFI_TRUSTSTORE_PATH>${env.EFI_TRUSTSTORE_PATH}</EFI_TRUSTSTORE_PATH>
-						<EFI_TRUSTSTORE_PASSWORD>${env.EFI_TRUSTSTORE_PASSWORD}</EFI_TRUSTSTORE_PASSWORD>
+						<EFI_TRUSTSTORE_PATH>src/test/resources/test-cert.p12</EFI_TRUSTSTORE_PATH>
+						<EFI_TRUSTSTORE_PASSWORD>changeit</EFI_TRUSTSTORE_PASSWORD>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
