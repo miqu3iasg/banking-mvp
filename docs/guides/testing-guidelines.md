@@ -58,8 +58,76 @@ The `e2e-test` profile runs against the Efí Bank sandbox and **requires real cr
 - Unit tests sit next to the package of the class under test, under `src/test/java/`.
 - Integration tests use the `IT` suffix (e.g. `ApiKeyRepositoryIT`, `UserServiceIT`).
 - Controller/web tests use `Test` or `IT` suffix (e.g. `PixWebhookControllerTest`, `BoletoWebhookIntegrationTest`).
+- E2E tests use the `E2eTest` suffix and run under the `e2e-test` profile.
 - Test support lives in `src/test/java/com/miqu3iasg/banking_mvp/shared/support/`.
 - Authentication fixtures live in `src/test/java/com/miqu3iasg/banking/auth/fixture/`.
+- k6 load test scenarios live in `tests/load/`.
+
+---
+
+### Required environment variables by test category
+
+| Variable | Required for | Purpose | Value source |
+|----------|-------------|---------|-------------|
+| `EFI_TRUSTSTORE_PATH` | Integration, E2E | PKCS#12 truststore for Efí Bank server certificate validation | `src/test/resources/test-cert.p12` (integration) or JDK cacerts (E2E) |
+| `EFI_TRUSTSTORE_PASSWORD` | Integration, E2E | Truststore password | `changeit` |
+| `EFI_CLIENT_ID` | E2E | Efí Bank OAuth client ID | `.env` |
+| `EFI_CLIENT_SECRET` | E2E | Efí Bank OAuth client secret | `.env` |
+| `EFI_CERT_PATH` | E2E | PKCS#12 client certificate path | `.env` |
+| `EFI_CERT_PASSWORD` | E2E | Client certificate password | `.env` |
+| `EFI_PIX_KEY` | E2E | Default PIX key for charge creation | `.env` |
+| `EFI_WEBHOOK_URL` | E2E | Public webhook URL for PIX callbacks | `.env` |
+| `EFI_BOLETO_NOTIFICATION_URL` | E2E | Webhook URL for boleto notifications | `.env` |
+
+---
+
+### Environment preparation sequence (per shell session)
+
+**Step 1 — Install prerequisites**
+
+Java 21, Maven 3.9+ (wrapper included), Docker Compose.
+
+**Step 2 — Start infrastructure**
+
+```bash
+docker compose up -d
+```
+
+This starts PostgreSQL 17, Redis 7, Prometheus, Grafana, and Jaeger. Verify health:
+
+```bash
+pg_isready -h localhost -p 5434 -U test
+redis-cli -h localhost -p 6379 ping
+```
+
+**Step 3 — Load credentials into the current shell**
+
+Credential values must reach the actual test process. Export them in the same shell where Maven runs:
+
+```bash
+set +x
+set -a
+source .env.local   # or your secret source
+set +a
+```
+
+Verify required variables are present without printing values:
+
+```bash
+: "${EFI_TRUSTSTORE_PATH:?Missing EFI_TRUSTSTORE_PATH}"
+: "${EFI_TRUSTSTORE_PASSWORD:?Missing EFI_TRUSTSTORE_PASSWORD}"
+```
+
+> **Common mistake:** Running `export` in one shell and then launching Maven in a different shell does not preserve the variables. Always export and run tests in the same shell session.
+
+**Step 4 — Activate the correct Spring profile**
+
+- `integration-test` — integration tests with Testcontainers PostgreSQL 17 + Redis 7
+- `e2e-test` — E2E tests against Efí Bank sandbox
+
+**Step 5 — Execute tests**
+
+See section 6 for exact commands.
 
 ---
 
@@ -84,26 +152,188 @@ The `e2e-test` profile runs against the Efí Bank sandbox and **requires real cr
 
 ## 6. How to run tests
 
-```bash
-# All tests (unit + integration with Testcontainers)
-./mvnw test
+All commands run from the repository root using the Maven wrapper (`./mvnw`). Export required environment variables **in the same shell** before running Maven.
 
-# Only integration tests (integration-test profile)
+### Unit tests
+
+No infrastructure or credentials required.
+
+```bash
+./mvnw test
+```
+
+### Integration tests (Testcontainers + real PostgreSQL 17 + Redis 7)
+
+Requires Docker and Testcontainers. Start Docker Compose first:
+
+```bash
+docker compose up -d
+```
+
+Export trust store variables (required by `EfiWebClientConfig.buildTrustManagerFactory()`):
+
+```bash
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
+```
+
+Run integration tests:
+
+```bash
+./mvnw test -Dspring.profiles.active=integration-test
+```
+
+Run a single integration test class:
+
+```bash
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
+./mvnw test -Dtest=AccountServiceIntegrationTest -Dspring.profiles.active=integration-test
+```
+
+### E2E tests (Efí Bank sandbox)
+
+Requires real Efí Bank sandbox credentials and network access to `pix-h.api.efipay.com.br` / `boleto-h.api.efipay.com.br`. Use the JDK cacerts truststore (contains Efí Bank server CA):
+
+```bash
+export EFI_CLIENT_ID='...'
+export EFI_CLIENT_SECRET='...'
+export EFI_CERT_PATH='file:/path/to/certificate.p12'
+export EFI_CERT_PASSWORD=''
+export EFI_PIX_KEY='...'
+export EFI_WEBHOOK_URL='https://example.com/webhook/pix?ignorar='
+export EFI_BOLETO_NOTIFICATION_URL='https://example.com/webhook/boleto'
+export EFI_TRUSTSTORE_PATH=/path/to/java/lib/security/cacerts
+export EFI_TRUSTSTORE_PASSWORD=changeit
+```
+
+Run E2E tests:
+
+```bash
+./mvnw test -Dspring.profiles.active=e2e-test
+```
+
+Run a single E2E test class:
+
+```bash
+./mvnw test -Dtest=EfiAuthGatewayE2eTest -Dspring.profiles.active=e2e-test \
+  -DEFI_TRUSTSTORE_PATH=/path/to/java/lib/security/cacerts \
+  -DEFI_TRUSTSTORE_PASSWORD=changeit
+```
+
+### Architecture tests
+
+No external infrastructure required:
+
+```bash
+./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+```
+
+### k6 load / stress tests
+
+Requires k6 installed and the application running (dev profile). Scenarios live in `tests/load/`:
+
+```bash
+k6 run tests/load/login.js
+k6 run tests/load/pix-charge.js
+k6 run tests/load/deposit-transfer.js
+k6 run tests/load/pix-webhook.js
+```
+
+### Complete local test suite
+
+Execute all applicable categories (unit + integration + architecture + E2E + k6):
+
+```bash
+# Unit + integration + architecture
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
 ./mvnw test -Dspring.profiles.active=integration-test
 
-# Only E2E tests (requires real Efí Bank credentials)
+# Architecture
+./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+
+# E2E (requires real credentials)
+export EFI_TRUSTSTORE_PATH=/path/to/java/lib/security/cacerts
+export EFI_TRUSTSTORE_PASSWORD=changeit
 ./mvnw test -Dspring.profiles.active=e2e-test
 
-# A single test class
-./mvnw test -Dtest=AccountServiceIntegrationTest
-
-# Compile without running tests
-./mvnw -q compile
+# k6 (requires running application)
+k6 run tests/load/*.js
 ```
+
+### Local testing vs CI testing
+
+The complete local test suite includes **all** applicable test categories. Standard GitHub Actions CI is deliberately limited to unit and integration tests:
+
+| Test category | Executed locally? | Executed in CI? | Reason for CI exclusion |
+|---------------|-------------------|-----------------|-------------------------|
+| Unit tests | Yes | Yes | — |
+| Integration tests (Testcontainers) | Yes | Yes | — |
+| Architecture tests | Yes | Yes | — |
+| E2E tests (Efí Bank sandbox) | Yes | **No** | Requires real Efí Bank sandbox credentials and network access |
+| k6 load / stress / performance | Yes | **No** | Requires k6 binary and a running application endpoint |
+
+E2E tests and k6 load tests **must remain executable locally**. They are not disabled, not excluded by build configuration, and their source files must not be deleted.
+
+CI runs `./mvnw test`. Because integration tests require `EFI_TRUSTSTORE_PATH` and `EFI_TRUSTSTORE_PASSWORD`, CI must provide these system properties for integration tests to execute successfully.
 
 ---
 
-## 7. How to interpret results
+## 7. Troubleshooting commands
+
+### Verify Docker and Testcontainers
+
+```bash
+# Docker daemon available
+docker info >/dev/null 2>&1 && echo "Docker OK" || echo "Docker NOT available"
+
+# Containers running
+docker compose ps
+
+# Testcontainers can pull images (during integration test execution)
+```
+
+### Verify service health
+
+```bash
+# PostgreSQL
+pg_isready -h localhost -p 5434 -U test
+
+# Redis
+redis-cli -h localhost -p 6379 ping
+```
+
+### Verify required variables without exposing values
+
+```bash
+: "${EFI_TRUSTSTORE_PATH:?Missing EFI_TRUSTSTORE_PATH}"
+: "${EFI_TRUSTSTORE_PASSWORD:?Missing EFI_TRUSTSTORE_PASSWORD}"
+echo "Required variables present"
+```
+
+### Inspect test execution reports
+
+```bash
+# Surefire reports are in target/surefire-reports/
+cat target/surefire-reports/*.txt
+```
+
+### Common mistakes
+
+| Mistake | Symptom | Fix |
+|---------|---------|-----|
+| Exported variables in one shell, ran Maven in another | Context fails to load (`EFI_TRUSTSTORE_PATH must be set`) | Export and run in the same shell session |
+| Wrong Spring profile | Wrong database configuration or no credentials | Use `-Dspring.profiles.active=integration-test` or `e2e-test` |
+| Missing trust store for integration tests | `EFI_TRUSTSTORE_PATH must be set to validate the Efí Bank server certificate (mTLS)` | Set `-DEFI_TRUSTSTORE_PATH` and `-DEFI_TRUSTSTORE_PASSWORD` |
+| Missing trust store for E2E tests | SSL handshake failure (`unable to find valid certification path`) | Use JDK cacerts as `EFI_TRUSTSTORE_PATH` |
+| E2E `notification_url` validation error | 400 BAD_REQUEST from Efí Bank sandbox | Export `EFI_BOLETO_NOTIFICATION_URL` and `EFI_WEBHOOK_URL` |
+| Assuming `mvn test` ran all tests | Surefire reports show only a subset | Check `target/surefire-reports/` for actual test counts |
+
+---
+
+## 8. How to interpret results
+
 
 - `BUILD SUCCESS`: all tests passed.
 - `BUILD FAILURE`: check `target/surefire-reports/` for details of each failure.
@@ -111,7 +341,7 @@ The `e2e-test` profile runs against the Efí Bank sandbox and **requires real cr
 
 ---
 
-## 8. Coverage expectations
+## 9. Coverage expectations
 
 The project does not impose a formal minimum coverage percentage. The expectation is:
 
@@ -121,7 +351,7 @@ The project does not impose a formal minimum coverage percentage. The expectatio
 
 ---
 
-## 9. Test requirements for bug fixes
+## 10. Test requirements for bug fixes
 
 - The regression test is written **before** the fix (TDD) and fails for the right cause.
 - The test and the fix go in the **same commit** (to keep history green).
@@ -129,7 +359,7 @@ The project does not impose a formal minimum coverage percentage. The expectatio
 
 ---
 
-## 10. Test requirements for new features
+## 11. Test requirements for new features
 
 - Every new mutating endpoint requires an idempotency test (`X-Idempotency-Key`).
 - Every new flow that emits events requires an outbox test.
@@ -138,7 +368,7 @@ The project does not impose a formal minimum coverage percentage. The expectatio
 
 ---
 
-## 11. Guidelines to avoid flaky tests
+## 12. Guidelines to avoid flaky tests
 
 - Do not use `Thread.sleep` for synchronization. Use Awaitility (`await().atMost(...).until(...)`).
 - Do not depend on wall-clock time for timing assertions; use reasonable margins.
@@ -148,7 +378,7 @@ The project does not impose a formal minimum coverage percentage. The expectatio
 
 ---
 
-## 12. Examples based on project tests
+## 13. Examples based on project tests
 
 Idempotent deposit scenario (example based on existing tests):
 
@@ -189,6 +419,6 @@ void concurrentTransfersBetweenSamePairDoNotDeadlock() throws Exception {
 
 ---
 
-## 13. For AI agents
+## 14. For AI agents
 
 When writing tests, follow the patterns above: use `AbstractIntegrationTestSupport` for integration tests, write the test first (TDD), include idempotency tests for mutating operations, avoid `Thread.sleep`, and never report execution results you did not actually perform.
