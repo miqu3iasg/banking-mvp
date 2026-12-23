@@ -23,7 +23,7 @@ jobs:
         env:
           EFI_TRUSTSTORE_PATH: src/test/resources/test-cert.p12
           EFI_TRUSTSTORE_PASSWORD: changeit
-        run: ./mvnw test -Dtest='!**/*E2eTest' -Dtestcontainers.reaper.enable=false
+        run: ./mvnw test -Dtest='!**/*E2eTest' -DEFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12 -DEFI_TRUSTSTORE_PASSWORD=changeit -Dtestcontainers.reaper.enable=false
 
       - name: Upload test reports
         if: always()
