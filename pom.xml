@@ -666,6 +666,13 @@
 							</reports>
 							<outputDirectory>${project.build.directory}/pit-reports</outputDirectory>
 						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.pitest</groupId>
+								<artifactId>pitest-junit5-plugin</artifactId>
+								<version>0.13</version>
+							</dependency>
+						</dependencies>
 					</plugin>
 				</plugins>
 			</build>

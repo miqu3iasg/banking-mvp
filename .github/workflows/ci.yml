@@ -20,7 +20,7 @@ jobs:
           cache: 'maven'
 
       - name: Build and test (regression suite)
-        run: ./mvnw test
+        run: ./mvnw test -DEFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12 -DEFI_TRUSTSTORE_PASSWORD=changeit
 
       - name: Upload test reports
         if: always()
