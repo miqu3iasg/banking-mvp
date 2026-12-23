@@ -406,6 +406,18 @@
 				</executions>
 			</plugin>
 
+			<!-- Surefire: pass environment variables as system properties to forked test JVMs -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<EFI_TRUSTSTORE_PATH>${env.EFI_TRUSTSTORE_PATH}</EFI_TRUSTSTORE_PATH>
+						<EFI_TRUSTSTORE_PASSWORD>${env.EFI_TRUSTSTORE_PASSWORD}</EFI_TRUSTSTORE_PASSWORD>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+
 			<!-- Spotless: Google Java Format (apply + check via dedicated commands) -->
 			<plugin>
 				<groupId>com.diffplug.spotless</groupId>
