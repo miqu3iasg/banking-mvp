@@ -189,6 +189,6 @@ class EfiWebClientConfigTest {
      * the environment, so clearing here does not affect other test classes.
      */
     private static void clearEnvironmentVariable(String name) {
-        ProcessBuilder.environment().remove(name);
+        new ProcessBuilder().environment().remove(name);
     }
 }
