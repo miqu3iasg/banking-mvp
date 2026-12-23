@@ -15,28 +15,46 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Class RefreshTokenService. */
+/**
+ * Refresh token lifecycle management with token family rotation and theft detection.
+ *
+ * <p>Each user session gets a token family (identified by {@code familyId}). On every use, the
+ * current token is revoked and a new token is issued in the same family (rotation). This prevents
+ * token replay and enables theft detection:
+ *
+ * <ul>
+ *   <li>If an attacker steals a refresh token and uses it, the legitimate user's next rotation will
+ *       find an active token in the same family — triggering family-wide revocation ({@code
+ *       AUTH_010}).
+ *   <li>Rotation uses {@code REPEATABLE_READ} isolation with pessimistic locking to prevent
+ *       concurrent rotation races.
+ * </ul>
+ *
+ * <p>Tokens are stored as SHA-256 hashes (via {@link HashingService#hashToken}). Raw tokens are
+ * never persisted. TTL and max concurrent sessions are configurable via {@code auth.jwt} and {@code
+ * auth.session} properties.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
 
-    /** The Revoke Reason Rotation. */
+    /** Revocation reason: normal rotation. */
     private static final String REVOKE_REASON_ROTATION = "ROTATION";
 
-    /** The Revoke Reason Family Reuse. */
+    /** Revocation reason: token reuse detected (theft). */
     private static final String REVOKE_REASON_FAMILY_REUSE = "FAMILY_REUSE";
 
-    /** The Revoke Reason Family Attack. */
+    /** Revocation reason: family attack detected (all family tokens revoked). */
     private static final String REVOKE_REASON_FAMILY_ATTACK = "FAMILY_REUSE_DETECTED";
 
-    /** The Refresh Token Repository. */
+    /** Repository for refresh token persistence. */
     private final RefreshTokenRepository refreshTokenRepository;
 
-    /** The Auth Properties. */
+    /** JWT/session configuration. */
     private final AuthProperties authProperties;
 
-    /** The Hashing Service. */
+    /** Hashing service for token hashing and secure token generation. */
     private final HashingService hashingService;
 
     @Transactional
@@ -71,6 +89,19 @@ public class RefreshTokenService {
         return new RefreshTokenCreationResult(entity, rawToken);
     }
 
+    /**
+     * Rotates a refresh token: revokes the current token and issues a new one in the same family.
+     *
+     * <p>Uses pessimistic locking ({@code REPEATABLE_READ}) to prevent concurrent rotation. Detects
+     * token theft by checking for other active tokens in the same family — if found, revokes the
+     * entire family and throws {@code AUTH_010}.
+     *
+     * @param currentToken the token being rotated (must be valid and not revoked)
+     * @param ipHash current request IP hash
+     * @param userAgentHash current request user agent hash
+     * @return the new refresh token entity
+     * @throws TokenException if token is invalid, revoked, or theft detected ({@code AUTH_010})
+     */
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public RefreshToken rotateRefreshToken(
             RefreshToken currentToken, String ipHash, String userAgentHash) {
@@ -136,6 +167,14 @@ public class RefreshTokenService {
         return newResult.entity();
     }
 
+    /**
+     * Validates a raw refresh token: hashes it, looks up the token hash, checks expiry and
+     * revocation status. Updates {@code lastUsedAt} on success.
+     *
+     * @param rawToken the raw token string from the client
+     * @return the refresh token entity if valid
+     * @throws TokenException if token not found, expired, or revoked ({@code AUTH_007})
+     */
     @Transactional
     public RefreshToken validateRefreshToken(String rawToken) {
         String tokenHash = hashingService.hashToken(rawToken);
@@ -158,6 +197,12 @@ public class RefreshTokenService {
         return token;
     }
 
+    /**
+     * Revokes a single refresh token with a reason.
+     *
+     * @param token the token to revoke
+     * @param reason the revocation reason (e.g., "LOGOUT", "ADMIN_REVOKE")
+     */
     @Transactional
     public void revokeToken(RefreshToken token, String reason) {
         token.setRevoked(true);
@@ -167,28 +212,64 @@ public class RefreshTokenService {
         log.debug("Revoked refresh token {} (reason: {})", token.getId(), reason);
     }
 
+    /**
+     * Revokes all active refresh tokens for a user. Used on password change, account deletion, or
+     * security events.
+     *
+     * @param userId the user ID
+     * @param reason the revocation reason
+     */
     @Transactional
     public void revokeAllUserTokens(UUID userId, String reason) {
         int count = refreshTokenRepository.revokeAllUserTokens(userId, Instant.now(), reason);
         log.info("Revoked {} refresh token(s) for user {} (reason: {})", count, userId, reason);
     }
 
+    /**
+     * Revokes all tokens in a family. Used when token theft is detected.
+     *
+     * @param familyId the token family ID
+     * @param reason the revocation reason
+     */
     @Transactional
     public void revokeTokenFamily(UUID familyId, String reason) {
         int count = refreshTokenRepository.revokeFamilyTokens(familyId, Instant.now(), reason);
         log.debug("Revoked {} token(s) in family {} (reason: {})", count, familyId, reason);
     }
 
+    /**
+     * Checks if a user has reached the maximum concurrent sessions limit.
+     *
+     * @param userId the user ID
+     * @return {@code true} if at or above the limit
+     */
     public boolean hasExceededSessionLimit(UUID userId) {
         long active = refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
 
         return active >= authProperties.getSession().getMaxConcurrentSessions();
     }
 
+    /**
+     * Returns the count of active refresh tokens for a user.
+     *
+     * @param userId the user ID
+     * @return active token count
+     */
     public int getActiveTokenCount(UUID userId) {
         return (int) refreshTokenRepository.countActiveTokensByUser(userId, Instant.now());
     }
 
+    /**
+     * Creates a new refresh token within an existing family (used during rotation).
+     *
+     * @param userId the user ID
+     * @param familyId the existing family ID
+     * @param originalIpHash the IP hash from the first token in the family
+     * @param currentIpHash the current request IP hash
+     * @param userAgentHash the current request user agent hash
+     * @param deviceFingerprint the device fingerprint
+     * @return the new token entity and raw token
+     */
     private RefreshTokenCreationResult createRefreshTokenInFamily(
             UUID userId,
             UUID familyId,
@@ -219,5 +300,12 @@ public class RefreshTokenService {
         return new RefreshTokenCreationResult(entity, rawToken);
     }
 
+    /**
+     * Result of refresh token creation containing the persisted entity and the raw token (only
+     * returned once to the client).
+     *
+     * @param entity the persisted refresh token
+     * @param rawToken the raw token string for client delivery
+     */
     public record RefreshTokenCreationResult(RefreshToken entity, String rawToken) {}
 }
