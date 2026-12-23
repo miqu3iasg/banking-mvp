@@ -216,18 +216,12 @@ public class EfiWebClientConfig {
     private TrustManagerFactory buildTrustManagerFactory() throws IOException {
         String trustStorePath = System.getProperty(TRUSTSTORE_PATH_PROPERTY);
         if (trustStorePath == null || trustStorePath.isBlank()) {
-            trustStorePath = System.getenv(TRUSTSTORE_PATH_PROPERTY);
-        }
-        if (trustStorePath == null || trustStorePath.isBlank()) {
             throw new IllegalStateException(
                     TRUSTSTORE_PATH_PROPERTY
                             + " must be set to validate the Efí Bank server certificate (mTLS)");
         }
 
         String trustStorePassword = System.getProperty(TRUSTSTORE_PASSWORD_PROPERTY);
-        if (trustStorePassword == null || trustStorePassword.isBlank()) {
-            trustStorePassword = System.getenv(TRUSTSTORE_PASSWORD_PROPERTY);
-        }
         if (trustStorePassword == null || trustStorePassword.isBlank()) {
             throw new IllegalStateException(
                     TRUSTSTORE_PASSWORD_PROPERTY
