@@ -137,6 +137,8 @@ class EfiWebClientConfigTest {
         // Given: No EFI_TRUSTSTORE_PATH set (server-cert validation is mandatory)
         System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+        clearEnvironmentVariable(TRUSTSTORE_PATH_PROPERTY);
+        clearEnvironmentVariable(TRUSTSTORE_PASSWORD_PROPERTY);
 
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
@@ -159,6 +161,7 @@ class EfiWebClientConfigTest {
         // Given: Truststore path set but no password
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+        clearEnvironmentVariable(TRUSTSTORE_PASSWORD_PROPERTY);
 
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
@@ -177,6 +180,25 @@ class EfiWebClientConfigTest {
         } finally {
             System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
             System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+        }
+    }
+
+    /**
+     * Clears an environment variable using reflection, since {@link System#clearEnv} does not
+     * exist. Each Surefire forked JVM gets a fresh copy of the environment, so clearing here does
+     * not affect other test classes.
+     */
+    private static void clearEnvironmentVariable(String name) {
+        try {
+            java.lang.reflect.Field field =
+                    Class.forName("java.lang.ProcessEnvironment")
+                            .getDeclaredField("theEnvironment");
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, String> env = (java.util.Map<String, String>) field.get(null);
+            env.remove(name);
+        } catch (Exception e) {
+            // Environment variable clearing not supported on this platform
         }
     }
 }
