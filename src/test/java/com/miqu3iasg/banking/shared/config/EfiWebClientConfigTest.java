@@ -184,21 +184,11 @@ class EfiWebClientConfigTest {
     }
 
     /**
-     * Clears an environment variable using reflection, since {@link System#clearEnv} does not
-     * exist. Each Surefire forked JVM gets a fresh copy of the environment, so clearing here does
-     * not affect other test classes.
+     * Clears an environment variable using {@link ProcessBuilder#environment()}, which returns a
+     * modifiable view of the process environment. Each Surefire forked JVM gets a fresh copy of
+     * the environment, so clearing here does not affect other test classes.
      */
     private static void clearEnvironmentVariable(String name) {
-        try {
-            java.lang.reflect.Field field =
-                    Class.forName("java.lang.ProcessEnvironment")
-                            .getDeclaredField("theEnvironment");
-            field.setAccessible(true);
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, String> env = (java.util.Map<String, String>) field.get(null);
-            env.remove(name);
-        } catch (Exception e) {
-            // Environment variable clearing not supported on this platform
-        }
+        ProcessBuilder.environment().remove(name);
     }
 }
