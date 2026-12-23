@@ -24,44 +24,61 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Class JwtKeyProvider. */
+/**
+ * Manages RSA key pairs for RS256 JWT signing and verification.
+ *
+ * <p>Supports two modes:
+ *
+ * <ul>
+ *   <li><b>External keys (production):</b> Loads PEM/DER keys from filesystem paths configured via
+ *       {@code auth.jwt.public-key-path} and {@code auth.jwt.private-key-path}. Keys should be
+ *       sourced from Vault, AWS KMS, or equivalent. File permissions are restricted to owner-only.
+ *   <li><b>Generated keys (dev/test):</b> Generates a new 4096-bit RSA key pair on startup,
+ *       persists to {@code data/keys/}, and reuses on restart. Not suitable for production.
+ * </ul>
+ *
+ * <p>Key rotation creates a new key pair, promotes the current to "previous", and updates the
+ * timestamp. {@link JwtService} maintains parsers for both keys during the overlap window. The
+ * {@code kid} header (SHA-256 of public key, truncated to 16 chars) identifies which key signed a
+ * token.
+ */
 @Component
 public class JwtKeyProvider {
 
-    /** The Log. */
+    /** Logger for key operations. */
     private static final Logger LOG = LoggerFactory.getLogger(JwtKeyProvider.class);
 
-    /** The Key Algorithm. */
+    /** RSA key algorithm. */
     private static final String KEY_ALGORITHM = "RSA";
 
-    /** The Signature Algorithm. */
+    /** Signature algorithm for RS256. */
     private static final String SIGNATURE_ALGORITHM = "SHA256withRSA";
 
-    /** The Public Key Path. */
+    /** Path to public key file (PEM or DER). Required in production. */
     @Value("${auth.jwt.public-key-path:}")
     private String publicKeyPath;
 
-    /** The Private Key Path. */
+    /** Path to private key file (PEM or DER). Required in production. */
     @Value("${auth.jwt.private-key-path:}")
     private String privateKeyPath;
 
-    /** The Key Size. */
+    /** RSA key size in bits (default 4096). */
     @Value("${auth.jwt.key-size:4096}")
     private int keySize;
 
-    /** The Key Rotation Timestamp. */
+    /** Current private key for signing. */
     @Getter private PrivateKey privateKey;
 
-    /** The publicKey. */
+    /** Current public key for verification. */
     @Getter private PublicKey publicKey;
 
-    /** The currentKeyPair. */
+    /** Current key pair (public + private). */
     @Getter private KeyPair currentKeyPair;
 
-    /** The previousKeyPair. */
+    /** Previous key pair, retained during rotation overlap for token validation. */
     @Getter private KeyPair previousKeyPair;
 
-    /** The keyRotationTimestamp. */
+    /** Timestamp of last key rotation (millis since epoch). */
     private long keyRotationTimestamp;
 
     @PostConstruct
@@ -84,17 +101,38 @@ public class JwtKeyProvider {
         }
     }
 
+    /**
+     * Detects if running in a production profile by checking SPRING_PROFILES_ACTIVE.
+     *
+     * @return {@code true} if profile contains "prod" or "production"
+     */
     private boolean isProductionProfile() {
         String activeProfiles = System.getenv("SPRING_PROFILES_ACTIVE");
         return activeProfiles != null
                 && (activeProfiles.contains("prod") || activeProfiles.contains("production"));
     }
 
+    /**
+     * Loads keys from configured file paths.
+     *
+     * @throws IOException if files cannot be read
+     * @throws NoSuchAlgorithmException if RSA algorithm unavailable
+     * @throws InvalidKeySpecException if key encoding is invalid
+     */
     private void loadKeysFromFiles()
             throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
         loadKeysFromFiles(publicKeyPath, privateKeyPath);
     }
 
+    /**
+     * Loads RSA key pair from PEM/DER files.
+     *
+     * @param pubPath public key file path
+     * @param privPath private key file path
+     * @throws IOException if files cannot be read
+     * @throws NoSuchAlgorithmException if RSA algorithm unavailable
+     * @throws InvalidKeySpecException if key encoding is invalid
+     */
     private void loadKeysFromFiles(String pubPath, String privPath)
             throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
         byte[] publicKeyBytes = Files.readAllBytes(Path.of(pubPath));
@@ -110,6 +148,15 @@ public class JwtKeyProvider {
         this.currentKeyPair = new KeyPair(publicKey, privateKey);
     }
 
+    /**
+     * Generates a new 4096-bit RSA key pair and persists to {@code data/keys/}. Reuses existing
+     * keys if valid files are found.
+     *
+     * <p>Private key file permissions: owner read/write only. Public key: owner read only.
+     *
+     * @throws NoSuchAlgorithmException if RSA unavailable
+     * @throws IOException if directory creation or file write fails
+     */
     void generateKeys() throws NoSuchAlgorithmException, IOException {
         Path keyDir = Path.of("data/keys");
 
@@ -149,6 +196,10 @@ public class JwtKeyProvider {
                         + "For production, use Vault or KMS via auth.jwt.public-key-path / auth.jwt.private-key-path.");
     }
 
+    /**
+     * Applies restrictive file permissions to configured key files (owner read for public, owner
+     * read/write for private). Best-effort; logs warnings on failure.
+     */
     private void correctKeyFilePermissions() {
         if (publicKeyPath != null && !publicKeyPath.isEmpty()) {
             Path pubKeyPath = Path.of(publicKeyPath);
@@ -177,6 +228,11 @@ public class JwtKeyProvider {
         }
     }
 
+    /**
+     * Performs key rotation: promotes current key pair to "previous", generates a new current key
+     * pair, and records the rotation timestamp. The previous key remains valid for token
+     * verification until all tokens signed with it expire.
+     */
     public void rotateKeys() {
         previousKeyPair = currentKeyPair;
         try {
@@ -193,6 +249,12 @@ public class JwtKeyProvider {
         }
     }
 
+    /**
+     * Checks if a token (by issued-at timestamp) was signed with the previous (rotated) key.
+     *
+     * @param tokenIssuedAt the token's {@code iat} claim in milliseconds
+     * @return {@code true} if token predates the last rotation and a previous key exists
+     */
     public boolean isKeyFromRotation(long tokenIssuedAt) {
         if (previousKeyPair == null || keyRotationTimestamp == 0) {
             return false;
@@ -200,6 +262,12 @@ public class JwtKeyProvider {
         return tokenIssuedAt < keyRotationTimestamp;
     }
 
+    /**
+     * Returns the appropriate public key for verifying a token issued at the given time.
+     *
+     * @param issuedAt token issuance timestamp (millis)
+     * @return the public key that signed the token
+     */
     public PublicKey getKeyForToken(long issuedAt) {
         if (isKeyFromRotation(issuedAt) && previousKeyPair != null) {
             return previousKeyPair.getPublic();
@@ -207,6 +275,12 @@ public class JwtKeyProvider {
         return currentKeyPair.getPublic();
     }
 
+    /**
+     * Computes the Key ID ({@code kid}) as a URL-safe Base64-encoded SHA-256 hash of the current
+     * public key, truncated to 16 characters. Included in JWT header for key identification.
+     *
+     * @return the key ID string
+     */
     public String getKeyId() {
         try {
             return Base64.getUrlEncoder()
