@@ -60,7 +60,7 @@ jobs:
         run: ./mvnw spotless:check || true
 
       - name: "Architectural validation: ArchUnit"
-        run: ./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+        run: ./mvnw test -Dtest='*ArchitectureTest' -DfailIfNoTests=false
 
       - name: Coverage report (JaCoCo)
         run: ./mvnw -P coverage verify -DskipTests
@@ -103,6 +103,22 @@ jobs:
     needs: build-and-test
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: 'maven'
+
+      # Populate the local Maven cache before scanning. Trivy's Maven scanner
+      # reads dependency POMs from the local repository; without them it queries
+      # remote Maven Central, which rate-limits the GitHub-hosted runner
+      # (HTTP 429) and fails the scan. Resolving dependencies first caches every
+      # POM locally so Trivy scans entirely from the cache, as Trivy's own
+      # guidance recommends.
+      - name: Populate local Maven cache
+        run: ./mvnw -q -DskipTests dependency:resolve
 
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@master
