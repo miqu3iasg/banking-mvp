@@ -672,10 +672,6 @@
 								<param>toString</param>
 							</excludedMethods>
 							<threads>4</threads>
-							<reports>
-								<report>html</report>
-								<report>csv</report>
-							</reports>
 							<outputDirectory>${project.build.directory}/pit-reports</outputDirectory>
 						</configuration>
 						<dependencies>
