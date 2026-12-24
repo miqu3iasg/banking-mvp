@@ -5,7 +5,7 @@ import com.miqu3iasg.banking.auth.api.dto.CreateApiKeyRequest;
 import com.miqu3iasg.banking.auth.api.dto.CreateApiKeyResponse;
 import com.miqu3iasg.banking.auth.api.dto.RotateApiKeyResponse;
 import com.miqu3iasg.banking.auth.domain.ApiKey;
-import com.miqu3iasg.banking.auth.domain.User;
+import com.miqu3iasg.banking.auth.security.AuthenticatedUser;
 import com.miqu3iasg.banking.auth.service.ApiKeyService;
 import com.miqu3iasg.banking.auth.service.ApiKeyService.ApiKeyCreationResult;
 import java.util.List;
@@ -16,8 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,14 +39,13 @@ public class ApiKeyController {
     @PostMapping
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<CreateApiKeyResponse> createApiKey(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @RequestBody CreateApiKeyRequest request) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        User user = (User) authentication.getPrincipal();
+        UUID ownerId = authenticatedUser.getUserIdAsUUID();
 
         ApiKeyCreationResult result =
                 apiKeyService.createApiKey(
-                        user.getId(),
+                        ownerId,
                         request.getName(),
                         request.getDescription(),
                         request.getScopes(),
@@ -67,18 +65,17 @@ public class ApiKeyController {
                         .createdAt(result.apiKey().getCreatedAt())
                         .build();
 
-        log.info("API key created for user: {}", user.getId());
+        log.info("API key created for user: {}", ownerId);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<List<ApiKeySummaryResponse>> listApiKeys() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    public ResponseEntity<List<ApiKeySummaryResponse>> listApiKeys(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        UUID ownerId = authenticatedUser.getUserIdAsUUID();
 
-        User user = (User) authentication.getPrincipal();
-
-        List<ApiKey> keys = apiKeyService.listApiKeys(user.getId());
+        List<ApiKey> keys = apiKeyService.listApiKeys(ownerId);
         List<ApiKeySummaryResponse> response =
                 keys.stream().map(this::toSummaryResponse).collect(Collectors.toList());
 
@@ -87,13 +84,13 @@ public class ApiKeyController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<ApiKeySummaryResponse> getApiKey(@PathVariable UUID id) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        User user = (User) authentication.getPrincipal();
+    public ResponseEntity<ApiKeySummaryResponse> getApiKey(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable UUID id) {
+        UUID ownerId = authenticatedUser.getUserIdAsUUID();
 
         ApiKey key =
-                apiKeyService.listApiKeys(user.getId()).stream()
+                apiKeyService.listApiKeys(ownerId).stream()
                         .filter(k -> k.getId().equals(id))
                         .findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("API key not found"));
@@ -103,32 +100,33 @@ public class ApiKeyController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('USER')")
-    public ResponseEntity<Void> revokeApiKey(@PathVariable UUID id, @RequestParam String reason) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        User user = (User) authentication.getPrincipal();
+    public ResponseEntity<Void> revokeApiKey(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable UUID id,
+            @RequestParam String reason) {
+        UUID ownerId = authenticatedUser.getUserIdAsUUID();
 
         ApiKey key =
-                apiKeyService.listApiKeys(user.getId()).stream()
+                apiKeyService.listApiKeys(ownerId).stream()
                         .filter(k -> k.getId().equals(id))
                         .findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("API key not found"));
 
         apiKeyService.revokeApiKey(id, reason);
-        log.info("API key revoked: {} by user: {}", id, user.getId());
+        log.info("API key revoked: {} by user: {}", id, ownerId);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/rotate")
     @PreAuthorize("hasRole('USER')")
     public ResponseEntity<RotateApiKeyResponse> rotateApiKey(
-            @PathVariable UUID id, @RequestParam int gracePeriodDays) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-
-        User user = (User) authentication.getPrincipal();
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @PathVariable UUID id,
+            @RequestParam int gracePeriodDays) {
+        UUID ownerId = authenticatedUser.getUserIdAsUUID();
 
         ApiKey key =
-                apiKeyService.listApiKeys(user.getId()).stream()
+                apiKeyService.listApiKeys(ownerId).stream()
                         .filter(k -> k.getId().equals(id))
                         .findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("API key not found"));
