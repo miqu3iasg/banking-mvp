@@ -2,6 +2,7 @@ package com.miqu3iasg.banking.auth.security;
 
 import com.miqu3iasg.banking.auth.domain.ApiKey;
 import com.miqu3iasg.banking.auth.service.ApiKeyService;
+import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +32,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>If no API key header is present, the filter chain continues (allows JWT auth to proceed).
  * Validation failures are thrown to be handled by {@link SecurityErrorHandler}.
+ *
+ * <p>Client IP resolution respects trusted proxies via {@code WebhookClientIpResolver}, so IP
+ * allowlist checks on API keys work correctly behind reverse proxies.
  */
 @Slf4j
 @Component
@@ -43,6 +47,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
     /** Service for API key validation and lookup. */
     private final ApiKeyService apiKeyService;
 
+    /** Resolves the client IP, honoring trusted proxies via {@code X-Forwarded-For}. */
+    private final WebhookClientIpResolver webhookClientIpResolver;
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -54,7 +61,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        String clientIp = request.getRemoteAddr();
+        String clientIp = webhookClientIpResolver.resolveClientIp(request);
 
         try {
             Optional<ApiKey> apiKeyOptional = apiKeyService.validateApiKey(rawKey, clientIp);
