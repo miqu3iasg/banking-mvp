@@ -228,6 +228,7 @@ public class AuthController {
     @Operation(summary = "Change password for authenticated user")
     public ResponseEntity<Map<String, String>> changePassword(
             @Valid @RequestBody PasswordChangeRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
             @AuthenticationPrincipal(expression = "userId") String userId,
             HttpServletRequest httpRequest) {
         String ipAddress = getClientIp(httpRequest);
@@ -243,6 +244,16 @@ public class AuthController {
 
         authenticationService.revokeAllTokensForUser(
                 java.util.UUID.fromString(userId), "PASSWORD_CHANGE");
+
+        // Blacklist the current access token so it is immediately invalidated
+        String accessToken =
+                authorization != null && authorization.startsWith("Bearer ")
+                        ? authorization.substring(7)
+                        : null;
+        if (accessToken != null) {
+            jwtService.blacklistToken(
+                    accessToken, jwtService.getRemainingTtlSeconds(accessToken));
+        }
 
         return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
     }
