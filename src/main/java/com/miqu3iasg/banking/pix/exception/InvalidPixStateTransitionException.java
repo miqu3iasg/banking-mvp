@@ -5,9 +5,11 @@ import com.miqu3iasg.banking.shared.exception.BusinessException;
 import java.util.Map;
 
 /**
- * Thrown when an invalid state transition is attempted on a PIX charge.
+ * Thrown when a PIX charge transition is not allowed by the status matrix.
  *
- * <p>Carries the {@link PixFaultCode#INVALID_PIX_STATE_TRANSITION} fault code.
+ * <p>Carries {@link PixFaultCode#INVALID_PIX_STATE_TRANSITION} (HTTP 422) and exposes {@code txid},
+ * {@code currentStatus} and {@code targetStatus} as fault details. Raised only by {@code
+ * PixCharge#markAsPaid}, {@code PixCharge#cancel} and {@code PixCharge#expire}.
  */
 public class InvalidPixStateTransitionException extends BusinessException {
 

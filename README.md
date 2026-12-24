@@ -158,7 +158,7 @@ sequenceDiagram
     IDEM->>IDEM: claimKey(key)?<br/>INSERT ... ON CONFLICT DO NOTHING
     alt Key already exists
         IDEM->>API: stored response (TransactionResponse)
-        API->>C: 201 + Location
+        API->>C: 201 Created
     else New key
         IDEM->>DEPS: deposit(key, request)
         DEPS->>REPO: findById(accountId) + @Version (optimistic lock)
@@ -171,7 +171,7 @@ sequenceDiagram
         DB->>TXN: committed
         DEPS->>IDEM: completeKey(key, response)
         DEPS->>API: TransactionResponse
-        API->>C: 201 + Location
+        API->>C: 201 Created
     end
 ```
 
@@ -199,7 +199,7 @@ sequenceDiagram
     API->>IDEM: execute(key, action)
     alt Idempotency hit
         IDEM->>API: stored PixChargeResponse
-        API->>C: 201 + Location
+        API->>C: 201 Created
     else New key
         API->>SVC: createCharge(accountId, request, key)
         SVC->>REPO: save(PixCharge{status: PENDING})
@@ -317,6 +317,7 @@ erDiagram
     }
 
     idempotency_keys {
+        varchar100 owner_id PK
         varchar100 idempotency_key PK
         text response_body
         varchar20 status
@@ -333,6 +334,7 @@ erDiagram
         varchar20 status
         int attempts
         timestamptz last_attempt_at
+        timestamptz next_attempt_at
         timestamptz processed_at
         timestamptz created_at
     }
@@ -522,15 +524,80 @@ This starts PostgreSQL 17, Redis 7, Prometheus, Grafana, and Jaeger.
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-**4. Run the tests**
+### 4. Run the tests
 
+**Important:** All test execution commands must run in the same shell session where environment variables were exported. Exporting variables in one shell and running Maven in another does not preserve them.
+
+**Integration tests** (require Docker for Testcontainers + trust store):
 ```bash
-# Integration (requires Docker for Testcontainers)
-./mvnw test -Dspring.profiles.active=integration-test
+# 1. Export required variables (from .env or your secret source)
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
 
-# E2E against Efí Bank sandbox (requires real credentials)
+# 2. Run integration tests
+./mvnw test -Dspring.profiles.active=integration-test
+```
+
+**E2E tests against Efí Bank sandbox** (require real credentials + trust store with Efí Bank server CA):
+```bash
+# 1. Export all required variables (from .env or your secret source)
+export EFI_CLIENT_ID='...'
+export EFI_CLIENT_SECRET='...'
+export EFI_CERT_PATH='file:/path/to/certificate.p12'
+export EFI_CERT_PASSWORD=''
+export EFI_PIX_KEY='...'
+export EFI_WEBHOOK_URL='https://example.com/webhook/pix?ignorar='
+export EFI_BOLETO_NOTIFICATION_URL='https://example.com/webhook/boleto'
+
+# 2. Use the JDK cacerts truststore (contains Efí Bank server CA)
+export EFI_TRUSTSTORE_PATH=/path/to/java/lib/security/cacerts
+export EFI_TRUSTSTORE_PASSWORD=changeit
+
+# 3. Run E2E tests
 ./mvnw test -Dspring.profiles.active=e2e-test
 ```
+
+**Unit tests only** (no infrastructure, no credentials required):
+```bash
+./mvnw test
+```
+
+**Architecture tests** (part of the suite, no external infrastructure):
+```bash
+./mvnw test -Dtest='*ArchitectureTest,*' -DfailIfNoTests=false
+```
+
+**k6 load tests** (require the application running in dev profile + k6 installed):
+```bash
+# Scenarios live in tests/load/
+k6 run tests/load/login.js
+k6 run tests/load/pix-charge.js
+k6 run tests/load/deposit-transfer.js
+k6 run tests/load/pix-webhook.js
+```
+
+**Complete local test suite** — unit + integration + E2E + architecture:
+```bash
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
+./mvnw test -Dspring.profiles.active=integration-test
+```
+
+### Local testing vs CI testing
+
+The complete local test suite includes **all** applicable test categories:
+
+| Test category | Executed locally? | Executed in CI? | Reason for CI exclusion |
+|---------------|-------------------|-----------------|-------------------------|
+| Unit tests | Yes | Yes | — |
+| Integration tests (Testcontainers) | Yes | Yes | — |
+| Architecture tests | Yes | Yes | — |
+| E2E tests (Efí Bank sandbox) | Yes | **No** | Requires real Efí Bank sandbox credentials and network access |
+| k6 load / stress / performance | Yes | **No** | Requires k6 binary and a running application endpoint |
+
+E2E tests and k6 load tests **must remain executable locally** even though they are excluded from standard GitHub Actions CI. They are not disabled, not excluded by build configuration, and their source files must not be deleted.
+
+CI runs `./mvnw test` against the default profile. Because integration tests require `EFI_TRUSTSTORE_PATH` and `EFI_TRUSTSTORE_PASSWORD`, CI must provide these system properties for integration tests to execute successfully.
 
 ### Infrastructure endpoints
 
@@ -654,22 +721,24 @@ Future initiatives should: establish per-tool baselines, enable `failOnViolation
 
 Business endpoints require `Authorization: Bearer <jwt>` or `Authorization: Bearer bk_<api-key>` (API Keys with scopes). Public endpoints: registration, login, password reset, webhooks (IP-restricted) and JWKS. Administrative access to `/actuator/**` requires the `ACTUATOR_ADMIN` role.
 
-| Variable                                  | Required | Example                                   | Purpose                                                     |
-| ----------------------------------------- | -------- | ----------------------------------------- | ----------------------------------------------------------- |
-| `POSTGRES_DB`                             | Yes      | `banking-mvp-db`                          | Database name                                               |
-| `POSTGRES_USER`                           | Yes      | `banking-mvp`                             | Database user                                               |
-| `POSTGRES_PASSWORD`                       | Yes      | `<strong-password>`                       | Database password                                           |
-| `EFI_CLIENT_ID`                           | Yes      | `Client_Id_...`                           | Efí Bank OAuth client ID                                    |
-| `EFI_CLIENT_SECRET`                       | Yes      | `Client_Secret_...`                       | Efí Bank OAuth client secret                                |
-| `EFI_CERT_PATH`                           | Yes      | `file:./certs/cert.p12`                   | PKCS#12 certificate path                                    |
-| `EFI_CERT_PASSWORD`                       | No       | `<certificate-password>`                  | Certificate password (empty if none)                        |
-| `EFI_WEBHOOK_URL`                         | Yes      | `https://<public-host>/v1/pix/webhook`    | Public URL for PIX callbacks                                |
-| `EFI_PIX_KEY`                             | No       | `<pix-key>`                               | Default PIX key for charge creation                         |
-| `EFI_BOLETO_NOTIFICATION_URL`             | No       | `https://<public-host>/v1/boleto/webhook` | Webhook URL for boleto notifications                        |
-| `JWT_PRIVATE_KEY_PATH`                    | No       | `./keys/private.pem`                      | Path to RS256 private key                                   |
-| `JWT_PUBLIC_KEY_PATH`                     | No       | `./keys/public.pem`                       | Path to RS256 public key                                    |
-| `AUTH_ENCRYPTION_KEY`                     | Yes*     | `<base64 of 32 bytes>`                    | AES-256-GCM key to encrypt TOTP secrets (*required for MFA) |
-| `MANAGEMENT_USER` / `MANAGEMENT_PASSWORD` | Yes      | `admin` / `********`                      | Basic auth for metrics endpoint (`/actuator/prometheus`)    |
+| Variable                        | Required | Example                                      | Purpose                                                                 |
+| ------------------------------- | -------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+| `POSTGRES_DB`                   | Yes      | `banking-mvp-db`                             | Database name                                                           |
+| `POSTGRES_USER`                 | Yes      | `banking-mvp`                                | Database user                                                           |
+| `POSTGRES_PASSWORD`             | Yes      | `<strong-password>`                          | Database password                                                       |
+| `EFI_CLIENT_ID`                 | Yes      | `Client_Id_...`                              | Efí Bank OAuth client ID                                                |
+| `EFI_CLIENT_SECRET`             | Yes      | `Client_Secret_...`                          | Efí Bank OAuth client secret                                            |
+| `EFI_CERT_PATH`                 | Yes      | `file:./certs/cert.p12`                      | PKCS#12 certificate path                                                |
+| `EFI_CERT_PASSWORD`             | No       | `<certificate-password>`                     | Certificate password (empty if none)                                    |
+| `EFI_WEBHOOK_URL`               | Yes      | `https://<public-host>/v1/pix/webhook`       | Public URL for PIX callbacks                                            |
+| `EFI_PIX_KEY`                   | No       | `<pix-key>`                                  | Default PIX key for charge creation                                     |
+| `EFI_BOLETO_NOTIFICATION_URL`   | No       | `https://<public-host>/v1/boleto/webhook`    | Webhook URL for boleto notifications                                    |
+| `EFI_TRUSTSTORE_PATH`           | Yes*     | `src/test/resources/test-cert.p12`           | PKCS#12 truststore for Efí Bank server certificate validation (*required for integration and E2E tests) |
+| `EFI_TRUSTSTORE_PASSWORD`       | Yes*     | `changeit`                                   | Truststore password (*required for integration and E2E tests)           |
+| `JWT_PRIVATE_KEY_PATH`          | No       | `./keys/private.pem`                         | Path to RS256 private key                                               |
+| `JWT_PUBLIC_KEY_PATH`           | No       | `./keys/public.pem`                          | Path to RS256 public key                                                |
+| `AUTH_ENCRYPTION_KEY`           | Yes*     | `<base64 of 32 bytes>`                       | AES-256-GCM key to encrypt TOTP secrets (*required for MFA)             |
+| `MANAGEMENT_USER` / `MANAGEMENT_PASSWORD` | Yes | `admin` / `********` | Basic auth for metrics endpoint (`/actuator/prometheus`)                |
 
 ---
 
@@ -782,7 +851,6 @@ All transaction endpoints require the `X-Idempotency-Key: <uuid>` header.
     "type": "TRANSFER_DEBIT",
     "amount": 300.0,
     "currency": "BRL",
-    "balanceAfter": 700.0,
     "status": "COMPLETED",
     "createdAt": "2024-06-15T12:00:00Z"
 }
@@ -1224,7 +1292,7 @@ HikariCP is configured with `maximum-pool-size=10` and `minimum-idle=2`, suitabl
 
 - **Outbox:** the processor runs on a single thread with a configurable interval; throughput scales with `interval-ms` and batch size tuning.
 - **OAuth tokens:** kept per instance; in horizontal deployments, each instance obtains its own token.
-- **Scheduled jobs:** multi-instance coordination already implemented via **ShedLock** (JDBC LockProvider, `shedlock` table) — only one instance runs each job at a time, with paginated processing and `REQUIRES_NEW` per item.
+- **Scheduled jobs:** multi-instance coordination already implemented via **ShedLock** (JDBC LockProvider, `shedlock` table) — only one instance runs each job at a time, with paginated processing where each item expires in its own `REQUIRES_NEW` transaction.
 - **Security state in Redis:** rate limiting, JWT blacklist, and lockout share state via Redis (atomic Lua script), with configurable fail-open/fail-closed (`auth.redis.fail-open=false` by default).
 - **PIX webhooks:** each notification is processed in an independent transaction, isolating failures between events in the same batch.
 

@@ -7,7 +7,9 @@ import java.util.Map;
 /**
  * Thrown when the compliance service is unavailable.
  *
- * <p>Carries the {@link ComplianceFaultCode#COMPLIANCE_SERVICE_UNAVAILABLE} fault code.
+ * <p>Carries the {@link ComplianceFaultCode#COMPLIANCE_SERVICE_UNAVAILABLE} fault code (HTTP 503).
+ * The gateway raises it for a BrasilAPI 400 or any other non-404 error, for a timeout, and for an
+ * empty response body.
  */
 public class ComplianceServiceUnavailableException extends BusinessException {
 

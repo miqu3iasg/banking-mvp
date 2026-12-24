@@ -202,7 +202,7 @@ The application listens on port `8085` (`server.port=8085` in `application.prope
 - PIX charge expiration: daily at 02:00 UTC.
 - Idempotency purge: daily at midnight (24h TTL).
 
-All use `ShedLock` (JDBC LockProvider, `shedlock` table) to ensure only one instance runs each scheduled job at a time, in multi-instance deployments, with paginated processing and `REQUIRES_NEW` per item.
+All use `ShedLock` (JDBC LockProvider, `shedlock` table) to ensure only one instance runs each scheduled job at a time, in multi-instance deployments, with paginated processing where each item is processed in its own transaction where needed.
 
 ---
 
@@ -220,7 +220,7 @@ All entities extend `AuditableEntity` (`createdBy`, `updatedBy`, `created_at`, `
 ### transaction
 
 - `Transaction`: id, account_id (FK), counterpart_account_id (FK, nullable), type, status, amount, currency_code, description, reference_id, idempotency_key, version.
-- `TransactionType`: DEPOSIT, WITHDRAWAL, TRANSFER_DEBIT, TRANSFER_CREDIT.
+- `TransactionType`: DEBIT, CREDIT, TRANSFER_DEBIT, TRANSFER_CREDIT.
 - `TransactionStatus`: PENDING, COMPLETED, FAILED, etc.
 
 ### pix
@@ -239,7 +239,7 @@ All entities extend `AuditableEntity` (`createdBy`, `updatedBy`, `created_at`, `
 ### Idempotency and outbox (shared)
 
 - `IdempotencyKey`: idempotency_key (varchar100, PK), response_body (text), status, operation_type, created_at, expires_at (24h TTL).
-- `OutboxEvent`: id (UUID), event_type, aggregate_id, payload (JSONB), status, attempts, last_attempt_at, processed_at, created_at.
+- `OutboxEvent`: id (UUID), event_type, aggregate_id, payload (JSONB), status, attempts, last_attempt_at, next_attempt_at, processed_at, created_at.
 - `OutboxStatus`: PENDING, PROCESSED, FAILED.
 
 ### auth (summary)
@@ -394,17 +394,32 @@ Production: `maximum-pool-size=20`, `minimum-idle=5`, `connection-timeout=30000`
 - **Awaitility**: asynchronous assertions.
 - `AbstractIntegrationTestSupport`: base class for integration tests (Testcontainers, `integration-test` profile, concurrency utilities `runConcurrent`/`runConcurrentTimed`, up to 12 threads, 30s timeout).
 - Custom architecture tests: `NoSystemUserIdInProductionTest`, `ServiceRequiresUserIdArchitectureTest`.
+- **Integration and E2E tests require `EFI_TRUSTSTORE_PATH` and `EFI_TRUSTSTORE_PASSWORD` JVM system properties** for mTLS server certificate validation via `EfiWebClientConfig.buildTrustManagerFactory()`. Integration tests use `src/test/resources/test-cert.p12`; E2E tests use JDK cacerts.
 - CI (`.github/workflows/ci.yml`): `./mvnw test` (JDK 21), `dev-profile-guard`, Trivy vulnerability scan (CRITICAL/HIGH), Docker image build and push to GHCR.
 - No formal minimum coverage; expectation: idempotency and transaction tests for mutating features, regression tests for bugs, concurrency scenarios for critical layers.
 - No `Thread.sleep` in tests; use Awaitility.
+
+### CI vs local test scope
+
+The complete local test suite includes **all** applicable test categories:
+
+| Test category | Executed locally? | Executed in CI? | Reason for CI exclusion |
+|---------------|-------------------|-----------------|-------------------------|
+| Unit tests | Yes | Yes | — |
+| Integration tests (Testcontainers) | Yes | Yes | — |
+| Architecture tests | Yes | Yes | — |
+| E2E tests (Efí Bank sandbox) | Yes | **No** | Requires real Efí Bank sandbox credentials and network access |
+| k6 load / stress / performance | Yes | **No** | Requires k6 binary and a running application endpoint |
+
+E2E tests and k6 load tests must remain executable locally even though excluded from CI.
 
 ---
 
 ## 14. Build and deployment
 
 - Build: `./mvnw compile` / `./mvnw package -DskipTests`.
-- Tests: `./mvnw test -Dspring.profiles.active=integration-test`.
-- E2E: `./mvnw test -Dspring.profiles.active=e2e-test` (real credentials).
+- Integration tests: `./mvnw test -Dspring.profiles.active=integration-test` with `-DEFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12 -DEFI_TRUSTSTORE_PASSWORD=changeit`.
+- E2E: `./mvnw test -Dspring.profiles.active=e2e-test` (real credentials; use JDK cacerts as `EFI_TRUSTSTORE_PATH`).
 - Docker: multi-stage Dockerfile (build with Temurin 21 JDK, run with Temurin 21 JRE, non-root `banking` user, port 8085, `prod` profile).
 - CI builds and pushes to `ghcr.io/${{ github.repository }}` with SHA and ref tags; staging deploy (only `main`, `staging` environment).
 - `docker compose up -d` starts local infrastructure (PostgreSQL 17, Redis 7, Prometheus, Grafana, Jaeger).

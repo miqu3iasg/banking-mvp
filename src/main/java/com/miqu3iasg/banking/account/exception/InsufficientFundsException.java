@@ -8,27 +8,34 @@ import lombok.Getter;
 /**
  * Thrown when a debit or transfer would exceed the available balance.
  *
- * <p>Carries the {@link AccountFaultCode#INSUFFICIENT_FUNDS} fault code with the account ID,
- * required amount, available amount, and shortfall in context.
+ * <p>Carries the {@link AccountFaultCode#INSUFFICIENT_FUNDS} fault code (HTTP 422) with the account
+ * ID, required amount, available amount and shortfall in the context. The shortfall is computed as
+ * {@code required - available}; both amounts must share a currency or {@code Money.subtract} fails.
+ *
+ * <p>{@code Account} builds the account ID with {@code getId().toString()}, so this exception is
+ * only raised for a persisted account.
  */
 @Getter
 public class InsufficientFundsException extends BusinessException {
 
-    /** The Account. */
+    /** Identifier of the account that lacks funds, as a string. */
     private final String accountId;
 
-    /** The Available. */
+    /** Balance available at the time of the failed operation. */
     private final Money available;
 
-    /** The Required. */
+    /** Amount the operation tried to move. */
     private final Money required;
 
     /**
      * Constructs an exception for insufficient funds.
      *
-     * @param accountIdValue the accountIdValue.
-     * @param requiredValue the requiredValue.
-     * @param availableValue the availableValue.
+     * <p>Does not check that the two amounts share a currency; a mismatch surfaces later, from the
+     * shortfall computation.
+     *
+     * @param accountIdValue the account identifier
+     * @param requiredValue the amount the operation tried to move
+     * @param availableValue the balance available at that moment
      */
     public InsufficientFundsException(
             String accountIdValue, Money requiredValue, Money availableValue) {

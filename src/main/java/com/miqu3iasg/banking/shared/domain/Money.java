@@ -11,8 +11,12 @@ import java.util.Objects;
 /**
  * Immutable monetary value object that encapsulates an amount and its currency.
  *
- * <p>All amounts are rounded to a fixed scale ({@link #SCALE}) using half-even rounding upon
- * construction. Negative amounts are not permitted.
+ * <p>All amounts are normalised to a fixed scale ({@link #SCALE}) with {@link #ROUNDING} in the
+ * canonical constructor, so values that differ only in {@link BigDecimal#scale()} compare and hash
+ * identically. Negative amounts are rejected, and {@link #subtract} refuses to produce one.
+ *
+ * <p>Arithmetic requires both operands to share the same currency; a mismatch fails with {@link
+ * CurrencyMismatchException} instead of converting.
  *
  * <p>This class is a {@code record} and is therefore immutable and thread-safe.
  *
@@ -21,13 +25,19 @@ import java.util.Objects;
  */
 public record Money(BigDecimal amount, Currency currency) {
 
-    /** The Brazilian Real currency constant. */
+    /** Brazilian Real ({@code BRL}), the platform's default currency. */
     public static final Currency BRL = Currency.getInstance("BRL");
 
-    /** The rounding mode applied to all monetary operations. */
+    /**
+     * Rounding mode applied when normalising an amount to {@link #SCALE}; half-even avoids the
+     * upward bias of {@code HALF_UP} on exact ties.
+     */
     public static final RoundingMode ROUNDING = RoundingMode.HALF_EVEN;
 
-    /** The number of decimal places retained for all monetary amounts. */
+    /**
+     * Number of decimal places every amount is normalised to. Four is finer than a cent, so
+     * fractional inputs retain sub-cent precision.
+     */
     public static final int SCALE = 4;
 
     /**
@@ -246,6 +256,10 @@ public record Money(BigDecimal amount, Currency currency) {
     /**
      * Checks whether this amount is negative.
      *
+     * <p>Always {@code false} for a value built through this record: the canonical constructor
+     * rejects negative amounts, so the predicate exists for symmetry with {@link #isPositive()} and
+     * to guard any future construction path that bypasses normalisation.
+     *
      * @return {@code true} if the amount is strictly less than zero
      */
     public boolean isNegative() {
@@ -255,10 +269,13 @@ public record Money(BigDecimal amount, Currency currency) {
     /**
      * Returns the default currency for a given account type.
      *
-     * <p>Currently all account types default to Brazilian Real ({@link #BRL}).
+     * <p>Every account type currently maps to {@link #BRL}. This method is the only reason the
+     * {@code shared} module depends on {@code account.domain.AccountType}; the coupling is kept to
+     * this single switch.
      *
      * @param accountType the account type, never {@code null}
      * @return the default {@link Currency} for the account type
+     * @throws NullPointerException if accountType is {@code null}
      */
     public static Currency defaultCurrencyForAccountType(AccountType accountType) {
         return switch (accountType) {

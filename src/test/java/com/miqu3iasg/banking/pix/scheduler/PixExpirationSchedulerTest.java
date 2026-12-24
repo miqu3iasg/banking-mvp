@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -57,7 +58,8 @@ class PixExpirationSchedulerTest {
     void expireChargesWhenExpiredPendingChargesExistDelegatesToExpirer() {
         PixCharge expiredCharge = createExpiredCharge(UUID.randomUUID());
         Page<PixCharge> page = new PageImpl<>(List.of(expiredCharge));
-        when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
+        when(chargeRepository.findExpiredPendingCharges(
+                        any(Instant.class), any(), any(Pageable.class)))
                 .thenReturn(page)
                 .thenReturn(new PageImpl<>(List.of()));
 
@@ -70,7 +72,8 @@ class PixExpirationSchedulerTest {
     void expireChargesWhenChargesExpiredRecordsMetricsForSuccessfulExpirations() {
         PixCharge expiredCharge = createExpiredCharge(UUID.randomUUID());
         Page<PixCharge> page = new PageImpl<>(List.of(expiredCharge));
-        when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
+        when(chargeRepository.findExpiredPendingCharges(
+                        any(Instant.class), any(), any(Pageable.class)))
                 .thenReturn(page)
                 .thenReturn(new PageImpl<>(List.of()));
 
@@ -86,7 +89,8 @@ class PixExpirationSchedulerTest {
         PixCharge validCharge = createExpiredCharge(UUID.randomUUID());
 
         Page<PixCharge> page = new PageImpl<>(List.of(failingCharge, validCharge));
-        when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
+        when(chargeRepository.findExpiredPendingCharges(
+                        any(Instant.class), any(), any(Pageable.class)))
                 .thenReturn(page)
                 .thenReturn(new PageImpl<>(List.of()));
         doThrow(new RuntimeException("DB constraint violation"))
@@ -108,20 +112,33 @@ class PixExpirationSchedulerTest {
         Page<PixCharge> page1 = new PageImpl<>(List.of(charge1), PageRequest.of(0, 1), 2);
         Page<PixCharge> page2 = new PageImpl<>(List.of(charge2), PageRequest.of(1, 1), 2);
 
-        when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
+        when(chargeRepository.findExpiredPendingCharges(
+                        any(Instant.class), any(), any(Pageable.class)))
                 .thenReturn(page1)
                 .thenReturn(page2);
 
         scheduler.expireCharges();
 
         verify(chargeRepository, times(2))
-                .findExpiredPendingCharges(any(Instant.class), any(Pageable.class));
+                .findExpiredPendingCharges(any(Instant.class), any(), any(Pageable.class));
+        ArgumentCaptor<UUID> afterIdCaptor = ArgumentCaptor.forClass(UUID.class);
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(chargeRepository, times(2))
+                .findExpiredPendingCharges(
+                        any(Instant.class), afterIdCaptor.capture(), pageableCaptor.capture());
+        org.assertj.core.api.Assertions.assertThat(afterIdCaptor.getAllValues().get(0)).isNull();
+        org.assertj.core.api.Assertions.assertThat(afterIdCaptor.getAllValues().get(1))
+                .isEqualTo(charge1.getId());
+        org.assertj.core.api.Assertions.assertThat(
+                        pageableCaptor.getAllValues().stream().map(Pageable::getPageNumber))
+                .containsOnly(0);
         verify(pixMetrics).recordChargesExpired(2);
     }
 
     @Test
     void expireChargesWhenNoExpiredChargesRecordsZeroMetrics() {
-        when(chargeRepository.findExpiredPendingCharges(any(Instant.class), any(Pageable.class)))
+        when(chargeRepository.findExpiredPendingCharges(
+                        any(Instant.class), any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         scheduler.expireCharges();

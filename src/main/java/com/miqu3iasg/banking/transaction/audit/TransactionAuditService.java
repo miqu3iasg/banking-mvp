@@ -12,24 +12,38 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service for recording transaction audit log entries.
+ * Writes one {@code shared_audit_log} row per transaction lifecycle event.
  *
- * <p>All write methods run in their own transaction ({@code Propagation.REQUIRES_NEW}) so audit
- * records persist independently of the caller's transaction outcome.
+ * <p>Every public method is {@code REQUIRES_NEW}: the audit insert commits or rolls back on its
+ * own, independently of the caller. That matters for the retry dispatcher, which runs inside the
+ * outbox processor's batch transaction — an audit write survives even if the batch later rolls
+ * back. No code reconciles on entity id, so replaying an event inserts another row.
+ *
+ * <p>An entry has entity type {@code TRANSACTION}, the transaction id, the action derived by {@code
+ * AuditAction.from(type, status)}, a generated description, no actor ({@code actorId} is null) and
+ * the JSON payload in {@code after_data}; {@code before_data} is null. The {@code createdAt}
+ * timestamp comes from {@code AuditLog.of} and therefore from {@code Instant.now()}.
+ *
+ * <p>The description column accepts 500 characters. The generated texts interpolate only ids,
+ * amounts, statuses and the reference id; they never include the transaction's own description.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class TransactionAuditService {
 
-    /** The Entity Type. */
+    /** Value written to {@code shared_audit_log.entity_type} for every entry. */
     private static final String ENTITY_TYPE = "TRANSACTION";
 
-    /** The Audit Log Repository. */
+    /** Target of the audit inserts. */
     private final AuditLogRepository auditLogRepository;
 
     /**
      * Records a deposit audit entry.
+     *
+     * <p>Describes the amount, currency, account and status. PIX and boleto receipts reach this
+     * method too, because their ledger rows are {@code TransactionType.CREDIT}, so their audit text
+     * says "Deposit".
      *
      * @param event the completed transaction event, never {@code null}
      */
@@ -48,6 +62,8 @@ public class TransactionAuditService {
     /**
      * Records a withdrawal audit entry.
      *
+     * <p>Describes the amount, currency, account and status, prefixed "Withdrawal of".
+     *
      * @param event the completed transaction event, never {@code null}
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -63,7 +79,10 @@ public class TransactionAuditService {
     }
 
     /**
-     * Records a transfer leg audit entry.
+     * Records one transfer leg.
+     *
+     * <p>Any type other than {@code TRANSFER_DEBIT} is described as a credit, so the caller must
+     * pass one of the two transfer types. The reference id is included in the text.
      *
      * @param event the completed transaction event, never {@code null}
      */
@@ -85,44 +104,15 @@ public class TransactionAuditService {
     }
 
     /**
-     * Records a PIX leg audit entry.
+     * Builds and saves the audit row shared by every public method.
      *
-     * @param event the completed transaction event, never {@code null}
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordPixLeg(TransactionCompletedEvent event) {
-        String direction = event.type() == TransactionType.PIX_DEBIT ? "sent from" : "received on";
-
-        record(
-                event,
-                "PIX %s account %s of %s %s (ref: %s) [%s]"
-                        .formatted(
-                                direction,
-                                event.accountId(),
-                                event.amount().amount().toPlainString(),
-                                event.amount().currency().getCurrencyCode(),
-                                event.referenceId(),
-                                event.status()));
-    }
-
-    /**
-     * Records a boleto payment audit entry.
+     * <p>The snapshot is the transaction event serialized by {@link TransactionAuditPayload}; the
+     * actor is left null because the event carries no principal. A persistence failure propagates,
+     * which is what lets the listener and the retry dispatcher treat the audit as failed.
      *
-     * @param event the completed transaction event, never {@code null}
+     * @param event the completed transaction event
+     * @param description the human-readable action summary
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordBoletoPayment(TransactionCompletedEvent event) {
-        record(
-                event,
-                "Boleto payment of %s %s from account %s (ref: %s) [%s]"
-                        .formatted(
-                                event.amount().amount().toPlainString(),
-                                event.amount().currency().getCurrencyCode(),
-                                event.accountId(),
-                                event.referenceId(),
-                                event.status()));
-    }
-
     private void record(TransactionCompletedEvent event, String description) {
         String payload =
                 TransactionAuditPayload.builder()

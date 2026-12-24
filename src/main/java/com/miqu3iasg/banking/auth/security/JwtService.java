@@ -25,27 +25,47 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** Class JwtService. */
+/**
+ * JWT token generation, parsing, validation, and blacklisting.
+ *
+ * <p>Uses RS256 asymmetric signatures with rotating RSA key pairs (4096-bit). Each token includes a
+ * Key ID ({@code kid} header) identifying the signing key. During key rotation, the previous key
+ * pair remains valid for an overlap window, allowing tokens signed with the old key to validate
+ * until they expire.
+ *
+ * <p>Token validation checks:
+ *
+ * <ul>
+ *   <li>Signature validity (current and previous public keys)
+ *   <li>Expiration ({@code exp} claim)
+ *   <li>Issuer and audience claims
+ *   <li>JWT ID ({@code jti}) against Redis blacklist (fail-closed)
+ * </ul>
+ *
+ * <p>Blacklisting is used for logout and token revocation. The {@code jti} is stored in Redis with
+ * a TTL matching the token's remaining lifetime. If Redis is unavailable, validation fails closed
+ * (rejects the token).
+ */
 @Service
 public class JwtService {
 
-    /** The Log. */
+    /** Logger for JWT operations. */
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(JwtService.class);
 
-    /** The Key Provider. */
+    /** Provides current and previous RSA key pairs for signature verification. */
     private final JwtKeyProvider keyProvider;
 
-    /** The Auth Properties. */
+    /** JWT configuration (issuer, audience, expiry). */
     private final AuthProperties authProperties;
 
-    /** The TokenBlacklistService. */
+    /** Redis-backed token blacklist (fail-closed). */
     private final com.miqu3iasg.banking.auth.config.RedisConfig.TokenBlacklistService
             tokenBlacklistService;
 
-    /** The Current Parser. */
+    /** Parser for tokens signed with the current private key. */
     private volatile JwtParser currentParser;
 
-    /** The Previous Parser. */
+    /** Parser for tokens signed with the previous private key (during rotation overlap). */
     private volatile JwtParser previousParser;
 
     public JwtService(
@@ -64,6 +84,12 @@ public class JwtService {
         rebuildPreviousParser();
     }
 
+    /**
+     * Builds a JWT parser configured with the given public key and required claims validation.
+     *
+     * @param publicKey the RSA public key to verify signatures
+     * @return a configured JwtParser
+     */
     private JwtParser buildParser(PublicKey publicKey) {
         return Jwts.parser()
                 .verifyWith(publicKey)
@@ -72,6 +98,10 @@ public class JwtService {
                 .build();
     }
 
+    /**
+     * Rebuilds the previous-key parser after key rotation. Called during initialization and after
+     * each rotation to maintain validation capability for tokens signed with the old key.
+     */
     private void rebuildPreviousParser() {
         KeyPair previousKey = keyProvider.getPreviousKeyPair();
         if (previousKey != null) {
@@ -81,6 +111,20 @@ public class JwtService {
         }
     }
 
+    /**
+     * Generates a signed RS256 access token.
+     *
+     * <p>Claims included: {@code sub} (user ID), {@code email}, {@code roles} (list), {@code
+     * status}, {@code iss}, {@code aud}, {@code iat}, {@code exp}, {@code jti}. The {@code kid}
+     * header identifies the signing key.
+     *
+     * @param userId the user's UUID
+     * @param email the user's email
+     * @param roles the user's role names
+     * @param additionalClaims optional extra claims to include
+     * @param status the user's account status
+     * @return a compact JWT string
+     */
     public String generateAccessToken(
             UUID userId,
             String email,
@@ -118,6 +162,14 @@ public class JwtService {
         return builder.signWith(keyProvider.getPrivateKey()).compact();
     }
 
+    /**
+     * Parses and validates a JWT token, trying the current key first, then the previous key
+     * (rotation overlap).
+     *
+     * @param token the compact JWT string
+     * @return the parsed claims
+     * @throws TokenException if the token is invalid, expired, or malformed
+     */
     public Claims parseToken(String token) {
         Claims claims = tryParse(currentParser, token);
         if (claims == null && previousParser != null) {
@@ -129,6 +181,15 @@ public class JwtService {
         return claims;
     }
 
+    /**
+     * Attempts to parse a token with a specific parser. Returns {@code null} on signature/malformed
+     * errors (to allow fallback to previous parser), throws on expiration.
+     *
+     * @param parser the JWT parser to use
+     * @param token the token string
+     * @return claims if valid, {@code null} if signature invalid
+     * @throws TokenException if token is expired
+     */
     private Claims tryParse(JwtParser parser, String token) {
         try {
             return parser.parseSignedClaims(token).getPayload();
@@ -144,6 +205,16 @@ public class JwtService {
         }
     }
 
+    /**
+     * Validates a JWT token: verifies signature, expiration, claims, and checks the blacklist.
+     *
+     * <p>Fails closed: if Redis is unavailable, {@link
+     * com.miqu3iasg.banking.auth.config.RedisConfig.TokenBlacklistService#isBlacklisted} throws and
+     * validation returns {@code false}.
+     *
+     * @param token the JWT string
+     * @return {@code true} if valid and not blacklisted
+     */
     public boolean validateToken(String token) {
         try {
             Claims claims = parseToken(token);
@@ -161,6 +232,13 @@ public class JwtService {
         }
     }
 
+    /**
+     * Adds a token's JWT ID to the Redis blacklist with a TTL matching the token's remaining
+     * lifetime. Used on logout and admin revocation.
+     *
+     * @param token the JWT string
+     * @param remainingTtlSeconds seconds until the token expires naturally
+     */
     public void blacklistToken(String token, long remainingTtlSeconds) {
         try {
             Claims claims = parseToken(token);
@@ -176,18 +254,36 @@ public class JwtService {
         }
     }
 
+    /**
+     * Extracts the user ID ({@code sub} claim) from a token.
+     *
+     * @param token the JWT string
+     * @return the user UUID
+     */
     public UUID getUserIdFromToken(String token) {
         Claims claims = parseToken(token);
 
         return UUID.fromString(claims.getSubject());
     }
 
+    /**
+     * Extracts the email claim from a token.
+     *
+     * @param token the JWT string
+     * @return the email string
+     */
     public String getEmailFromToken(String token) {
         Claims claims = parseToken(token);
 
         return claims.get("email", String.class);
     }
 
+    /**
+     * Extracts the roles claim from a token.
+     *
+     * @param token the JWT string
+     * @return set of role names, empty if missing
+     */
     @SuppressWarnings("unchecked")
     public Set<String> getRolesFromToken(String token) {
         Claims claims = parseToken(token);
@@ -195,6 +291,12 @@ public class JwtService {
         return roles != null ? new HashSet<>(roles) : Collections.emptySet();
     }
 
+    /**
+     * Extracts the account status claim from a token.
+     *
+     * @param token the JWT string
+     * @return the account status, defaults to ACTIVE if missing or invalid
+     */
     public AccountStatus getStatusFromToken(String token) {
         Claims claims = parseToken(token);
 
@@ -209,24 +311,46 @@ public class JwtService {
         return AccountStatus.ACTIVE;
     }
 
+    /**
+     * Extracts the JWT ID ({@code jti} claim) from a token.
+     *
+     * @param token the JWT string
+     * @return the JWT ID
+     */
     public String getJtiFromToken(String token) {
         Claims claims = parseToken(token);
 
         return claims.getId();
     }
 
+    /**
+     * Extracts the expiration timestamp from a token.
+     *
+     * @param token the JWT string
+     * @return the expiration instant
+     */
     public Instant getExpirationFromToken(String token) {
         Claims claims = parseToken(token);
 
         return claims.getExpiration().toInstant();
     }
 
+    /**
+     * Rebuilds both parsers after a key rotation. Called by {@link JwtKeyProvider#rotateKeys()} via
+     * event listener.
+     */
     public void rotateParser() {
         currentParser = buildParser(keyProvider.getPublicKey());
         rebuildPreviousParser();
         LOG.info("JWT parser rebuilt with new public key after key rotation");
     }
 
+    /**
+     * Calculates remaining TTL in seconds for a token.
+     *
+     * @param token the JWT string
+     * @return seconds until expiration, 0 if already expired
+     */
     public long getRemainingTtlSeconds(String token) {
         Instant expiration = getExpirationFromToken(token);
 

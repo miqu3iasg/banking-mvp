@@ -44,10 +44,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@Testcontainers
 @SpringBootTest(
         classes = BankingMvpApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -166,7 +163,6 @@ public abstract class AbstractIntegrationTestSupport {
      *
      * @return the result.
      */
-    @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
                     .withDatabaseName("banking_test")
@@ -180,12 +176,18 @@ public abstract class AbstractIntegrationTestSupport {
      *
      * @return the result.
      */
-    @Container
     static final GenericContainer<?> REDIS =
             new GenericContainer<>("redis:7-alpine")
                     .withExposedPorts(6379)
                     .withReuse(true)
                     .withStartupTimeout(java.time.Duration.ofMinutes(5));
+
+    // Start once per JVM: JUnit's @Testcontainers lifecycle restarts containers between test
+    // classes, while Spring keeps the cached ApplicationContext pinned to the old mapped port.
+    static {
+        POSTGRES.start();
+        REDIS.start();
+    }
 
     /** The Account Service. */
     @Autowired private AccountService accountService;

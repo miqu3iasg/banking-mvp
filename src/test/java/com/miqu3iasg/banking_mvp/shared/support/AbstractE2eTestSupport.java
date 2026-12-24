@@ -33,11 +33,8 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import reactor.core.publisher.Mono;
 
-@Testcontainers
 @SpringBootTest(
         classes = BankingMvpApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -107,13 +104,18 @@ public abstract class AbstractE2eTestSupport {
                     "MG");
 
     /** The Container. */
-    @Container
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine")
                     .withDatabaseName("banking_e2e_test")
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    // Start once per JVM: JUnit's @Testcontainers lifecycle restarts containers between test
+    // classes, while Spring keeps the cached ApplicationContext pinned to the old mapped port.
+    static {
+        POSTGRES.start();
+    }
 
     /** The Efi Pix Web Client. */
     @Autowired private AccountService accountService;

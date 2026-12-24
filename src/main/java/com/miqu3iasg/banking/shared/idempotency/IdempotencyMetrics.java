@@ -15,80 +15,84 @@ import org.springframework.stereotype.Component;
 @Component
 public class IdempotencyMetrics {
 
-    /** The Idempotency Hit. */
+    /** Counter for successful cache lookups, tagged by operation. */
     private static final String IDEMPOTENCY_HIT = "banking.idempotency.hit.total";
 
-    /** The Idempotency Stored. */
+    /**
+     * Counter for persisted keys, tagged by operation and result ({@code success}/{@code failure}).
+     */
     private static final String IDEMPOTENCY_STORED = "banking.idempotency.stored.total";
 
-    /** The Idempotency Miss. */
+    /** Counter for lookups that found no completed, unexpired record. */
     private static final String IDEMPOTENCY_MISS = "banking.idempotency.miss.total";
 
-    /** The Lookup Duration. */
+    /** Timer for the lookup path, published with a percentile histogram. */
     private static final String LOOKUP_DURATION = "banking.idempotency.lookup.duration.seconds";
 
-    /** The Store Duration. */
+    /** Timer for the store path. */
     private static final String STORE_DURATION = "banking.idempotency.store.duration.seconds";
 
-    /** The Errors. */
+    /** Counter for idempotency operation errors, tagged by exception type. */
     private static final String ERRORS = "banking.idempotency.errors.total";
 
-    /** The Idempotency Duplicate Commit. */
+    /** Counter for concurrent writes to the same key that were safely ignored. */
     private static final String IDEMPOTENCY_DUPLICATE_COMMIT =
             "banking.idempotency.duplicate_commit.total";
 
-    /** The Purge Duration. */
+    /** Timer for a full purge job run, published with a percentile histogram. */
     private static final String PURGE_DURATION = "banking.idempotency.purge.duration.seconds";
 
-    /** The Purge Deleted. */
+    /** Counter for rows deleted across all batches of a successful purge run. */
     private static final String PURGE_DELETED = "banking.idempotency.purge.deleted.total";
 
-    /** The Purge Batch Deleted. */
+    /** Counter for rows deleted in a single purge batch. */
     private static final String PURGE_BATCH_DELETED =
             "banking.idempotency.purge.batch.deleted.total";
 
-    /** The Purge Failures. */
+    /** Counter for purge runs that aborted with an exception. */
     private static final String PURGE_FAILURES = "banking.idempotency.purge.failures.total";
 
-    /** The Purge Capped. */
+    /** Counter for purge runs that stopped at the max-batches cap. */
     private static final String PURGE_CAPPED = "banking.idempotency.purge.capped.total";
 
-    /** The Tag Operation. */
+    /** Tag holding the operation namespace, lower-cased. */
     private static final String TAG_OPERATION = "operation";
 
-    /** The Tag Error Type. */
+    /** Tag holding the simple class name of a failed operation's exception. */
     private static final String TAG_ERROR_TYPE = "error_type";
 
-    /** The Tag Result. */
+    /** Tag holding the outcome of a store operation. */
     private static final String TAG_RESULT = "result";
 
-    /** The Result Success. */
+    /** Result tag value for a successful store. */
     private static final String RESULT_SUCCESS = "success";
 
-    /** The Result Failure. */
+    /** Result tag value for a failed store. */
     private static final String RESULT_FAILURE = "failure";
 
-    /** The Registry. */
+    /** Registry that owns the meters; one meter is reused per distinct tag combination. */
     private final MeterRegistry registry;
 
     /**
      * Constructs IdempotencyMetrics with the given meter registry.
      *
-     * @param registryValue the registryValue.
+     * @param registryValue the Micrometer registry that owns the meters
      */
     public IdempotencyMetrics(MeterRegistry registryValue) {
         this.registry = registryValue;
     }
 
     /**
-     * /** /** Wraps a lookup operation, records its duration, and increments hit/miss counters
-     * based on whether a cached value was found. / /
+     * Wraps a lookup operation, records its duration, and increments the hit or miss counter.
      *
-     * @param <T> the type parameter T.
-     * @param operationType the operation type tag..
-     * @param hit whether a cached response was found..
-     * @param operation the lookup operation to time..
-     * @return the timed result.
+     * <p>The timer is tagged with the lower-cased operation type and publishes a percentile
+     * histogram. A thrown exception is counted as an error and rethrown.
+     *
+     * @param operationType the operation type tag
+     * @param hit whether the caller found a cached response
+     * @param operation the lookup operation to time
+     * @param <T> the type returned by the operation
+     * @return the timed result
      */
     public <T> T timeLookup(String operationType, boolean hit, Supplier<T> operation) {
         Timer timer =
@@ -113,7 +117,10 @@ public class IdempotencyMetrics {
     }
 
     /**
-     * Wraps a store operation and records its duration.
+     * Wraps a store operation, records its duration, and counts the outcome.
+     *
+     * <p>On success it increments the stored counter with {@code result=success}; on failure it
+     * increments {@code result=failure}, counts the error by exception type, and rethrows.
      *
      * @param operationType the operation type tag
      * @param operation the store operation to time
@@ -142,8 +149,10 @@ public class IdempotencyMetrics {
     /**
      * Times a purge operation and returns the number of deleted rows.
      *
+     * <p>The timer is tagged {@code operation=purge} and publishes a percentile histogram.
+     *
      * @param purgeLogic the purge logic to time
-     * @return the number of deleted rows, or 0 if null
+     * @return the number of deleted rows, or 0 if the supplier returns {@code null}
      */
     public int timePurge(Supplier<Integer> purgeLogic) {
         Timer timer =

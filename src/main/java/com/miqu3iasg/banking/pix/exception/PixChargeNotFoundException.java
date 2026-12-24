@@ -4,9 +4,11 @@ import com.miqu3iasg.banking.shared.exception.BusinessException;
 import java.util.Map;
 
 /**
- * Thrown when a PIX charge is not found.
+ * Thrown when a PIX charge cannot be returned or acted on.
  *
- * <p>Carries the {@link PixFaultCode#PIX_CHARGE_NOT_FOUND} fault code.
+ * <p>Carries {@link PixFaultCode#PIX_CHARGE_NOT_FOUND} (HTTP 404) and the txid as fault detail.
+ * {@code PixService} also throws it when the charge exists but belongs to another user, so the API
+ * does not distinguish absence from denial.
  */
 public class PixChargeNotFoundException extends BusinessException {
 

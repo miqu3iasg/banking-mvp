@@ -17,25 +17,35 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service for querying transaction history.
+ * Service for querying the statement of one account.
  *
- * <p>All operations are read-only and run within a {@code @Transactional(readOnly = true)}
- * transaction. Access is scoped to accounts owned by the authenticated user.
+ * <p>The single method runs in a {@code @Transactional(readOnly = true)} transaction. Access is
+ * scoped to the account creator: a missing account and an account owned by somebody else both fail
+ * with {@link AccountNotFoundException}, so the endpoint does not disclose that an ID exists.
+ *
+ * <p>The ownership filter is written inline instead of using {@code Account.isOwnedBy}. The date
+ * range is not validated: an inverted range is passed to the repository and yields an empty page,
+ * not an error.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class TransactionHistoryService {
 
-    /** The Transaction Repository. */
+    /** Source of the statement rows. */
     private final TransactionRepository transactionRepository;
 
-    /** The Account Repository. */
+    /** Used only to verify that the caller owns the account. */
     private final AccountRepository accountRepository;
 
     /**
      * Finds transactions for the given account within an optional date range and type filter,
      * paginated according to the supplied pageable.
+     *
+     * <p>The account lookup uses the plain {@code findById}, without a lock, because the
+     * transaction is read-only. The filters are applied by the repository: {@code null} means "no
+     * bound" or "all types". Sorting comes from {@code pageable} unchanged; the service sets no
+     * default order.
      *
      * @param accountId the account identifier, never {@code null}
      * @param userId the authenticated user identifier, never {@code null}
@@ -43,7 +53,7 @@ public class TransactionHistoryService {
      * @param to the end of the date range (inclusive), or {@code null}
      * @param type the transaction type filter, or {@code null}
      * @param pageable the pagination and sorting specification, never {@code null}
-     * @return a page of {@link TransactionResponse} entries
+     * @return a page of {@link TransactionResponse} entries mapped from the entities
      * @throws AccountNotFoundException if the account does not exist or is not owned by the user
      */
     @Transactional(readOnly = true)

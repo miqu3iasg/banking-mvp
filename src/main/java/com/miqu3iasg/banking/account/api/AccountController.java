@@ -32,8 +32,30 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * REST controller for account lifecycle operations.
  *
- * <p>Exposes endpoints to open an account, retrieve account details, and apply status actions
- * (block, unblock, close). All endpoints require bearer token authentication.
+ * <p>Exposes five endpoints under {@code /accounts}: open ({@code POST}), lookup ({@code GET
+ * /{accountId}}) and the three status actions {@code block}, {@code unblock} and {@code close}.
+ *
+ * <p>Authentication is required on every endpoint ({@code anyRequest().authenticated()}); both the
+ * RS256 bearer JWT filter and the API-key filter are registered, so the class documentation should
+ * not be read as JWT-only. The authenticated principal is always a {@link AuthenticatedUser}.
+ *
+ * <p>Every lookup and transition is scoped to the caller: an account created by another user is
+ * reported as {@code 404}, the same as a missing one, so the API does not reveal that an account ID
+ * exists.
+ *
+ * <p>Responses return the full document number, unmasked. Only the caller who owns the account can
+ * reach these endpoints, but the value is still PII on the wire and in access logs.
+ *
+ * <p>These endpoints are not idempotency-protected: there is no {@code X-Idempotency-Key} handling
+ * here, unlike the transaction and PIX endpoints. A repeated {@code POST /accounts} fails with
+ * {@code 409}; repeated status actions fail with the transition error once the state has changed.
+ *
+ * <p>All error responses are {@code ErrorResponse}-shaped bodies ({@code code}, {@code message},
+ * {@code status}, {@code timestamp}, {@code context}) rendered as {@code application/json} by
+ * {@code GlobalExceptionHandler}. The Swagger annotations below declare {@link ProblemDetail} and
+ * {@code application/problem+json} and are therefore illustrative, not generated from the real
+ * handler. Bean-validation failures return {@code 422 VALIDATION_ERROR}; {@code 400
+ * MALFORMED_REQUEST} is reserved for a missing or unparseable body.
  */
 @RestController
 @RequestMapping("/accounts")
@@ -49,11 +71,16 @@ import org.springframework.web.bind.annotation.RestController;
     - Full transaction history: `GET /accounts/{accountId}/transactions`
     - Single transaction lookup: `GET /transactions/{transactionId}`
     """)
-/** Class AccountController. */
 @SecurityRequirement(name = "bearerAuth")
 public class AccountController {
 
-    /** The Example Account Response. */
+    /**
+     * Illustrative successful account payload used by the OpenAPI examples.
+     *
+     * <p>Written by hand; it does not match {@link AccountResponse} field-for-field (it shows
+     * {@code accountId}/{@code _links}, omits {@code documentNumber} and uses a formatted account
+     * number). Treat it as an example only.
+     */
     private static final String EXAMPLE_ACCOUNT_RESPONSE =
             """
     {
@@ -73,7 +100,12 @@ public class AccountController {
     }
     """;
 
-    /** The Example 400. */
+    /**
+     * Example body documented for a validation failure.
+     *
+     * <p>Shown as RFC 7807, but the handler returns an {@code ErrorResponse} with {@code 422
+     * VALIDATION_ERROR} for bean-validation failures.
+     */
     private static final String EXAMPLE_400 =
             """
     {
@@ -85,7 +117,11 @@ public class AccountController {
     }
     """;
 
-    /** The Example 401. */
+    /**
+     * Example body documented for a missing or expired credential.
+     *
+     * <p>Shown as RFC 7807; the entry point writes its own JSON payload.
+     */
     private static final String EXAMPLE_401 =
             """
     {
@@ -96,7 +132,12 @@ public class AccountController {
     }
     """;
 
-    /** The Example 404. */
+    /**
+     * Example body documented for an unknown account.
+     *
+     * <p>Also the response when the account exists but belongs to another user; the real body is an
+     * {@code ErrorResponse} with code {@code BANKING_ACC_001}.
+     */
     private static final String EXAMPLE_404 =
             """
     {
@@ -108,7 +149,11 @@ public class AccountController {
     }
     """;
 
-    /** The Example 409. */
+    /**
+     * Example body documented for a duplicate document number.
+     *
+     * <p>The example masks the document, but the real message and context carry the full value.
+     */
     private static final String EXAMPLE_409 =
             """
     {
@@ -120,7 +165,13 @@ public class AccountController {
     }
     """;
 
-    /** The Example 422 Transition. */
+    /**
+     * Example body documented for an illegal status transition.
+     *
+     * <p>The {@code detail} names an action ({@code UNBLOCK}) that does not exist; the real action
+     * names are {@code BLOCK_ACCOUNT_USAGE}, {@code UNBLOCK_ACCOUNT_USAGE} and {@code
+     * CLOSE_ACCOUNT}.
+     */
     private static final String EXAMPLE_422_TRANSITION =
             """
     {
@@ -132,7 +183,12 @@ public class AccountController {
     }
     """;
 
-    /** The Example 422 Closed. */
+    /**
+     * Example body documented for a closed account.
+     *
+     * <p>{@code account-not-operable} is not a real fault code: closing an already closed account
+     * fails in {@code Account.requireActive()} with {@code BANKING_ACC_021} (HTTP 403), not 422.
+     */
     private static final String EXAMPLE_422_CLOSED =
             """
     {
@@ -144,15 +200,26 @@ public class AccountController {
     }
     """;
 
-    /** The Account Service. */
+    /**
+     * Service that owns account creation, lookup and status transitions; this controller only
+     * resolves the caller and maps results to HTTP.
+     */
     private final AccountService accountService;
 
     /**
-     * Opens a new bank account for the authenticated user.
+     * Opens a new bank account owned by the authenticated user.
      *
-     * @param request the account creation request, validated
-     * @param authenticatedUser the authenticated principal
-     * @return 201 Created with the account response and Location header
+     * <p>Delegates to {@link AccountService#openAccount(CreateAccountRequest, UUID)} and answers
+     * {@code 201 Created} with {@code Location: /accounts/{id}}. The caller becomes the owner
+     * ({@code createdBy}), which is what later authorises lookups and transitions.
+     *
+     * <p>Not idempotent: replaying the same body fails with {@code 409} because the document
+     * already has an account.
+     *
+     * @param request the account creation request, checked by bean validation and again by its
+     *     compact constructor
+     * @param authenticatedUser the authenticated principal, never {@code null}
+     * @return {@code 201 Created} with the account response and a {@code Location} header
      */
     @PostMapping
     @Operation(
@@ -247,9 +314,12 @@ public class AccountController {
     /**
      * Retrieves account details for the authenticated user.
      *
+     * <p>The account is returned only to its creator. Any other caller receives the same {@code
+     * 404} as for a missing account, so the endpoint does not disclose whether an ID exists.
+     *
      * @param accountId the UUID of the account to retrieve
-     * @param authenticatedUser the authenticated principal
-     * @return 200 OK with the account response
+     * @param authenticatedUser the authenticated principal, never {@code null}
+     * @return {@code 200 OK} with the account response
      */
     @GetMapping("/{accountId}")
     @Operation(
@@ -314,11 +384,19 @@ public class AccountController {
     }
 
     /**
-     * Blocks an account, transitioning it to BLOCKED status.
+     * Blocks an account, transitioning it from {@code ACTIVE} to {@code BLOCKED}.
+     *
+     * <p>Delegates to {@link AccountService#applyStatusAction} with {@link
+     * AccountAction#BLOCK_ACCOUNT_USAGE}. Optimistic-lock conflicts are retried, three attempts by
+     * default with exponential backoff and jitter ({@code banking.retry.max-attempts}); no other
+     * failure is retried.
+     *
+     * <p>Repeating the call after the account is blocked fails with {@code 403} ({@code
+     * BANKING_ACC_021}), not {@code 422} as the response description below suggests.
      *
      * @param accountId the UUID of the account to block
-     * @param authenticatedUser the authenticated principal
-     * @return 200 OK with the updated account response
+     * @param authenticatedUser the authenticated principal, never {@code null}
+     * @return {@code 200 OK} with the updated account response
      */
     @PostMapping("/{accountId}/block")
     @Operation(
@@ -427,11 +505,15 @@ public class AccountController {
     }
 
     /**
-     * Unblocks an account, transitioning it back to ACTIVE status.
+     * Unblocks an account, transitioning it from {@code BLOCKED} back to {@code ACTIVE}.
+     *
+     * <p>Delegates to {@link AccountService#applyStatusAction} with {@link
+     * AccountAction#UNBLOCK_ACCOUNT_USAGE}. Any status other than {@code BLOCKED} — including
+     * {@code CLOSED} — is rejected with {@code 422} ({@code BANKING_ACC_022}).
      *
      * @param accountId the UUID of the account to unblock
-     * @param authenticatedUser the authenticated principal
-     * @return 200 OK with the updated account response
+     * @param authenticatedUser the authenticated principal, never {@code null}
+     * @return {@code 200 OK} with the updated account response
      */
     @PostMapping("/{accountId}/unblock")
     @Operation(
@@ -522,11 +604,17 @@ public class AccountController {
     }
 
     /**
-     * Closes an account, transitioning it to CLOSED status (terminal).
+     * Closes an account, transitioning it to the terminal {@code CLOSED} status.
+     *
+     * <p>Delegates to {@link AccountService#applyStatusAction} with {@link
+     * AccountAction#CLOSE_ACCOUNT}. Only an {@code ACTIVE} account with a zero balance can be
+     * closed: a {@code BLOCKED} or {@code CLOSED} account fails with {@code 403} ({@code
+     * BANKING_ACC_021}), and a positive balance fails with {@code 422} ({@code BANKING_ACC_031}).
+     * The operation is irreversible.
      *
      * @param accountId the UUID of the account to close
-     * @param authenticatedUser the authenticated principal
-     * @return 200 OK with the updated account response
+     * @param authenticatedUser the authenticated principal, never {@code null}
+     * @return {@code 200 OK} with the updated account response
      */
     @PostMapping("/{accountId}/close")
     @Operation(

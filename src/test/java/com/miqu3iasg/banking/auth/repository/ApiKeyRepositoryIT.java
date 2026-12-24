@@ -25,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @ActiveProfiles("auth-test")
 @Testcontainers
+@Transactional
 class ApiKeyRepositoryIT {
 
     /** The Container. */
@@ -116,9 +117,10 @@ class ApiKeyRepositoryIT {
 
     @Test
     void findByKeyPrefixReturnsKeysWithPrefix() {
-        createApiKey();
+        ApiKey apiKey = createApiKey();
+        apiKeyRepository.save(apiKey);
 
-        List<ApiKey> keys = apiKeyRepository.findByKeyPrefix("test_");
+        List<ApiKey> keys = apiKeyRepository.findByKeyPrefix(apiKey.getKeyPrefix());
 
         assertThat(keys).hasSize(1);
     }

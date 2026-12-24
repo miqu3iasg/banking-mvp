@@ -110,6 +110,7 @@ cd banking-mvp
 # Configure environment
 cp .env.example .env.local   # or .env, according to the project
 # Fill in POSTGRES_*, EFI_*, JWT_*, AUTH_ENCRYPTION_KEY, MANAGEMENT_USER/PASSWORD
+# EFI_TRUSTSTORE_PATH and EFI_TRUSTSTORE_PASSWORD are required for integration and E2E tests
 
 # Start infrastructure (PostgreSQL 17, Redis 7, Prometheus, Grafana, Jaeger)
 docker compose up -d
@@ -117,10 +118,14 @@ docker compose up -d
 # Compile
 ./mvnw -q compile
 
-# Run integration tests (requires Docker for Testcontainers)
+# Run integration tests (requires Docker for Testcontainers + trust store)
+export EFI_TRUSTSTORE_PATH=src/test/resources/test-cert.p12
+export EFI_TRUSTSTORE_PASSWORD=changeit
 ./mvnw test -Dspring.profiles.active=integration-test
 
-# Run E2E against Efí Bank sandbox (requires real credentials)
+# Run E2E against Efí Bank sandbox (requires real credentials + JDK cacerts trust store)
+export EFI_TRUSTSTORE_PATH=/path/to/java/lib/security/cacerts
+export EFI_TRUSTSTORE_PASSWORD=changeit
 ./mvnw test -Dspring.profiles.active=e2e-test
 
 # Run application locally (dev profile)

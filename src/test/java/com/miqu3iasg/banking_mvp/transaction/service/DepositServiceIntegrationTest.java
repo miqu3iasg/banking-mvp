@@ -16,7 +16,9 @@ import com.miqu3iasg.banking.transaction.domain.TransactionStatus;
 import com.miqu3iasg.banking.transaction.domain.TransactionType;
 import com.miqu3iasg.banking_mvp.shared.support.AbstractIntegrationTestSupport;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -59,6 +61,7 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void setUp() {
+        cleanDatabase();
         accountId = openChecking(CPF_1).id();
         idempotencyKey = KEY_PREFIX_DEPOSIT + UUID.randomUUID();
     }
@@ -286,6 +289,31 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
         @Test
         @DisplayName(
+                "the same idempotency key from two different users does not replay the other user's response")
+        void sameKeyFromTwoUsersIsScopedPerUser() {
+            UUID otherUser = UUID.randomUUID();
+            UUID otherAccountId = openChecking(CPF_2).id();
+            Account otherAccount = getAccountRepository().findById(otherAccountId).orElseThrow();
+            otherAccount.setCreatedBy(otherUser);
+            getAccountRepository().save(otherAccount);
+
+            TransactionResponse first = deposit(STANDARD);
+            TransactionResponse second =
+                    getDepositService()
+                            .deposit(
+                                    idempotencyKey,
+                                    otherUser,
+                                    new DepositRequest(
+                                            otherAccountId, STANDARD, BRL, "other user"));
+
+            assertThat(second.transactionId()).isNotEqualTo(first.transactionId());
+            assertThat(second.accountId()).isEqualTo(otherAccountId);
+            assertThat(loadBalance(otherAccountId)).isEqualByComparingTo(STANDARD);
+            assertThat(loadBalance()).isEqualByComparingTo(STANDARD);
+        }
+
+        @Test
+        @DisplayName(
                 "replaying the same key returns a response identical to the original across all fields")
         void replayReturnsCachedResponseWithIdenticalFields() {
             TransactionResponse original = deposit(STANDARD);
@@ -400,10 +428,22 @@ class DepositServiceIntegrationTest extends AbstractIntegrationTestSupport {
         @DisplayName(
                 "idempotency key that has expired is NOT returned as a cache hit; the deposit must execute again")
         void expiredIdempotencyKeyIsNotReturnedAsCacheHit() {
-            deposit(STANDARD);
-            IdempotencyKey record = requireIdempotencyRecord(idempotencyKey);
+            IdempotencyKey expired =
+                    IdempotencyKey.create(
+                            TEST_USER_ID.toString(),
+                            idempotencyKey,
+                            "DEPOSIT",
+                            "{\"transactionId\":\"00000000-0000-0000-0000-000000000000\"}",
+                            IdempotencyKeyStatus.COMPLETED,
+                            Clock.fixed(Instant.now().minusSeconds(2 * 24 * 3600), ZoneOffset.UTC));
+            getIdempotencyKeyRepository().save(expired);
 
-            assertThat(record.isExpired()).isFalse();
+            TransactionResponse response = deposit(STANDARD);
+
+            assertThat(response.transactionId())
+                    .isNotEqualTo(UUID.fromString("00000000-0000-0000-0000-000000000000"));
+            assertThat(loadBalance()).isEqualByComparingTo(STANDARD);
+            assertThat(requireIdempotencyRecord(idempotencyKey).isExpired()).isFalse();
         }
     }
 

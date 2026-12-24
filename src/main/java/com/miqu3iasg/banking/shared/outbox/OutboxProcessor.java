@@ -1,6 +1,5 @@
 package com.miqu3iasg.banking.shared.outbox;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -8,18 +7,27 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Processes pending outbox events on a fixed schedule.
  *
- * <p>Fetches pending events with pessimistic locking, dispatches each one to the registered {@link
- * OutboxEventDispatcher} for its event type, and commits the outcome (processed or failed) in a
- * separate transaction. Failed events are retried with exponential backoff until they exhaust
- * {@link OutboxEvent#MAX_ATTEMPTS}.
+ * <p>Fetches up to {@link #BATCH_SIZE} pending events with pessimistic locking, dispatches each one
+ * to the {@link OutboxEventDispatcher} registered for its event type, and records the outcome.
+ * Failed events stay pending and are retried on a later poll until they exhaust {@link
+ * OutboxEvent#MAX_ATTEMPTS}, at which point they become {@link OutboxStatus#FAILED}.
+ *
+ * <p>A failed event is retried only after its {@code nextAttemptAt} instant, using exponential
+ * backoff ({@code 10s * 2^(attempts-1)}). After {@link OutboxEvent#MAX_ATTEMPTS} failed attempts it
+ * becomes {@link OutboxStatus#FAILED} and is never selected again.
+ *
+ * <p>The whole batch runs inside {@link #poolAndProcess}'s transaction; outcomes commit with the
+ * batch rather than per event. A failure of an outcome save rolls the batch back, so events are
+ * dispatched at least once.
+ *
+ * <p>Enabled unless {@code outbox.processor.enabled=false}. Scheduling is owned by {@link
+ * OutboxEventScheduler} alone so each interval polls once.
  */
 @Slf4j
 @Component
@@ -27,30 +35,26 @@ import org.springframework.transaction.annotation.Transactional;
         name = "outbox.processor.enabled",
         havingValue = "true",
         matchIfMissing = true)
-/** Class OutboxProcessor. */
 public class OutboxProcessor {
 
-    /** The Batch Size. */
+    /** Maximum events fetched and dispatched per poll. */
     private static final int BATCH_SIZE = 50;
 
-    /**
-     * The Base Backoff.
-     *
-     * @return the result.
-     */
-    private static final Duration BASE_BACKOFF = Duration.ofSeconds(10);
-
-    /** The Outbox Repository. */
+    /** Locked batch source for pending events. */
     private final OutboxRepository outboxRepository;
 
-    /** The dispatchers. */
+    /** Dispatch strategy per event type, built once at construction. */
     private final Map<String, OutboxEventDispatcher> dispatchers;
 
     /**
-     * Constructs an OutboxProcessor and builds the dispatcher lookup map.
+     * Constructs the processor and indexes the available dispatchers by event type.
      *
-     * @param outboxRepositoryValue the outboxRepositoryValue.
-     * @param dispatchersValue the dispatchersValue.
+     * <p>The map is built with {@link Collectors#toMap}; two beans declaring the same {@link
+     * OutboxEventDispatcher#eventType()} make construction fail, which surfaces at startup rather
+     * than at dispatch time.
+     *
+     * @param outboxRepositoryValue the repository used to fetch pending events
+     * @param dispatchersValue every dispatcher bean in the context
      */
     public OutboxProcessor(
             OutboxRepository outboxRepositoryValue, List<OutboxEventDispatcher> dispatchersValue) {
@@ -68,19 +72,25 @@ public class OutboxProcessor {
                 this.dispatchers.keySet());
     }
 
-    /** Scheduled entry point for processing outbox events. */
+    /**
+     * Processes one batch of pending events in a transaction.
+     *
+     * <p>Invoked by {@link OutboxEventScheduler} on its fixed-delay schedule; not annotated with
+     * {@code @Scheduled} itself to avoid polling twice per interval.
+     */
     @Transactional
-    @Scheduled(fixedDelayString = "${outbox.processor.interval-ms:5000}")
     public void poolAndProcess() {
         executeInternal();
     }
 
-    /** Internal method to process outbox events. Called by OutboxEventScheduler. */
+    /**
+     * Fetches and processes one batch. Called by {@link #poolAndProcess}; the name and package
+     * visibility are kept for tests, not for the scheduler.
+     */
     void executeInternal() {
-        Instant retryBefore = Instant.now();
+        Instant now = Instant.now();
 
-        List<OutboxEvent> batch =
-                outboxRepository.findPendingForProcessing(retryBefore, BATCH_SIZE);
+        List<OutboxEvent> batch = outboxRepository.findPendingForProcessing(now, BATCH_SIZE);
 
         if (batch.isEmpty()) {
             return;
@@ -91,6 +101,16 @@ public class OutboxProcessor {
         batch.forEach(this::processEvent);
     }
 
+    /**
+     * Dispatches one event and records the outcome.
+     *
+     * <p>An unregistered event type is treated as a failed attempt, so it is retried on later polls
+     * and ends {@link OutboxStatus#FAILED} once attempts are exhausted. A dispatcher exception
+     * follows the same path and is not rethrown, so the remaining events in the batch are still
+     * processed. A failure of the outcome save itself is not caught and aborts the batch.
+     *
+     * @param event the locked event to process
+     */
     private void processEvent(OutboxEvent event) {
         OutboxEventDispatcher dispatcher = dispatchers.get(event.getEventType());
 
@@ -135,13 +155,11 @@ public class OutboxProcessor {
                         ex.getMessage(),
                         ex);
             } else {
-                Instant nextRetry = nextRetryAt(event.getAttempts());
-
                 log.warn(
                         "Outbox event attempt {}/{} failed; next retry after {}: id={} eventType={} aggregateId={} cause={}",
                         event.getAttempts(),
                         OutboxEvent.MAX_ATTEMPTS,
-                        nextRetry,
+                        event.getNextAttemptAt(),
                         event.getId(),
                         event.getEventType(),
                         event.getAggregateId(),
@@ -150,21 +168,12 @@ public class OutboxProcessor {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    /**
+     * Saves the outcome state within the batch transaction opened by {@link #poolAndProcess}.
+     *
+     * @param event the event whose status and attempt counters changed
+     */
     private void commitDispatchOutcome(OutboxEvent event) {
         outboxRepository.save(event);
-    }
-
-    /**
-     * Calculates the earliest instant at which a failed event becomes eligible for the next retry
-     * using exponential backoff.
-     *
-     * @param attempts the current attempt count after the failure just recorded
-     * @return the next retry instant
-     */
-    private Instant nextRetryAt(int attempts) {
-        long backoffSeconds = BASE_BACKOFF.toSeconds() * (1L << (attempts - 1));
-
-        return Instant.now().plusSeconds(backoffSeconds);
     }
 }

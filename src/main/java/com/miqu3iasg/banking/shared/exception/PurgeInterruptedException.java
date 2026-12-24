@@ -1,6 +1,11 @@
 package com.miqu3iasg.banking.shared.exception;
 
-/** Thrown when an idempotency purge operation is interrupted during a batch delay. */
+/**
+ * Thrown when an idempotency purge operation is interrupted during a batch delay.
+ *
+ * <p>The interrupt flag is restored before this exception is thrown, so a caller that catches it
+ * can observe the interruption.
+ */
 public class PurgeInterruptedException extends RuntimeException {
 
     /**

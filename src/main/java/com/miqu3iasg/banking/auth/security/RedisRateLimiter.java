@@ -8,37 +8,48 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
-/** Class RedisRateLimiter. */
+/**
+ * Redis-backed rate limiter using atomic Lua scripts for thread-safe token bucket implementation.
+ *
+ * <p>Three independent rate limit buckets per IP:
+ *
+ * <ul>
+ *   <li>General: {@code ratelimit:ip:{hash}:general} (TTL 1 minute)
+ *   <li>Login: {@code ratelimit:ip:{hash}:login} (TTL 1 minute)
+ *   <li>Password reset: {@code ratelimit:ip:{hash}:password_reset} (TTL 1 hour)
+ * </ul>
+ *
+ * <p>The Lua script atomically checks and increments the counter, setting expiry on first request.
+ * This avoids race conditions between check-and-increment.
+ *
+ * <p>Fail-open/closed behavior is configurable via {@code auth.redis.fail-open} (default false for
+ * security). If Redis is unavailable and fail-open is false, requests are rejected (fail-closed).
+ */
 @Slf4j
 @Component
 public class RedisRateLimiter {
 
-    /** The Key General. */
+    /** Redis key prefix for general rate limit. */
     private static final String KEY_GENERAL = "ratelimit:ip:%s:general";
 
-    /** The Key Login. */
+    /** Redis key prefix for login rate limit. */
     private static final String KEY_LOGIN = "ratelimit:ip:%s:login";
 
-    /** The Key Password Reset. */
+    /** Redis key prefix for password reset rate limit. */
     private static final String KEY_PASSWORD_RESET = "ratelimit:ip:%s:password_reset";
 
-    /** The Key. */
+    /** Key TTL (2 hours, longer than any window to avoid premature expiry). */
     private static final Duration KEY_TTL = Duration.ofHours(2);
 
-    /** The Rate Limit Script. */
+    /** Atomic Lua script for check-and-increment with expiry. */
     private static final String RATE_LIMIT_SCRIPT =
             """
-        /** The Key. */
         local key = KEYS[1]
-        /** The Limit. */
         local limit = tonumber(ARGV[1])
-        /** The Ttl. */
         local ttl = tonumber(ARGV[2])
-        /** The Current. */
         local current = tonumber(redis.call('GET', key) or '0')
         if current < limit then
             redis.call('INCR', key)
-            /** The Current. */
             if current == 0 then
                 redis.call('EXPIRE', key, ttl)
             end
@@ -47,18 +58,24 @@ public class RedisRateLimiter {
         return 0
         """;
 
-    /** The Redis Template. */
+    /** Redis template for operations. */
     private final StringRedisTemplate redisTemplate;
 
-    /** The Auth Properties. */
+    /** Rate limit configuration. */
     private final AuthProperties authProperties;
 
-    /** The Fail Open. */
+    /** Whether to fail open when Redis is unavailable. */
     private final boolean failOpen;
 
-    /** The Rate Limit Script. */
+    /** Compiled Lua script. */
     private final DefaultRedisScript<Long> rateLimitScript;
 
+    /**
+     * Creates the rate limiter.
+     *
+     * @param redisTemplateValue Redis template
+     * @param authPropertiesValue configuration with limits and fail-open setting
+     */
     public RedisRateLimiter(
             StringRedisTemplate redisTemplateValue, AuthProperties authPropertiesValue) {
         this.redisTemplate = redisTemplateValue;
@@ -67,6 +84,12 @@ public class RedisRateLimiter {
         this.rateLimitScript = new DefaultRedisScript<>(RATE_LIMIT_SCRIPT, Long.class);
     }
 
+    /**
+     * Attempts to consume a general request token for the IP.
+     *
+     * @param ipHash the hashed client IP
+     * @return {@code true} if under limit, {@code false} if exceeded
+     */
     public boolean tryConsumeGeneral(String ipHash) {
         return tryConsume(
                 String.format(KEY_GENERAL, ipHash),
@@ -74,6 +97,12 @@ public class RedisRateLimiter {
                 (int) Duration.ofMinutes(1).getSeconds());
     }
 
+    /**
+     * Attempts to consume a login request token for the IP.
+     *
+     * @param ipHash the hashed client IP
+     * @return {@code true} if under limit, {@code false} if exceeded
+     */
     public boolean tryConsumeLogin(String ipHash) {
         return tryConsume(
                 String.format(KEY_LOGIN, ipHash),
@@ -81,6 +110,12 @@ public class RedisRateLimiter {
                 (int) Duration.ofMinutes(1).getSeconds());
     }
 
+    /**
+     * Attempts to consume a password reset request token for the IP.
+     *
+     * @param ipHash the hashed client IP
+     * @return {@code true} if under limit, {@code false} if exceeded
+     */
     public boolean tryConsumePasswordReset(String ipHash) {
         return tryConsume(
                 String.format(KEY_PASSWORD_RESET, ipHash),
@@ -88,6 +123,15 @@ public class RedisRateLimiter {
                 (int) Duration.ofHours(1).getSeconds());
     }
 
+    /**
+     * Generic token consumption using the Lua script.
+     *
+     * @param key the Redis key
+     * @param limit the maximum requests allowed in the window
+     * @param ttlSeconds the window TTL in seconds
+     * @return {@code true} if consumed, {@code false} if limit exceeded or Redis error
+     *     (fail-closed)
+     */
     private boolean tryConsume(String key, int limit, int ttlSeconds) {
         try {
             Long result =
@@ -107,6 +151,11 @@ public class RedisRateLimiter {
         }
     }
 
+    /**
+     * Resets all rate limit counters for an IP (test support).
+     *
+     * @param ipHash the hashed IP
+     */
     public void reset(String ipHash) {
         try {
             redisTemplate.delete(String.format(KEY_GENERAL, ipHash));

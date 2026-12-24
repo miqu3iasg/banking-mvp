@@ -21,6 +21,9 @@ public record ErrorResponse(
     /**
      * Creates an {@link ErrorResponse} from a {@link BusinessException}.
      *
+     * <p>The timestamp and context come from the exception, so they reflect when the failure was
+     * created, not when the response was rendered.
+     *
      * @param ex the business exception, never {@code null}
      * @return a new {@link ErrorResponse} instance
      */

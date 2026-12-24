@@ -7,7 +7,15 @@ import java.util.Map;
  * Thrown when an attempt is made to open an account with a document number that is already
  * registered.
  *
- * <p>Carries the {@link AccountFaultCode#ACCOUNT_ALREADY_EXISTS} fault code.
+ * <p>Carries the {@link AccountFaultCode#ACCOUNT_ALREADY_EXISTS} fault code (HTTP 409) and the
+ * document number in the context.
+ *
+ * <p>{@code AccountService} also throws this for <em>any</em> {@code
+ * DataIntegrityViolationException} raised while inserting the account, not only a duplicate key. A
+ * document longer than the 18-char column therefore reports "already exists" too.
+ *
+ * <p>The message and the context contain the unmasked CPF/CNPJ, so the value reaches the client and
+ * the logs.
  */
 public class AccountAlreadyExistsException extends BusinessException {
 

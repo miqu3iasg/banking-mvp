@@ -1,19 +1,22 @@
 package com.miqu3iasg.banking.transaction.domain;
 
-/** Type of financial transaction. */
+/**
+ * Type of a ledger row, stored as its name in {@code transactions.type}.
+ *
+ * <p>The Flyway check constraint on that column accepts exactly these four names. A PIX or boleto
+ * receipt is stored as {@link #CREDIT}, so it is indistinguishable from a deposit in the ledger.
+ */
 public enum TransactionType {
-    /** The DEBIT. */
+    /** Withdrawal: one account debited ({@code WithdrawalService}). */
     DEBIT,
-    /** The CREDIT. */
+    /**
+     * One account credited: {@code DepositService}, the PIX payment webhook and the boleto payment
+     * webhook all create rows of this type, so a PIX or boleto receipt is indistinguishable from a
+     * deposit in the ledger.
+     */
     CREDIT,
-    /** The TRANSFER_DEBIT. */
+    /** Debit leg of a transfer; the origin row, and the leg returned to the client. */
     TRANSFER_DEBIT,
-    /** The TRANSFER_CREDIT. */
-    TRANSFER_CREDIT,
-    /** The PIX_DEBIT. */
-    PIX_DEBIT,
-    /** The PIX_CREDIT. */
-    PIX_CREDIT,
-    /** The BOLETO_PAYMENT. */
-    BOLETO_PAYMENT;
+    /** Credit leg of a transfer; the destination row, sharing the debit leg's key and reference. */
+    TRANSFER_CREDIT;
 }

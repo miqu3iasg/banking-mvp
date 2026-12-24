@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.3</version>
+		<version>4.0.10</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.miqu3iasg</groupId>
@@ -40,14 +40,14 @@
 		<spotless.version>2.43.0</spotless.version>
 		<checkstyle.version>3.1.1</checkstyle.version>
 		<pmd.version>3.24.0</pmd.version>
-		<spotbugs.version>3.1.12</spotbugs.version>
-		<findsecbugs.version>1.11.0</findsecbugs.version>
+		<spotbugs.version>4.10.3.0</spotbugs.version>
+		<findsecbugs.version>1.14.0</findsecbugs.version>
 		<jacoco.version>0.8.7</jacoco.version>
 		<archunit.version>1.2.2</archunit.version>
 		<revapi.version>0.15.0</revapi.version>
 		<dependency-check.version>9.0.9</dependency-check.version>
 		<cyclonedx-maven.version>2.7.10</cyclonedx-maven.version>
-		<pitest.version>1.15.1</pitest.version>
+		<pitest.version>1.31.1</pitest.version>
 		<!-- sonar is configured via CLI/sonar-maven-plugin when a server exists -->
 	</properties>
 	<dependencies>
@@ -270,6 +270,25 @@
 				<version>${archunit.version}</version>
 				<scope>test</scope>
 			</dependency>
+			<!-- Security patches: override Spring Boot / Spring Cloud BOM versions
+			     for dependencies that Trivy flags with CRITICAL/HIGH CVEs.
+			     Each is a patch release within the same minor line as the
+			     BOM-managed version, so compatibility is preserved. -->
+			<dependency>
+				<groupId>org.apache.tomcat.embed</groupId>
+				<artifactId>tomcat-embed-core</artifactId>
+				<version>11.0.29</version>
+			</dependency>
+			<dependency>
+				<groupId>org.springframework.cloud</groupId>
+				<artifactId>spring-cloud-context</artifactId>
+				<version>5.0.3</version>
+			</dependency>
+			<dependency>
+				<groupId>org.bouncycastle</groupId>
+				<artifactId>bcprov-jdk18on</artifactId>
+				<version>1.85</version>
+			</dependency>
 		</dependencies>
 	</dependencyManagement>
 
@@ -404,6 +423,18 @@
 						</configuration>
 					</execution>
 				</executions>
+			</plugin>
+
+			<!-- Surefire: pass trust store config as system properties to forked test JVMs -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<EFI_TRUSTSTORE_PATH>src/test/resources/test-cert.p12</EFI_TRUSTSTORE_PATH>
+						<EFI_TRUSTSTORE_PASSWORD>changeit</EFI_TRUSTSTORE_PASSWORD>
+					</systemPropertyVariables>
+				</configuration>
 			</plugin>
 
 			<!-- Spotless: Google Java Format (apply + check via dedicated commands) -->
@@ -585,7 +616,7 @@
 						<groupId>org.jacoco</groupId>
 						<artifactId>jacoco-maven-plugin</artifactId>
 						<configuration>
-							<output>${project.build.directory}/jacoco-data</output>
+							<destFile>${project.build.directory}/jacoco-data</destFile>
 						</configuration>
 						<executions>
 							<execution>
@@ -615,17 +646,17 @@
 											<limits>
 												<limit>
 													<counter>INSTRUCTION</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 												<limit>
 													<counter>LINE</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 												<limit>
 													<counter>CLASS</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 											</limits>
@@ -654,18 +685,32 @@
 								<param>com.miqu3iasg.banking.config.*</param>
 								<param>com.miqu3iasg.banking.shared.config.*</param>
 							</excludedClasses>
+							<!-- E2E tests require real Efí Bank sandbox credentials and network
+							     access that CI does not provide (they are deliberately excluded
+							     from CI via -Dtest='!**/*E2eTest'). Integration tests need
+							     Testcontainers containers that conflict when run together in
+							     PIT's shared minion JVM. Mutation testing targets unit tests,
+							     which validate the seeded faults in business logic. -->
+							<excludedTestClasses>
+								<param>*IntegrationTest</param>
+								<param>*IT</param>
+								<param>*E2eTest</param>
+							</excludedTestClasses>
 							<excludedMethods>
 								<param>equals</param>
 								<param>hashCode</param>
 								<param>toString</param>
 							</excludedMethods>
 							<threads>4</threads>
-							<reports>
-								<report>html</report>
-								<report>csv</report>
-							</reports>
 							<outputDirectory>${project.build.directory}/pit-reports</outputDirectory>
 						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.pitest</groupId>
+								<artifactId>pitest-junit5-plugin</artifactId>
+								<version>1.2.3</version>
+							</dependency>
+						</dependencies>
 					</plugin>
 				</plugins>
 			</build>

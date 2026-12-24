@@ -29,11 +29,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST controller for querying transaction history.
+ * Read-only REST adapter for one account's statement.
  *
- * <p>Exposes a paginated endpoint for retrieving transactions belonging to an account, with
- * optional date range and type filters. Access is scoped to accounts owned by the authenticated
- * user.
+ * <p>Resolves the caller and delegates to {@code TransactionHistoryService}, which verifies
+ * ownership (a missing account and an account owned by somebody else both fail with {@code 404})
+ * and reads in a read-only transaction. The controller applies no filter and no ordering of its
+ * own.
+ *
+ * <p>Pagination comes entirely from the {@code page}, {@code size} and {@code sort} query
+ * parameters: {@code page} is zero-based with a default of 0, {@code size} defaults to 20, and no
+ * maximum is configured here, so Spring Boot's default cap of 2000 applies. With no {@code sort}
+ * parameter the query carries no {@code ORDER BY}; the "newest first" ordering promised by the
+ * OpenAPI description is not applied by the repository.
+ *
+ * <p>The response is Spring's {@code Page} envelope ({@code content}, {@code totalElements}, {@code
+ * size}, {@code number}, ...), not a bare array.
  */
 @RestController
 @RequiredArgsConstructor
@@ -41,7 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerAuth")
 public class TransactionHistoryController {
 
-    /** The Example 404. */
+    /** Sample 404 problem document for an account the caller does not own. */
     private static final String EXAMPLE_404 =
             """
     {
@@ -53,30 +63,37 @@ public class TransactionHistoryController {
     }
     """;
 
-    /** The Transaction History Service. */
+    /** Applies the ownership check and the filters; this class only maps HTTP. */
     private final TransactionHistoryService transactionHistoryService;
 
     /**
-     * Lists account transaction history.
+     * Lists one page of an account's statement.
      *
-     * <p>Returns a paginated list of transactions for the specified account, ordered by creation
-     * date descending.
+     * <p>The date bounds are inclusive and independent: {@code null} means unbounded, and {@code
+     * from} later than {@code to} yields an empty page rather than an error. {@code type} accepts
+     * any {@code TransactionType} name; an unknown name is rejected with {@code 400} by the
+     * exception handler.
      *
-     * @param accountId the UUID of the account
-     * @param from the start of the date range (ISO-8601 instant, inclusive)
-     * @param to the end of the date range (ISO-8601 instant, inclusive)
-     * @param type the transaction type filter
-     * @param pageable the pagination and sorting specification
-     * @param authenticatedUser the authenticated principal
-     * @return a page of {@link TransactionResponse} entries
+     * <p>Ordering is whatever the caller sends in {@code sort}; with no sort the database's natural
+     * order is returned. An account that does not exist and one owned by another user both answer
+     * {@code 404}, so the endpoint does not reveal which ids exist.
+     *
+     * @param accountId the account whose rows are listed
+     * @param from the inclusive lower creation bound, or {@code null}
+     * @param to the inclusive upper creation bound, or {@code null}
+     * @param type the movement type filter, or {@code null} for all
+     * @param pageable the page, size and optional sort supplied by Spring
+     * @param authenticatedUser the authenticated principal whose id scopes the ownership check
+     * @return {@code 200 OK} with one page of {@link TransactionResponse} entries
      */
     @GetMapping("/accounts/{accountId}/transactions")
     @Operation(
             summary = "List account transaction history",
             description =
                     """
-      Returns a paginated list of transactions for the specified account,
-      ordered by creation date descending.
+      Returns a paginated list of transactions for the specified account.
+      No implicit ordering is applied; pass `sort` (for example
+      `sort=createdAt,desc`) to choose the order.
 
       **Filtering**
       - `from` / `to` — ISO-8601 instant date range (inclusive)
@@ -84,7 +101,7 @@ public class TransactionHistoryController {
 
       **Pagination**
       - `page` — zero-based page number (default 0)
-      - `size` — page size (default 20, max 100)
+      - `size` — page size (default 20, capped at 2000)
       """)
     @ApiResponses(
             value = {

@@ -4,16 +4,21 @@ import com.miqu3iasg.banking.shared.exception.BusinessException;
 import java.util.Map;
 
 /**
- * Thrown when a PIX key is not found.
+ * Thrown when a PIX key cannot be returned, deleted or used.
  *
- * <p>Carries the {@link PixFaultCode#PIX_KEY_NOT_FOUND} fault code.
+ * <p>Carries {@link PixFaultCode#PIX_KEY_NOT_FOUND} (HTTP 404). {@code PixKeyService} throws it
+ * when the key does not exist, belongs to another account, or is not active; {@code PixService}
+ * throws it when an account has no active key to create a charge.
  */
 public class PixKeyNotFoundException extends BusinessException {
 
     /**
      * Constructs an exception for the given key value.
      *
-     * @param keyValue the PIX key value that was not found
+     * <p>Callers pass either the key value or its textual identifier, depending on the operation;
+     * the value is only used as fault detail.
+     *
+     * @param keyValue the key value or identifier that was not found
      */
     public PixKeyNotFoundException(String keyValue) {
         super(

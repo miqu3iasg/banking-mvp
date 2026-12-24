@@ -8,24 +8,36 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Service for recording audit log entries for account lifecycle events.
+ * Records account lifecycle audit entries in {@code shared_audit_log}.
  *
- * <p>All write methods run in their own transaction ({@code Propagation.REQUIRES_NEW}) so audit
- * records persist independently of the caller's transaction outcome.
+ * <p>Each write method is annotated {@code Propagation.REQUIRES_NEW} and is a public method on a
+ * Spring bean, so the annotation applies: the audit row commits or rolls back independently of the
+ * caller's transaction, so it survives a later rollback of the business operation. An exception
+ * from an audit write still propagates to the caller, and the caller decides whether to swallow it.
+ *
+ * <p>Currently unused — {@code recordAccountCreated} and {@code recordStatusChange} have no
+ * callers; account audit is not wired into the account service. Transaction audit goes through
+ * {@code TransactionAuditService} instead.
+ *
+ * <p>The {@code description} column is limited to 500 characters; long account numbers or reasons
+ * are not truncated here, so an over-long description fails at the database boundary.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuditService {
 
-    /** The Entity Account. */
+    /** Value stored in {@code entity_type} for every entry written by this service. */
     private static final String ENTITY_ACCOUNT = "ACCOUNT";
 
-    /** The Audit Log Repository. */
+    /** Target of every write; see {@link AuditLogRepository}. */
     private final AuditLogRepository auditLogRepository;
 
     /**
      * Records that an account was created.
+     *
+     * <p>Writes {@code CREATE} with no actor and no before snapshot; the after snapshot always
+     * records the status as {@code ACTIVE}, regardless of the account's eventual state.
      *
      * @param accountId the account identifier
      * @param accountNumber the account number
@@ -57,6 +69,10 @@ public class AuditService {
 
     /**
      * Records a status change for an account.
+     *
+     * <p>Writes {@code STATUS_CHANGE} with a before snapshot holding the old status and an after
+     * snapshot holding the new status plus the reason. The reason appears only in the after
+     * snapshot.
      *
      * @param accountId the account identifier
      * @param accountNumber the account number
@@ -101,6 +117,14 @@ public class AuditService {
                         afterData));
     }
 
+    /**
+     * Saves the entry and logs its identity at debug level.
+     *
+     * <p>Runs inside the caller's {@code REQUIRES_NEW} transaction, so a save failure propagates to
+     * the caller and no partial entry is committed.
+     *
+     * @param entry the entry to persist
+     */
     private void persist(AuditLog entry) {
         auditLogRepository.save(entry);
 

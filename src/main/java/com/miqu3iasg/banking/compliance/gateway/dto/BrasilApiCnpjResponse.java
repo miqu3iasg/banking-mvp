@@ -12,55 +12,55 @@ import java.util.List;
  * https://brasilapi.com.br/api/cnpj/v1/{cnpj}}
  *
  * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
- * @param cnpj the cnpj.
- * @param identificadorMatrizFilial the identificadorMatrizFilial.
- * @param descricaoIdentificadorMatrizFilial the descricaoIdentificadorMatrizFilial.
- * @param razaoSocial the razaoSocial.
- * @param nomeFantasia the nomeFantasia.
- * @param situacaoCadastral the situacaoCadastral.
- * @param descricaoSituacaoCadastral the descricaoSituacaoCadastral.
- * @param dataSituacaoCadastral the dataSituacaoCadastral.
- * @param motivoSituacaoCadastral the motivoSituacaoCadastral.
- * @param descricaoMotivoSituacaoCadastral the descricaoMotivoSituacaoCadastral.
- * @param situacaoEspecial the situacaoEspecial.
- * @param dataSituacaoEspecial the dataSituacaoEspecial.
- * @param codigoNaturezaJuridica the codigoNaturezaJuridica.
- * @param naturezaJuridica the naturezaJuridica.
- * @param dataInicioAtividade the dataInicioAtividade.
- * @param cnaeFiscal the cnaeFiscal.
- * @param cnaeFiscalDescricao the cnaeFiscalDescricao.
- * @param cnaesSecundarios the cnaesSecundarios.
- * @param logradouro the logradouro.
- * @param descricaoTipoDeLogradouro the descricaoTipoDeLogradouro.
- * @param numero the numero.
- * @param complemento the complemento.
- * @param bairro the bairro.
- * @param cep the cep.
- * @param uf the uf.
- * @param municipio the municipio.
- * @param codigoMunicipio the codigoMunicipio.
- * @param codigoMunicipioIbge the codigoMunicipioIbge.
- * @param nomeCidadeNoExterior the nomeCidadeNoExterior.
- * @param pais the pais.
- * @param codigoPais the codigoPais.
- * @param dddTelefone1 the dddTelefone1.
- * @param dddTelefone2 the dddTelefone2.
- * @param dddFax the dddFax.
- * @param email the email.
- * @param capitalSocial the capitalSocial.
- * @param porte the porte.
- * @param codigoPorte the codigoPorte.
- * @param descricaoPorte the descricaoPorte.
- * @param opcaoPeloSimples the opcaoPeloSimples.
- * @param dataOpcaoPeloSimples the dataOpcaoPeloSimples.
- * @param dataExclusaoDoSimples the dataExclusaoDoSimples.
- * @param opcaoPeloMei the opcaoPeloMei.
- * @param dataOpcaoPeloMei the dataOpcaoPeloMei.
- * @param dataExclusaoDoMei the dataExclusaoDoMei.
- * @param qualificacaoDoResponsavel the qualificacaoDoResponsavel.
- * @param enteFederativoResponsavel the enteFederativoResponsavel.
- * @param qsa the qsa.
- * @param regimeTributario the regimeTributario.
+ * @param cnpj 14-digit CNPJ, unformatted
+ * @param identificadorMatrizFilial numeric kind: 1 = headquarters, 2 = branch
+ * @param descricaoIdentificadorMatrizFilial text label for {@code identificadorMatrizFilial}
+ * @param razaoSocial official corporate name
+ * @param nomeFantasia trade name, when the company has one
+ * @param situacaoCadastral numeric registration status (2 active, 3 suspended, 4 unfit, 8 closed)
+ * @param descricaoSituacaoCadastral text label for {@code situacaoCadastral}
+ * @param dataSituacaoCadastral date the current status was set ({@code YYYY-MM-DD})
+ * @param motivoSituacaoCadastral numeric reason code for the current status
+ * @param descricaoMotivoSituacaoCadastral text reason for the current status
+ * @param situacaoEspecial special situation label, for example liquidation or bankruptcy
+ * @param dataSituacaoEspecial date the special situation was recorded ({@code YYYY-MM-DD})
+ * @param codigoNaturezaJuridica numeric legal-nature code
+ * @param naturezaJuridica legal-nature description
+ * @param dataInicioAtividade date the company began activities ({@code YYYY-MM-DD})
+ * @param cnaeFiscal primary CNAE activity code
+ * @param cnaeFiscalDescricao primary CNAE description
+ * @param cnaesSecundarios secondary CNAE activities
+ * @param logradouro street of the registered address
+ * @param descricaoTipoDeLogradouro road type, for example Rua or Avenida
+ * @param numero street number
+ * @param complemento address complement, for example floor or suite
+ * @param bairro neighborhood
+ * @param cep postal code, eight digits and unformatted
+ * @param uf state abbreviation, for example {@code SP}
+ * @param municipio municipality name
+ * @param codigoMunicipio municipality code as used by the Receita Federal
+ * @param codigoMunicipioIbge official IBGE municipality code
+ * @param nomeCidadeNoExterior city name for entities registered abroad, otherwise {@code null}
+ * @param pais country name for entities registered abroad, otherwise {@code null}
+ * @param codigoPais country code for entities registered abroad, otherwise {@code null}
+ * @param dddTelefone1 primary phone including area code
+ * @param dddTelefone2 secondary phone, when present
+ * @param dddFax fax number, when present
+ * @param email contact e-mail registered with the Receita Federal
+ * @param capitalSocial declared share capital in Brazilian Reais
+ * @param porte company size as returned by the API
+ * @param codigoPorte numeric company-size code
+ * @param descricaoPorte company-size description, for example ME or EPP
+ * @param opcaoPeloSimples whether the company opted into Simples Nacional
+ * @param dataOpcaoPeloSimples Simples opt-in date, otherwise {@code null}
+ * @param dataExclusaoDoSimples Simples exclusion date, otherwise {@code null}
+ * @param opcaoPeloMei whether the company opted into MEI
+ * @param dataOpcaoPeloMei MEI opt-in date, otherwise {@code null}
+ * @param dataExclusaoDoMei MEI exclusion date, otherwise {@code null}
+ * @param qualificacaoDoResponsavel qualification code of the responsible party
+ * @param enteFederativoResponsavel federative entity responsible for the CNPJ, when applicable
+ * @param qsa partners, shareholders and administrators (QSA)
+ * @param regimeTributario tax-regime records grouped by fiscal year
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BrasilApiCnpjResponse(
@@ -245,8 +245,8 @@ public record BrasilApiCnpjResponse(
      * associated with the company.
      *
      * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     * @param codigo the codigo.
-     * @param descricao the descricao.
+     * @param codigo numeric CNAE activity code
+     * @param descricao CNAE activity description
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CnaeSecundario(
@@ -262,20 +262,20 @@ public record BrasilApiCnpjResponse(
      * QSA (Quadro de Sócios e Administradores).
      *
      * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     * @param identificadorDeSocio the identificadorDeSocio.
-     * @param nomeSocio the nomeSocio.
-     * @param cnpjCpfDoSocio the cnpjCpfDoSocio.
-     * @param codigoQualificacaoSocio the codigoQualificacaoSocio.
-     * @param qualificacaoSocio the qualificacaoSocio.
-     * @param dataEntradaSociedade the dataEntradaSociedade.
-     * @param pais the pais.
-     * @param codigoPais the codigoPais.
-     * @param cpfRepresentanteLegal the cpfRepresentanteLegal.
-     * @param nomeRepresentanteLegal the nomeRepresentanteLegal.
-     * @param codigoQualificacaoRepresentanteLegal the codigoQualificacaoRepresentanteLegal.
-     * @param qualificacaoRepresentanteLegal the qualificacaoRepresentanteLegal.
-     * @param faixaEtaria the faixaEtaria.
-     * @param codigoFaixaEtaria the codigoFaixaEtaria.
+     * @param identificadorDeSocio partner kind: 1 = legal entity, 2 = individual, 3 = foreign
+     * @param nomeSocio full name of the partner or administrator
+     * @param cnpjCpfDoSocio CPF or CNPJ of the partner, partially masked
+     * @param codigoQualificacaoSocio numeric qualification code
+     * @param qualificacaoSocio qualification description, for example Sócio-Administrador
+     * @param dataEntradaSociedade date the partner joined ({@code YYYY-MM-DD})
+     * @param pais country of residence for foreign partners, otherwise {@code null}
+     * @param codigoPais country code for foreign partners, otherwise {@code null}
+     * @param cpfRepresentanteLegal CPF of the legal representative, when applicable
+     * @param nomeRepresentanteLegal name of the legal representative, when applicable
+     * @param codigoQualificacaoRepresentanteLegal numeric qualification code of the representative
+     * @param qualificacaoRepresentanteLegal qualification description of the representative
+     * @param faixaEtaria age range of the partner
+     * @param codigoFaixaEtaria numeric age-range code
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Socio(
@@ -337,10 +337,10 @@ public record BrasilApiCnpjResponse(
      * fiscal year.
      *
      * @see <a href="https://brasilapi.com.br/docs#tag/CNPJ">BrasilAPI - CNPJ Documentation</a>
-     * @param ano the ano.
-     * @param cnpjDaScp the cnpjDaScp.
-     * @param formaDeTributacao the formaDeTributacao.
-     * @param quantidadeDeEscritutacoes the quantidadeDeEscritutacoes.
+     * @param ano fiscal year of the record
+     * @param cnpjDaScp CNPJ of the linked SCP, otherwise {@code null}
+     * @param formaDeTributacao tax-regime description, for example Lucro Real
+     * @param quantidadeDeEscritutacoes number of bookkeeping records filed for the year
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RegimeTributario(

@@ -16,16 +16,31 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Class ApiKeyAuthenticationFilter. */
+/**
+ * Spring Security filter that authenticates requests via API Key (X-API-Key header).
+ *
+ * <p>Flow:
+ *
+ * <ol>
+ *   <li>Extracts API key from {@code X-API-Key} header
+ *   <li>Validates via {@link ApiKeyService#validateApiKey} (hash match, prefix check, expiry, IP
+ *       allowlist, scopes)
+ *   <li>Creates {@link ApiKeyAuthenticationToken} with scopes as {@code SCOPE_*} authorities
+ *   <li>Sets authentication in {@code SecurityContextHolder}
+ * </ol>
+ *
+ * <p>If no API key header is present, the filter chain continues (allows JWT auth to proceed).
+ * Validation failures are thrown to be handled by {@link SecurityErrorHandler}.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
-    /** The Key Header. */
+    /** Header name for API key authentication. */
     private static final String API_KEY_HEADER = "X-API-Key";
 
-    /** The Key Service. */
+    /** Service for API key validation and lookup. */
     private final ApiKeyService apiKeyService;
 
     @Override

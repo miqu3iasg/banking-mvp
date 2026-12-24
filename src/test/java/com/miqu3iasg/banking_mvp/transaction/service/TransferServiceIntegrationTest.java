@@ -58,6 +58,7 @@ class TransferServiceIntegrationTest extends AbstractIntegrationTestSupport {
 
     @BeforeEach
     void setUp() {
+        cleanDatabase();
         originId = openChecking(CPF_1).id();
         destinationId = openChecking(CPF_2).id();
         idempotencyKey = KEY_PREFIX_TRANSFER + UUID.randomUUID();

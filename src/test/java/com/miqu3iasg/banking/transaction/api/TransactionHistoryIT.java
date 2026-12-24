@@ -23,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -41,6 +42,11 @@ class TransactionHistoryIT {
                     .withUsername("test")
                     .withPassword("test")
                     .withReuse(true);
+
+    /** The Container. */
+    @Container
+    static final GenericContainer<?> REDIS =
+            new GenericContainer<>("redis:7-alpine").withExposedPorts(6379).withReuse(true);
 
     /** The Brl. */
     private static final String BRL = "BRL";
@@ -82,6 +88,8 @@ class TransactionHistoryIT {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         registry.add("outbox.processor.enabled", () -> "false");
     }
 
@@ -118,6 +126,44 @@ class TransactionHistoryIT {
                         .getResponseBody()
                         .blockFirst()
                         .id();
+    }
+
+    @Nested
+    @DisplayName("POST /transactions/deposit header validation")
+    class DepositHeaderValidation {
+
+        @Test
+        void missingIdempotencyKeyReturnsBadRequest() {
+            webTestClient
+                    .post()
+                    .uri("/transactions/deposit")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(new DepositRequest(accountId, AMOUNT_100, BRL, null))
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("MISSING_HEADER");
+        }
+
+        @Test
+        void tooLongIdempotencyKeyReturnsValidationError() {
+            webTestClient
+                    .post()
+                    .uri("/transactions/deposit")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .header("X-Idempotency-Key", "k".repeat(101))
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(new DepositRequest(accountId, AMOUNT_100, BRL, null))
+                    .exchange()
+                    .expectStatus()
+                    .isEqualTo(422)
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("VALIDATION_ERROR");
+        }
     }
 
     @Nested
@@ -246,6 +292,25 @@ class TransactionHistoryIT {
                     .expectBody()
                     .jsonPath("$.content.length()")
                     .isEqualTo(1);
+        }
+
+        @Test
+        void rejectsRemovedTransactionTypeFilter() {
+            webTestClient
+                    .get()
+                    .uri(
+                            uriBuilder ->
+                                    uriBuilder
+                                            .path("/accounts/{accountId}/transactions")
+                                            .queryParam("type", "PIX_DEBIT")
+                                            .build(accountId))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + validJwt)
+                    .exchange()
+                    .expectStatus()
+                    .isBadRequest()
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("INVALID_PARAMETER");
         }
 
         @Test

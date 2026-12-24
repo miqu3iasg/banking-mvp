@@ -10,6 +10,7 @@ import com.miqu3iasg.banking.pix.exception.PixKeyNotFoundException;
 import com.miqu3iasg.banking.pix.gateway.EfiEvpGateway;
 import com.miqu3iasg.banking.pix.repository.PixKeyRepository;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +49,7 @@ public class PixKeyService {
      * @throws PixKeyAlreadyExistsException if an active key with the same value exists
      */
     public PixKeyResponse registerKey(UUID accountId, RegisterPixKeyRequest req) {
-        PixKeyType type = PixKeyType.fromString(req.keyType().toUpperCase());
+        PixKeyType type = PixKeyType.fromString(req.keyType().toUpperCase(Locale.ROOT));
 
         if (type != PixKeyType.RANDOM && (req.keyValue() == null || req.keyValue().isBlank())) {
             throw new IllegalArgumentException(
@@ -57,12 +58,13 @@ public class PixKeyService {
         }
 
         String keyValue = type == PixKeyType.RANDOM ? efiEvpGateway.createEvpKey() : req.keyValue();
+        String normalizedValue = PixKey.normalize(type, keyValue);
 
-        if (keyRepository.existsByValueAndStatus(keyValue, PixKeyStatus.ACTIVE)) {
-            throw new PixKeyAlreadyExistsException(keyValue);
+        if (keyRepository.existsByValueAndStatus(normalizedValue, PixKeyStatus.ACTIVE)) {
+            throw new PixKeyAlreadyExistsException(normalizedValue);
         }
 
-        PixKey key = PixKey.register(accountId, type, keyValue);
+        PixKey key = PixKey.register(accountId, type, normalizedValue);
 
         PixKey saved = keyRepository.save(key);
 

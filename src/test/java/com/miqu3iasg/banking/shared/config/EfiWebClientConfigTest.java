@@ -138,6 +138,11 @@ class EfiWebClientConfigTest {
         System.clearProperty(TRUSTSTORE_PATH_PROPERTY);
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
 
+        // Skip if CI has set the environment variable (cannot clear env vars from JVM)
+        if (System.getenv(TRUSTSTORE_PATH_PROPERTY) != null) {
+            return;
+        }
+
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);
         when(props.certificatePassword()).thenReturn(TEST_CERT_PASSWORD);
@@ -159,6 +164,11 @@ class EfiWebClientConfigTest {
         // Given: Truststore path set but no password
         System.setProperty(TRUSTSTORE_PATH_PROPERTY, "src/test/resources/test-cert.p12");
         System.clearProperty(TRUSTSTORE_PASSWORD_PROPERTY);
+
+        // Skip if CI has set the environment variable (cannot clear env vars from JVM)
+        if (System.getenv(TRUSTSTORE_PASSWORD_PROPERTY) != null) {
+            return;
+        }
 
         EfiProperties props = mock(EfiProperties.class);
         when(props.certificatePath()).thenReturn(TEST_CERT_PATH);

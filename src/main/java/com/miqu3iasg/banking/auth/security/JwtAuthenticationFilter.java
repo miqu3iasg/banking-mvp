@@ -27,25 +27,43 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Class JwtAuthenticationFilter. */
+/**
+ * Spring Security filter that validates JWT access tokens and establishes the authentication
+ * context.
+ *
+ * <p>Flow:
+ *
+ * <ol>
+ *   <li>Extracts Bearer token from Authorization header
+ *   <li>Validates via {@link JwtService#validateToken} (signature, expiry, blacklist)
+ *   <li>Loads user from DB to check MFA requirement and account status
+ *   <li>Enforces MFA: users with MFA-enabled roles must have completed a TOTP challenge (checked
+ *       via {@link MfaChallengeService})
+ *   <li>Creates {@link AuthenticatedUser} principal with authorities and account status flags
+ *   <li>Sets authentication in {@code SecurityContextHolder}
+ * </ol>
+ *
+ * <p>Skips filtering for paths configured in {@code auth.security.public-paths} (e.g., login,
+ * register, actuator).
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    /** The Jwt Service. */
+    /** JWT validation and claims extraction. */
     private final JwtService jwtService;
 
-    /** The Auth Properties. */
+    /** Security configuration (public paths). */
     private final AuthProperties authProperties;
 
-    /** The User Repository. */
+    /** User lookup for MFA role check and status. */
     private final UserRepository userRepository;
 
-    /** The Mfa Challenge Service. */
+    /** MFA challenge completion tracker. */
     private final MfaChallengeService mfaChallengeService;
 
-    /** The Path Matcher. */
+    /** Path matcher for public path exclusion. */
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     @Override
@@ -136,6 +154,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * Extracts the JWT from the Authorization header.
+     *
+     * @param request the HTTP request
+     * @return the token string without "Bearer " prefix, or {@code null} if missing/invalid
+     */
     private String extractJwtFromRequest(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {

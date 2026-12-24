@@ -15,13 +15,20 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 
-/** Class SecurityErrorHandler. */
+/**
+ * Spring Security error handler for authentication and authorization failures.
+ *
+ * <p>Implements both {@link AuthenticationEntryPoint} (unauthenticated access) and {@link
+ * AccessDeniedHandler} (authenticated but insufficient permissions). Returns standardized JSON
+ * error responses matching {@link ErrorResponse} format with fault code, message, HTTP status, and
+ * timestamp.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
-    /** The Object Mapper. */
+    /** JSON serializer for error responses. */
     private final ObjectMapper objectMapper;
 
     @Override
@@ -42,6 +49,14 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
         handleError(response, HttpStatus.FORBIDDEN, AuthFaultCode.INSUFFICIENT_ROLE);
     }
 
+    /**
+     * Writes a standardized error response.
+     *
+     * @param response the HTTP response
+     * @param status the HTTP status
+     * @param faultCode the fault code for the error
+     * @throws IOException if serialization fails
+     */
     private void handleError(
             HttpServletResponse response, HttpStatus status, AuthFaultCode faultCode)
             throws IOException {
