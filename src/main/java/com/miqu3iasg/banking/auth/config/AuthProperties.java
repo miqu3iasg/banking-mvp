@@ -196,6 +196,11 @@ public class AuthProperties {
         @Min(5)
         @Max(100)
         private int passwordResetPerHour = 5;
+
+        /** The Min. */
+        @Min(10)
+        @Max(1000)
+        private int financialRequestsPerMinute = 60;
     }
 
     @Getter

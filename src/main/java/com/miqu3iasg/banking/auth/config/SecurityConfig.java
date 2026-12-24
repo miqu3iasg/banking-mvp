@@ -2,6 +2,7 @@ package com.miqu3iasg.banking.auth.config;
 
 import com.miqu3iasg.banking.auth.security.ApiKeyAuthenticationFilter;
 import com.miqu3iasg.banking.auth.security.JwtAuthenticationFilter;
+import com.miqu3iasg.banking.auth.security.RateLimitingFilter;
 import com.miqu3iasg.banking.auth.security.SecurityErrorHandler;
 import java.util.Arrays;
 import java.util.List;
@@ -39,6 +40,9 @@ public class SecurityConfig {
 
     /** The Security Error Handler. */
     private final SecurityErrorHandler securityErrorHandler;
+
+    /** The Rate Limiting Filter. */
+    private final RateLimitingFilter rateLimitingFilter;
 
     /** The Auth Properties. */
     private final AuthProperties authProperties;
@@ -114,6 +118,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())
+                .addFilterBefore(
+                        rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(
                         apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, ApiKeyAuthenticationFilter.class);

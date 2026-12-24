@@ -11,12 +11,13 @@ import org.springframework.stereotype.Component;
 /**
  * Redis-backed rate limiter using atomic Lua scripts for thread-safe token bucket implementation.
  *
- * <p>Three independent rate limit buckets per IP:
+ * <p>Four independent rate limit buckets per IP:
  *
  * <ul>
  *   <li>General: {@code ratelimit:ip:{hash}:general} (TTL 1 minute)
  *   <li>Login: {@code ratelimit:ip:{hash}:login} (TTL 1 minute)
  *   <li>Password reset: {@code ratelimit:ip:{hash}:password_reset} (TTL 1 hour)
+ *   <li>Financial: {@code ratelimit:ip:{hash}:financial} (TTL 1 minute)
  * </ul>
  *
  * <p>The Lua script atomically checks and increments the counter, setting expiry on first request.
@@ -37,6 +38,9 @@ public class RedisRateLimiter {
 
     /** Redis key prefix for password reset rate limit. */
     private static final String KEY_PASSWORD_RESET = "ratelimit:ip:%s:password_reset";
+
+    /** Redis key prefix for financial rate limit. */
+    private static final String KEY_FINANCIAL = "ratelimit:ip:%s:financial";
 
     /** Key TTL (2 hours, longer than any window to avoid premature expiry). */
     private static final Duration KEY_TTL = Duration.ofHours(2);
@@ -124,6 +128,19 @@ public class RedisRateLimiter {
     }
 
     /**
+     * Attempts to consume a financial request token for the IP.
+     *
+     * @param ipHash the hashed client IP
+     * @return {@code true} if under limit, {@code false} if exceeded
+     */
+    public boolean tryConsumeFinancial(String ipHash) {
+        return tryConsume(
+                String.format(KEY_FINANCIAL, ipHash),
+                authProperties.getRateLimit().getFinancialRequestsPerMinute(),
+                (int) Duration.ofMinutes(1).getSeconds());
+    }
+
+    /**
      * Generic token consumption using the Lua script.
      *
      * @param key the Redis key
@@ -161,6 +178,7 @@ public class RedisRateLimiter {
             redisTemplate.delete(String.format(KEY_GENERAL, ipHash));
             redisTemplate.delete(String.format(KEY_LOGIN, ipHash));
             redisTemplate.delete(String.format(KEY_PASSWORD_RESET, ipHash));
+            redisTemplate.delete(String.format(KEY_FINANCIAL, ipHash));
         } catch (Exception e) {
             log.warn("Failed to reset rate limit counters for {}: {}", ipHash, e.getMessage());
         }
