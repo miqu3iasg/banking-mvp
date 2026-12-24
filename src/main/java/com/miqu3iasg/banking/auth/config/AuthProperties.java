@@ -316,5 +316,15 @@ public class AuthProperties {
 
         /** The webhookSignatureHeader. */
         private String webhookSignatureHeader = "X-Efi-Signature";
+
+        /**
+         * The HMAC-SHA256 shared secret used to validate PIX and boleto webhook signatures.
+         *
+         * <p>When {@link #webhookSignatureRequired} is {@code true}, incoming webhook requests must
+         * carry an {@code X-Efi-Signature} header whose value is the hex-encoded HMAC-SHA256 of the
+         * raw request body computed with this secret. The secret must be shared between this
+         * application and Efí Bank and must never be committed to version control.
+         */
+        private String webhookSignatureSecret = "";
     }
 }
