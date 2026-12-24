@@ -90,6 +90,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                         response, "Too many password reset requests. Please try again later.");
                 return;
             }
+        } else if (isFinancialEndpoint(path)) {
+            if (!redisRateLimiter.tryConsumeFinancial(clientIp)) {
+                log.warn("Financial rate limit exceeded from IP: {}", clientIp);
+                sendRateLimitResponse(
+                        response, "Too many financial requests. Please try again later.");
+                return;
+            }
         }
 
         filterChain.doFilter(request, response);
@@ -155,5 +162,18 @@ public class RateLimitingFilter extends OncePerRequestFilter {
      */
     public void resetForTesting(String ipHash) {
         redisRateLimiter.reset(ipHash);
+    }
+
+    /**
+     * Checks whether the request path is a financial endpoint that should be rate limited.
+     *
+     * @param path the servlet path
+     * @return {@code true} if the path is a financial endpoint
+     */
+    private boolean isFinancialEndpoint(String path) {
+        return path.startsWith("/transactions/")
+                || path.startsWith("/pix/")
+                || path.startsWith("/boletos")
+                || path.startsWith("/accounts/");
     }
 }

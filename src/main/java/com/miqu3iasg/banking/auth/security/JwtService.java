@@ -166,6 +166,10 @@ public class JwtService {
      * Parses and validates a JWT token, trying the current key first, then the previous key
      * (rotation overlap).
      *
+     * <p>When falling back to the previous key, the token's {@code iat} claim is checked against
+     * the rotation timestamp. Tokens issued after rotation but signed with the previous key are
+     * rejected, preventing a compromised previous key from forging valid tokens indefinitely.
+     *
      * @param token the compact JWT string
      * @return the parsed claims
      * @throws TokenException if the token is invalid, expired, or malformed
@@ -174,6 +178,10 @@ public class JwtService {
         Claims claims = tryParse(currentParser, token);
         if (claims == null && previousParser != null) {
             claims = tryParse(previousParser, token);
+            if (claims != null && !keyProvider.isKeyFromRotation(claims.getIssuedAt().getTime())) {
+                // Token was issued after rotation but signed with the previous key - reject it
+                claims = null;
+            }
         }
         if (claims == null) {
             throw new TokenException(AuthFaultCode.AUTH_007);

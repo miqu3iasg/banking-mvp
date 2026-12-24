@@ -461,8 +461,10 @@ public class PixController {
             @Parameter(description = "Account UUID to register the key under", required = true)
                     @PathVariable
                     UUID accountId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @Valid @RequestBody RegisterPixKeyRequest request) {
-        PixKeyResponse response = pixKeyService.registerKey(accountId, request);
+        UUID userId = authenticatedUser.getUserIdAsUUID();
+        PixKeyResponse response = pixKeyService.registerKey(accountId, userId, request);
 
         return ResponseEntity.created(
                         URI.create("/pix/accounts/" + accountId + "/keys/" + response.id()))
@@ -498,8 +500,10 @@ public class PixController {
     })
     public ResponseEntity<List<PixKeyResponse>> listKeys(
             @Parameter(description = "Account UUID", required = true) @PathVariable
-                    UUID accountId) {
-        return ResponseEntity.ok(pixKeyService.listKeys(accountId));
+                    UUID accountId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        UUID userId = authenticatedUser.getUserIdAsUUID();
+        return ResponseEntity.ok(pixKeyService.listKeys(accountId, userId));
     }
 
     @DeleteMapping("/accounts/{accountId}/keys/{keyId}")
@@ -541,9 +545,11 @@ public class PixController {
             @Parameter(description = "Account UUID that owns the key", required = true)
                     @PathVariable
                     UUID accountId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
             @Parameter(description = "PIX key UUID to delete", required = true) @PathVariable
                     UUID keyId) {
-        pixKeyService.deleteKey(accountId, keyId);
+        UUID userId = authenticatedUser.getUserIdAsUUID();
+        pixKeyService.deleteKey(accountId, userId, keyId);
 
         return ResponseEntity.noContent().build();
     }

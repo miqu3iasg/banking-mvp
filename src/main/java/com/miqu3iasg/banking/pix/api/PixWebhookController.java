@@ -8,8 +8,13 @@ import com.miqu3iasg.banking.pix.service.PixService;
 import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import com.miqu3iasg.banking.shared.config.WebhookIpAllowlist;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.List;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -92,7 +97,7 @@ public class PixWebhookController {
         }
 
         if (authProperties.getSecurity().isWebhookSignatureRequired()
-                && !validateSignature(request, authProperties, pixMetrics)) {
+                && !validateSignature(rawBody, request, authProperties, pixMetrics)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -119,15 +124,73 @@ public class PixWebhookController {
     }
 
     private boolean validateSignature(
-            HttpServletRequest request, AuthProperties props, PixMetrics metrics) {
+            byte[] rawBody,
+            HttpServletRequest request,
+            AuthProperties props,
+            PixMetrics metrics) {
         String signatureHeader = props.getSecurity().getWebhookSignatureHeader();
         String signature = request.getHeader(signatureHeader);
+        String secret = props.getSecurity().getWebhookSignatureSecret();
         if (signature == null || signature.isEmpty()) {
             log.warn("Webhook rejected: missing signature header={}", signatureHeader);
             metrics.recordWebhookRejected("signature_missing");
             return false;
         }
+        if (secret == null || secret.isBlank()) {
+            log.warn(
+                    "Webhook rejected: webhook signature required but no secret configured");
+            metrics.recordWebhookRejected("signature_secret_missing");
+            return false;
+        }
+
+        String expected = computeHmacSha256(secret, rawBody);
+        String provided = signature;
+        // Support "sha256=<hex>" prefix
+        if (provided.startsWith("sha256=")) {
+            provided = provided.substring(7);
+        }
+
+        if (!constantTimeEquals(expected, provided)) {
+            log.warn("Webhook rejected: invalid signature");
+            metrics.recordWebhookRejected("signature_invalid");
+            return false;
+        }
         return true;
+    }
+
+    private static String computeHmacSha256(String secret, byte[] data) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return bytesToHex(mac.doFinal(data));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new RuntimeException("HMAC-SHA256 not available", e);
+        }
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Constant-time string comparison to prevent timing oracle attacks.
+     */
+    private static boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.length() != b.length()) {
+            return false;
+        }
+        int result = 0;
+        for (int i = 0; i < a.length(); i++) {
+            result |= a.charAt(i) ^ b.charAt(i);
+        }
+        return result == 0;
     }
 
     private EfiWebhookPayload parsePayload(

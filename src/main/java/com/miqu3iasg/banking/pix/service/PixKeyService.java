@@ -1,5 +1,7 @@
 package com.miqu3iasg.banking.pix.service;
 
+import com.miqu3iasg.banking.account.domain.Account;
+import com.miqu3iasg.banking.account.repository.AccountRepository;
 import com.miqu3iasg.banking.pix.api.dto.PixKeyResponse;
 import com.miqu3iasg.banking.pix.api.dto.RegisterPixKeyRequest;
 import com.miqu3iasg.banking.pix.domain.PixKey;
@@ -34,6 +36,9 @@ public class PixKeyService {
     /** The Key Repository. */
     private final PixKeyRepository keyRepository;
 
+    /** The Account Repository. */
+    private final AccountRepository accountRepository;
+
     /** The Efi Evp Gateway. */
     private final EfiEvpGateway efiEvpGateway;
 
@@ -44,11 +49,25 @@ public class PixKeyService {
      * must have already registered the key in the Efí Bank dashboard.
      *
      * @param accountId the account identifier
+     * @param userId the authenticated user identifier, used to verify account ownership
      * @param req the key registration request, never {@code null}
      * @return the registered key response
      * @throws PixKeyAlreadyExistsException if an active key with the same value exists
      */
-    public PixKeyResponse registerKey(UUID accountId, RegisterPixKeyRequest req) {
+    public PixKeyResponse registerKey(UUID accountId, UUID userId, RegisterPixKeyRequest req) {
+        Account account =
+                accountRepository
+                        .findById(accountId)
+                        .filter(
+                                a ->
+                                        a.getCreatedBy() != null
+                                                && a.getCreatedBy().equals(userId))
+                        .orElseThrow(
+                                () ->
+                                        new PixKeyNotFoundException(
+                                                "Account not found or not owned by user: %s"
+                                                        .formatted(accountId)));
+
         PixKeyType type = PixKeyType.fromString(req.keyType().toUpperCase(Locale.ROOT));
 
         if (type != PixKeyType.RANDOM && (req.keyValue() == null || req.keyValue().isBlank())) {
@@ -69,10 +88,11 @@ public class PixKeyService {
         PixKey saved = keyRepository.save(key);
 
         log.info(
-                "PIX key registered: accountId={} type={} value={}",
+                "PIX key registered: accountId={} type={} value={} userId={}",
                 accountId,
                 type,
-                key.getValue());
+                key.getValue(),
+                userId);
 
         return PixKeyResponse.from(saved);
     }
@@ -81,10 +101,24 @@ public class PixKeyService {
      * Lists all active PIX keys for the given account.
      *
      * @param accountId the account identifier
+     * @param userId the authenticated user identifier, used to verify account ownership
      * @return a list of key responses, never {@code null}
      */
     @Transactional(readOnly = true)
-    public List<PixKeyResponse> listKeys(UUID accountId) {
+    public List<PixKeyResponse> listKeys(UUID accountId, UUID userId) {
+        Account account =
+                accountRepository
+                        .findById(accountId)
+                        .filter(
+                                a ->
+                                        a.getCreatedBy() != null
+                                                && a.getCreatedBy().equals(userId))
+                        .orElseThrow(
+                                () ->
+                                        new PixKeyNotFoundException(
+                                                "Account not found or not owned by user: %s"
+                                                        .formatted(accountId)));
+
         return keyRepository.findByAccountIdAndStatus(accountId, PixKeyStatus.ACTIVE).stream()
                 .map(PixKeyResponse::from)
                 .toList();
@@ -97,11 +131,25 @@ public class PixKeyService {
      * irreversible.
      *
      * @param accountId the account identifier
+     * @param userId the authenticated user identifier, used to verify account ownership
      * @param keyId the key identifier
      * @throws PixKeyNotFoundException if the key is not found, not owned by the account, or not
      *     active
      */
-    public void deleteKey(UUID accountId, UUID keyId) {
+    public void deleteKey(UUID accountId, UUID userId, UUID keyId) {
+        Account account =
+                accountRepository
+                        .findById(accountId)
+                        .filter(
+                                a ->
+                                        a.getCreatedBy() != null
+                                                && a.getCreatedBy().equals(userId))
+                        .orElseThrow(
+                                () ->
+                                        new PixKeyNotFoundException(
+                                                "Account not found or not owned by user: %s"
+                                                        .formatted(accountId)));
+
         var key =
                 keyRepository
                         .findById(keyId)
@@ -122,9 +170,10 @@ public class PixKeyService {
         key.delete();
 
         log.info(
-                "PIX key soft-deleted: accountId={} keyId={} type={}",
+                "PIX key soft-deleted: accountId={} keyId={} type={} userId={}",
                 accountId,
                 keyId,
-                key.getType());
+                key.getType(),
+                userId);
     }
 }

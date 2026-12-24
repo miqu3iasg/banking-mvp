@@ -22,15 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
  * supports winner/loser contention where concurrent requests with the same key await the winner's
  * completion. Expired keys are purged in batches by {@link IdempotencyPurgeScheduler}.
  *
- * <p>The key-lifecycle methods ({@code markProcessed}, {@code claimKey}, {@code completeKey},
- * {@code deletePendingKey}) use {@code Propagation.REQUIRES_NEW}, so an idempotency record commits
- * independently of the caller's business transaction. Purge batches commit individually through the
- * repository's own {@code @Transactional}.
+ * <p>The claim ({@code claimKey}) and completion-polling ({@code pollForCompletion}) methods use
+ * {@code Propagation.REQUIRES_NEW} so that an idempotency record commits independently of the
+ * caller's business transaction. This is required for winner/loser contention: the losing thread
+ * must be able to observe the winner's committed row. {@code deletePendingKey} also uses
+ * {@code REQUIRES_NEW} so that a failed operation's pending key is removed independently of the
+ * caller's transaction rollback.
  *
- * <p>ADR-010 decides that key completion happens inside the caller's transaction through {@code
- * TransactionSynchronization.afterCommit}. This class still uses {@code REQUIRES_NEW} on every
- * mutating method; the documentation follows the code and the conflict with the ADR is reported
- * separately.
+ * <p>Per ADR-010, {@link #completeKey} runs inside the caller's transaction (no
+ * {@code REQUIRES_NEW}), so the key is only marked {@code COMPLETED} after the business
+ * transaction commits successfully. If the business transaction rolls back, the key completion is
+ * also rolled back, leaving the key PENDING and re-claimable.
+ *
+ * <p>Purge batches commit individually through the repository's own {@code @Transactional}.
  */
 @Slf4j
 @Service
@@ -200,7 +204,12 @@ public class IdempotencyService {
     }
 
     /**
-     * Completes an existing key with a serialized response, in a new transaction.
+     * Completes an existing key with a serialized response, in the caller's transaction.
+     *
+     * <p>Per ADR-010, key completion happens inside the caller's transaction so that the key is
+     * only marked {@code COMPLETED} after the business transaction commits successfully. If the
+     * business transaction rolls back, the key completion is also rolled back, leaving the key
+     * PENDING and re-claimable.
      *
      * <p>Updates the row in place and is a no-op when the key is absent, for example because the
      * purge job removed an expired row while the operation was running. A {@code null} response is
@@ -211,7 +220,7 @@ public class IdempotencyService {
      * @param operationType the operation type, never {@code null}
      * @param response the response object to serialize, may be {@code null} for void operations
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void completeKey(String ownerId, String key, String operationType, Object response) {
         String responseBody = serialize(response);
 

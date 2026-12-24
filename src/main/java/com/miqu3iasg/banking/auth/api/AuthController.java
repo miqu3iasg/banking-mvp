@@ -8,19 +8,25 @@ import com.miqu3iasg.banking.auth.api.dto.PasswordResetConfirmRequest;
 import com.miqu3iasg.banking.auth.api.dto.PasswordResetRequest;
 import com.miqu3iasg.banking.auth.api.dto.RefreshTokenRequest;
 import com.miqu3iasg.banking.auth.api.dto.RegisterRequest;
+import com.miqu3iasg.banking.auth.api.dto.VerifyMfaRequest;
 import com.miqu3iasg.banking.auth.config.AuthProperties;
 import com.miqu3iasg.banking.auth.domain.User;
+import com.miqu3iasg.banking.auth.repository.UserRepository;
+import com.miqu3iasg.banking.auth.security.JwtService;
 import com.miqu3iasg.banking.auth.security.RefreshTokenService;
 import com.miqu3iasg.banking.auth.service.AuditLogService;
 import com.miqu3iasg.banking.auth.service.AuthenticationService;
 import com.miqu3iasg.banking.auth.service.EmailService;
 import com.miqu3iasg.banking.auth.service.HashingService;
+import com.miqu3iasg.banking.auth.service.MfaChallengeService;
+import com.miqu3iasg.banking.auth.service.MfaService;
 import com.miqu3iasg.banking.auth.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -60,6 +66,18 @@ public class AuthController {
 
     /** The Email Service. */
     private final EmailService emailService;
+
+    /** The JWT Service. */
+    private final JwtService jwtService;
+
+    /** The MFA Service. */
+    private final MfaService mfaService;
+
+    /** The MFA Challenge Service. */
+    private final MfaChallengeService mfaChallengeService;
+
+    /** The User Repository. */
+    private final UserRepository userRepository;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user account")
@@ -210,6 +228,7 @@ public class AuthController {
     @Operation(summary = "Change password for authenticated user")
     public ResponseEntity<Map<String, String>> changePassword(
             @Valid @RequestBody PasswordChangeRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
             @AuthenticationPrincipal(expression = "userId") String userId,
             HttpServletRequest httpRequest) {
         String ipAddress = getClientIp(httpRequest);
@@ -226,7 +245,66 @@ public class AuthController {
         authenticationService.revokeAllTokensForUser(
                 java.util.UUID.fromString(userId), "PASSWORD_CHANGE");
 
+        // Blacklist the current access token so it is immediately invalidated
+        String accessToken =
+                authorization != null && authorization.startsWith("Bearer ")
+                        ? authorization.substring(7)
+                        : null;
+        if (accessToken != null) {
+            jwtService.blacklistToken(
+                    accessToken, jwtService.getRemainingTtlSeconds(accessToken));
+        }
+
         return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+    }
+
+    @PostMapping("/mfa/verify")
+    @Operation(summary = "Complete MFA TOTP challenge")
+    public ResponseEntity<Map<String, String>> verifyMfa(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @Valid @RequestBody VerifyMfaRequest request) {
+        String accessToken =
+                authorization != null && authorization.startsWith("Bearer ")
+                        ? authorization.substring(7)
+                        : null;
+
+        if (accessToken == null) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Bearer token is required"));
+        }
+
+        if (!jwtService.validateToken(accessToken)) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Invalid or expired token"));
+        }
+
+        UUID userId = jwtService.getUserIdFromToken(accessToken);
+
+        com.miqu3iasg.banking.auth.domain.User user =
+                userRepository
+                        .findByIdWithRoles(userId)
+                        .orElseThrow(
+                                () ->
+                                        new org.springframework.security.access.AccessDeniedException(
+                                                "User not found"));
+
+        if (!user.isMfaEnabled()) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "MFA is not enabled for this user"));
+        }
+
+        boolean valid = mfaService.validateTotp(user, request.getCode());
+
+        if (!valid) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Invalid TOTP code"));
+        }
+
+        mfaChallengeService.recordCompletedChallenge(userId);
+
+        log.info("MFA challenge completed for user: {}", userId);
+
+        return ResponseEntity.ok(Map.of("message", "MFA challenge completed successfully"));
     }
 
     @GetMapping("/me")
