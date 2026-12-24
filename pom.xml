@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.0.3</version>
+		<version>4.0.10</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.miqu3iasg</groupId>
@@ -597,7 +597,7 @@
 						<groupId>org.jacoco</groupId>
 						<artifactId>jacoco-maven-plugin</artifactId>
 						<configuration>
-							<output>${project.build.directory}/jacoco-data</output>
+							<destFile>${project.build.directory}/jacoco-data</destFile>
 						</configuration>
 						<executions>
 							<execution>
@@ -627,17 +627,17 @@
 											<limits>
 												<limit>
 													<counter>INSTRUCTION</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 												<limit>
 													<counter>LINE</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 												<limit>
 													<counter>CLASS</counter>
-													<value>0.20</value>
+													<value>COVEREDRATIO</value>
 													<minimum>0.20</minimum>
 												</limit>
 											</limits>
