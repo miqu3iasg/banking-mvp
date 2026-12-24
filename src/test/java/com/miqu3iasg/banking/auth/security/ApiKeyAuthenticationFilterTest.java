@@ -5,7 +5,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.miqu3iasg.banking.auth.domain.ApiKey;
+import com.miqu3iasg.banking.auth.domain.RoleEntity;
+import com.miqu3iasg.banking.auth.domain.User;
+import com.miqu3iasg.banking.auth.repository.UserRepository;
 import com.miqu3iasg.banking.auth.service.ApiKeyService;
+import com.miqu3iasg.banking.auth.service.MfaChallengeService;
+import com.miqu3iasg.banking.shared.config.WebhookClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
@@ -24,6 +29,15 @@ class ApiKeyAuthenticationFilterTest {
 
     /** The Key Service. */
     @Mock private ApiKeyService apiKeyService;
+
+    /** The Webhook Client Ip Resolver. */
+    @Mock private WebhookClientIpResolver webhookClientIpResolver;
+
+    /** The User Repository. */
+    @Mock private UserRepository userRepository;
+
+    /** The MFA Challenge Service. */
+    @Mock private MfaChallengeService mfaChallengeService;
 
     /** The request. */
     @Mock private HttpServletRequest request;
@@ -52,8 +66,9 @@ class ApiKeyAuthenticationFilterTest {
         ApiKey apiKey = ApiKey.builder().keyPrefix("bk_valid").name("Test Key").build();
 
         when(request.getHeader("X-API-Key")).thenReturn(rawKey);
-        when(request.getRemoteAddr()).thenReturn(clientIp);
-        when(apiKeyService.validateApiKey(rawKey, clientIp)).thenReturn(Optional.of(apiKey));
+        when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(clientIp);
+        when(apiKeyService.validateApiKey(rawKey, clientIp))
+                .thenReturn(Optional.of(apiKey));
 
         // Act
         filter.doFilterInternal(request, response, filterChain);
@@ -73,7 +88,7 @@ class ApiKeyAuthenticationFilterTest {
 
         String clientIp = "127.0.0.1";
         when(request.getHeader("X-API-Key")).thenReturn(rawKey);
-        when(request.getRemoteAddr()).thenReturn(clientIp);
+        when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(clientIp);
         when(apiKeyService.validateApiKey(rawKey, clientIp)).thenReturn(Optional.empty());
 
         // Act
@@ -90,7 +105,7 @@ class ApiKeyAuthenticationFilterTest {
 
         String clientIp = "127.0.0.1";
         when(request.getHeader("X-API-Key")).thenReturn(rawKey);
-        when(request.getRemoteAddr()).thenReturn(clientIp);
+        when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(clientIp);
         when(apiKeyService.validateApiKey(rawKey, clientIp))
                 .thenThrow(
                         new com.miqu3iasg.banking.auth.exception.ApiKeyException(
@@ -109,7 +124,7 @@ class ApiKeyAuthenticationFilterTest {
 
         String clientIp = "192.168.1.1";
         when(request.getHeader("X-API-Key")).thenReturn(rawKey);
-        when(request.getRemoteAddr()).thenReturn(clientIp);
+        when(webhookClientIpResolver.resolveClientIp(request)).thenReturn(clientIp);
         when(apiKeyService.validateApiKey(rawKey, clientIp))
                 .thenThrow(
                         new com.miqu3iasg.banking.auth.exception.ApiKeyException(
